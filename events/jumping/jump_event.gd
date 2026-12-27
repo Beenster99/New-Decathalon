@@ -238,7 +238,7 @@ func _advance_jumper(j: Jumper, delta: float) -> void:
 			if j.ran_through:
 				j.drive.speed = move_toward(j.drive.speed, 0.0, delta * 9.0)
 				j.drive.distance += j.drive.speed * delta
-			if here > RESULT_S and j.kind == "local":
+			if here > result_time(j) and j.kind == "local":
 				j.enter(Jumper.Phase.REST, clock_s)
 				if j != focus or not watch_now(j) or not _start_watching():
 					_next(j)
@@ -282,6 +282,10 @@ func _tell(j: Jumper, line: Dictionary, why: String) -> void:
 
 
 # --- Watching others ---
+
+func result_time(_j: Jumper) -> float:
+	return RESULT_S
+
 
 ## Whether the player watches somebody else after this attempt.
 func watch_now(_j: Jumper) -> bool:

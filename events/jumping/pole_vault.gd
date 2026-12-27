@@ -25,8 +25,8 @@ var _pole: VaultPole
 
 func event_id() -> String: return "pole_vault"
 func venue_transform() -> Transform3D: return TrackPlan.POLE_VAULT
-func top_speed() -> float: return 10.3
-func run_length() -> float: return 40.0
+func top_speed() -> float: return 10.5
+func run_length() -> float: return 35.0
 func ideal_toe(_j: Jumper) -> float: return run_length() - TOE_Z
 func run_move() -> StringName: return &"pv_run"
 func too_late(j: Jumper) -> bool: return j.drive.distance > run_length() - TOE_LATEST
@@ -40,9 +40,9 @@ func lift_range() -> Vector2: return Vector2(1.3, 7.0)
 
 func heights() -> Array:
 	var out := []
-	for cm in range(240, 500, 20):
+	for cm in range(240, 540, 20):
 		out.append(cm / 100.0)
-	for cm in range(500, 631, 10):
+	for cm in range(540, 631, 10):
 		out.append(cm / 100.0)
 	return out
 

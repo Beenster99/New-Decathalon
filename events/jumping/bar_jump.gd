@@ -97,6 +97,10 @@ func choose(j: Jumper, action: StringName) -> void:
 		bar.set_up(j.height)
 
 
+func result_time(j: Jumper) -> float:
+	return RESULT_S if watch_now(j) else 1.6
+
+
 ## After a miss the same height comes again at once, which keeps the contest moving.
 func watch_now(j: Jumper) -> bool:
 	if _watch_count >= MOST_WATCHED:
