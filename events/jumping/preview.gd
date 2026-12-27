@@ -41,7 +41,7 @@ func _initialize() -> void:
 		camera.transform = Transform3D(Basis(), view.position).looking_at(view.look_at)
 		camera.fov = view.fov
 		hud.show_event(event.hud(1))
-		for i in 3:
+		for i in 2:
 			await process_frame
 		await RenderingServer.frame_post_draw
 		last = args[1].path_join("%02d_%s.png" % [index - 3, args[index].replace("/", "_")])

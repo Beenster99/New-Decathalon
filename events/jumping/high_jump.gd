@@ -5,11 +5,13 @@ extends BarJump
 
 const START := Vector3(4.2, 0, 19.4)
 const TURN_AT := 12.0           ## metres run at the best moment to start the curve
+const TURN_SOONEST := 7.0       ## a press before this does nothing
 const TURN_LATEST := 15.0       ## after which the curve starts by itself
 const IDEAL_TURN := 0.96        ## radians turned by a good take-off
 const MOST_TURN := 1.25
 const TURN_COST := 0.055        ## lift lost for each metre that the curve starts early or late
 const TOE_Z := 1.0              ## the best take-off is this far in front of the bar
+const TOE_SOONEST := 3.5
 const BEST_SPEED := 8.2
 const HIPS_UP := 1.15
 const G := 9.81
@@ -78,8 +80,10 @@ func ideal_toe(j: Jumper) -> float:
 
 func _action_on_run(j: Jumper, at_s: float) -> void:
 	if j.turn_d < 0.0:
+		if j.drive.distance < TURN_SOONEST:
+			return
 		j.turn_d = j.drive.distance + j.drive.speed * clampf(at_s - clock_s, -0.05, 0.05)
-	else:
+	elif run_spot(j).pos.z < TOE_SOONEST:
 		_plant(j, at_s)
 
 

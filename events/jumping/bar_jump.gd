@@ -111,7 +111,7 @@ func judge(j: Jumper, t: float) -> void:
 	if j.flight.spare < 0.0:
 		j.told = {"title": "Bar down" if bar.is_down() else "Under the bar", "hint": advice(j)}
 		if bar.is_down():
-			moment.emit(&"bar_down", {"id": j.id})
+			moment.emit(&"bar_down", {"id": j.id, "shown": j == shown})
 
 
 func _meet_bar(j: Jumper) -> void:
@@ -135,7 +135,7 @@ func touch_down(j: Jumper) -> void:
 	if clear:
 		j.easily = j.flight.spare
 		var spare := floori(j.flight.spare * 100.0)
-		end_attempt(j, j.height, OK, "", "Cleared %.2f m" % j.height, "%d cm to spare" % spare if spare > 0 else "It could not have been closer")
+		end_attempt(j, j.height, OK, "", "Cleared %.2f m" % j.height, ("%.2f m to spare" % (spare / 100.0) if spare >= 100 else "%d cm to spare" % spare) if spare > 0 else "It could not have been closer")
 	else:
 		var title: String = j.told.get("title", "No height")
 		end_attempt(j, j.height, FOUL, "bar" if bar.is_down() else "under", title, advice(j))

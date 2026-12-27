@@ -5,6 +5,7 @@ extends Node3D
 
 const RISE_SPEED := 0.6         ## metres a second when the bar is moved to a new height
 const BAR_RADIUS := 0.015
+const BAR_SHOWN := 0.024         ## drawn a little thicker than it is, to be seen from the stands
 const LAYER_EQUIPMENT := 4      ## physics layer 3
 const COLLIDES_WITH := 1        ## the ground and the mats
 
@@ -42,6 +43,7 @@ func _init(half: float, post_height: float) -> void:
 	_sign.position = Vector3(half + 0.5, 0.02, 0)
 	_rests[1].add_child(_sign)
 	_bar = RigidBody3D.new()
+	var bright := JumpParts.material(Color(1.0, 0.36, 0.22), 0.5, 0.45)
 	_bar.mass = 2.0
 	_bar.freeze = true
 	_bar.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
@@ -56,7 +58,7 @@ func _init(half: float, post_height: float) -> void:
 	_bar.add_child(shape)
 	var bands := 9
 	for i in bands:
-		var piece := JumpParts.rod(_bar, BAR_RADIUS, half * 2.0 / bands, Vector3((i - (bands - 1) / 2.0) * half * 2.0 / bands, 0, 0), coral if i % 2 == 0 else white)
+		var piece := JumpParts.rod(_bar, BAR_SHOWN, half * 2.0 / bands, Vector3((i - (bands - 1) / 2.0) * half * 2.0 / bands, 0, 0), bright if i % 2 == 0 else white)
 		piece.rotation.z = PI / 2.0
 	add_child(_bar)
 

@@ -32,6 +32,12 @@ func second_moment() -> StringName: return &"reach"
 func second_ideal(j: Jumper) -> float: return j.flight.end - REACH_BEFORE
 
 
+## Far from the board a press does nothing, so that a slip costs no attempt.
+func _action_on_run(j: Jumper, at_s: float) -> void:
+	if run_length() - j.drive.distance < 5.0:
+		_plant(j, at_s)
+
+
 func launch(j: Jumper) -> Dictionary:
 	var angle := START_ANGLE + ANGLE_RATE * j.hold
 	var out := {"z": run_length() - j.toe_d, "a": angle, "u": (FREE_SPEED + KEPT_SPEED * j.plant_speed) * (1.0 - STEEP_COST * angle * angle), "q": 0.0, "k": 1.0}
