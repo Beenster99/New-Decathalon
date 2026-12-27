@@ -143,7 +143,7 @@ func setup(for_entrants: Array, options := {}) -> void:
 		who.name = entrant.name
 		who.kind = entrant.kind
 		who.nation = str(entrant.get("country", ""))
-		who.look = entrant.get("rival", entrant.get("look", {}))
+		who.look = entrant.get("rival", entrant)
 		who.figure = load("res://athletes/athlete.tscn").instantiate()
 		add_child(who.figure)
 		if not who.look.is_empty():

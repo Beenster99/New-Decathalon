@@ -86,7 +86,7 @@ func setup(for_entrants: Array, options := {}) -> void:
 		if j.kind == "rival":
 			j.rival = entrant.get("rival", known.get(j.id, {}))
 		j.figure = load("res://athletes/athlete.tscn").instantiate()
-		var look := _look(entrant.get("look", j.rival))
+		var look := _look(entrant if j.rival.is_empty() else j.rival)
 		j.pivot.add_child(j.figure)
 		add_child(j.pivot)
 		if not look.is_empty():
