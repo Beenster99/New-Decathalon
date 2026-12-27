@@ -29,7 +29,7 @@ const TAIL := 30            # four joints
 const THUMBS := [34, 36]
 const COLLARS := [38, 40]   # by the neck, shoulder
 const JOINTS := 42
-const HEAD_M := 0.3         ## chin to crown
+const HEAD_M := 0.288       ## chin to crown
 
 ## Half widths in metres: [along, sideways, to the front, to the back].
 const LEG_M := [[0.0, 0.088, 0.088, 0.098], [0.25, 0.09, 0.094, 0.088], [0.5, 0.08, 0.09, 0.072], [0.75, 0.066, 0.073, 0.057], [0.92, 0.056, 0.063, 0.05],
@@ -118,8 +118,10 @@ func draw(on: Flat, rig: AthleteRig, smile: float, open: float, shut: float) -> 
 	var top: Vector3 = rig.places.neck + chest * Vector3(0, -0.012, 0) * s
 	_joint(3, top, chest.x, -chest.z)
 	_joint(4, top - chest * Vector3(0, 0.05, 0) * s, chest.x, -chest.z)
-	var skull: Vector3 = rig.places.head + rig.head * Vector3(0, 0.022, -0.034) * s
-	_joint(5, rig.places.head + rig.head * Vector3(0, 0.0, 0.01) * s, rig.head.x, -rig.head.z)
+	# The head goes along with some of the chest's lean and turn, so that it never sits bolt upright on a leaning body.
+	var head := Basis(Quaternion(rig.head.orthonormalized()).slerp(Quaternion(chest.orthonormalized()), 0.35))
+	var skull: Vector3 = rig.places.head + head * Vector3(0, 0.022, -0.034) * s
+	_joint(5, rig.places.head + head * Vector3(0, 0.0, 0.01) * s, head.x, -head.z)
 	for k in 2:
 		var side := "_l" if k == 0 else "_r"
 		var out := -1.0 if k == 0 else 1.0
@@ -157,15 +159,15 @@ func draw(on: Flat, rig: AthleteRig, smile: float, open: float, shut: float) -> 
 		_joint(i, wrist + (-hand.y * 0.03 - hand.z * 0.022) * s, hand.x, -hand.z)
 		_joint(i + 1, wrist + (-hand.y * 0.082 - hand.z * (0.052 - 0.03 * closed) + palm * (0.012 + 0.012 * closed)) * s, hand.x, -hand.z)
 	if tail != "":
-		_hang(rig, skull)
+		_hang(rig, head, skull)
 	material.set_shader_parameter("joint_at", _joint_at)
 	material.set_shader_parameter("joint_axes", _joint_axes)
 	material.set_shader_parameter("metre", metre)
 	material.set_shader_parameter("real_metre", metre * on.get_viewport().get_stretch_transform().get_scale().x)
 	# The head turns between drawn views.
 	var middle := place * skull
-	var up := turn * rig.head.y
-	var face := turn * -rig.head.z
+	var up := turn * head.y
+	var face := turn * -head.z
 	var up_px := Vector2(up.x, up.y)
 	up_px = (up_px / maxf(up_px.length(), 0.001)) if up_px.length() > 0.15 * metre else Vector2(0, -1)
 	var ahead := Vector2(face.x, face.y).dot(Vector2(-up_px.y, up_px.x)) / metre
@@ -222,8 +224,7 @@ func _put(on: Flat, part: String) -> void:
 
 
 ## Tied hair falls straight down from the back of the head, blown back by speed.
-func _hang(rig: AthleteRig, skull: Vector3) -> void:
-	var head := rig.head
+func _hang(rig: AthleteRig, head: Basis, skull: Vector3) -> void:
 	var root := skull + head * (Vector3(0, 0.035, 0.125) if tail == "ponytail" else Vector3(0, -0.035, 0.118)) * _body
 	var back := head.z
 	back.y = 0.0

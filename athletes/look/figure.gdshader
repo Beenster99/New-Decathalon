@@ -145,7 +145,7 @@ float chin_shadow() {
 	vec2 up = head_at.zw / dot(head_at.zw, head_at.zw);
 	vec2 at = vec2(dot(from_head, vec2(-up.y, up.x)) * head_view.w, dot(from_head, up));
 	vec2 off = (at - vec2(0.09 * head_view.y, -0.2)) / vec2(0.3, 0.375);
-	return edge(1.0 - length(off));
+	return 0.55 * edge(1.0 - length(off));      // fainter than the shade on a limb: it must not part head from neck
 }
 
 vec3 torso(vec2 round_at, out float bare) {
