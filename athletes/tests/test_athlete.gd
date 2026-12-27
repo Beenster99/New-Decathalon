@@ -22,8 +22,8 @@ func test_every_move_shapes_a_body() -> String:
 			one.pose(move, i / 8.0, 6.0)
 			one.settle()
 			one.pose(move, i / 8.0, 6.0)
-			for q in one.rig.rotations:
-				if not q.is_finite() or absf(q.length() - 1.0) > 0.01:
+			for joint: Vector3 in one.rig.places.values():
+				if not joint.is_finite() or joint.distance_to(one.rig.hips_place) > 1.6:
 					wrong = "%s breaks at %.2f" % [move, i / 8.0]
 			var lowest := minf(one.rig.place("foot_l").y, one.rig.place("foot_r").y) - one.rig.ankle_height
 			if lowest < -0.06:
@@ -39,9 +39,9 @@ func test_every_move_shapes_a_body() -> String:
 func test_feet_do_not_slide() -> String:
 	var worst := 0.0
 	var where := ""
-	for model: String in ["player_m", "player_f"]:
-		var one := make({"model": model})
-		var ball: float = one.rig._rest.toes_l.y
+	for model: String in ["m", "f"]:
+		var one := make({"figure": model})
+		var ball: float = one.rig.ankle_height + one.rig.ball_from_ankle.y
 		for speed: float in [2.0, 4.0, 6.0, 8.0, 10.0, 11.5]:
 			one.pose(&"run", 60.0, speed)
 			one.settle()
@@ -71,18 +71,45 @@ func test_feet_do_not_slide() -> String:
 
 
 func test_looks() -> String:
+	var seen := {}
 	for row: Dictionary in Rivals.all():
 		var one := make(row)
-		var model := one._model_name
-		var number := one._materials.size()
+		var height: float = one.rig.places.head.y
+		var parts := one.figure.parts
 		one.free()
-		if model != "rival_%d" % row.id:
-			return "%s has no model of their own" % row.name
-		if number < 3 or not ResourceLoader.exists("res://athletes/flags/%s.png" % row.country):
-			return "%s lacks a part or a flag" % row.name
-	var odd := make({"skin": Color.RED, "kit": "nonsense", "unknown": 3})
+		for other: Dictionary in seen.values():
+			if other == parts:
+				return "%s is drawn from the same parts as somebody else" % row.name
+		seen[row.id] = parts
+		for part: String in ["body", "head", "arm0", "arm1", "leg0", "leg1"]:
+			if not parts.has(part):
+				return "%s has no %s" % [row.name, part]
+		if absf(height / row.height_m - 0.9) > 0.03:
+			return "%s is drawn too tall or too short" % row.name
+	var odd := make({"skin": Color.RED, "kit": "nonsense", "hair": "nonsense", "unknown": 3})
 	odd.free()
-	return ""
+	var chosen := make({"country": "KEN"})
+	var kit: Vector4 = chosen.figure._colours[2]
+	chosen.free()
+	var wanted := Color(str(Flags.colours("KEN").kit))
+	return "" if Vector3(kit.x, kit.y, kit.z).distance_to(Vector3(wanted.r, wanted.g, wanted.b)) < 0.01 else "a player who picks Kenya does not wear its colours"
+
+
+## A replay keeps shapes and blends them; the same body must come back.
+func test_shape_comes_back() -> String:
+	var one := make()
+	one.pose(&"hurdle", 0.4, 7.0)
+	one.settle()
+	one.pose(&"hurdle", 0.4, 7.0)
+	var kept := one.shape()
+	var was := one.rig.places.duplicate()
+	one.pose(&"stand", 0.0, 0.0)
+	one.show_shape(kept)
+	var off := 0.0
+	for joint: String in was:
+		off = maxf(off, (was[joint] as Vector3).distance_to(one.rig.places[joint]))
+	one.free()
+	return "" if off < 0.005 else "a shape comes back %.3f m off" % off
 
 
 func test_hands_hold() -> String:

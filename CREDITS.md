@@ -11,6 +11,9 @@ Everything in the game that was not made for it is listed here, with its source 
 | Lettering on the boards and signs in `stadium/textures/` | Drawn with Barlow Condensed | SIL Open Font Licence 1.1 |
 | Everything else in `stadium/` | Made for this game; painted by `stadium/art/paint.py` | Own work |
 | Athletes' bodies, faces and skin weights in `athletes/models/` | Made with `athletes/build/` from the [MakeHuman](https://github.com/makehumancommunity/mpfb2) base mesh and shape data | CC0 1.0 |
+| Lettering in `stadium/textures/boards.png` | Drawn with the Inter font | SIL Open Font Licence 1.1 |
+| Everything else in `stadium/` | Made for this game; textures by `stadium/textures/make_textures.py` | Own work |
+| Athletes, drawn in `athletes/figure.gd` and `athletes/look/figure.gdshader` | Made for this game | Our own work |
 | Lettering on kits, `athletes/look/Oswald.ttf` | [Oswald](https://github.com/google/fonts/tree/main/ofl/oswald), licence beside it | SIL Open Font Licence 1.1 |
 | National flags in `athletes/flags/` | [country-flags](https://github.com/hampusborgos/country-flags), drawings from Wikimedia Commons, made smaller by `athletes/make/flags.py` | Public domain |
 | Starting gun, crowd, footsteps, landings and voices | Made with [ElevenLabs](https://elevenlabs.io) from `audio/sounds.json`, with stock voices | ElevenLabs terms: inside the game, not as loose files, so they are not in this repository |

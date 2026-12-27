@@ -1,6 +1,6 @@
 class_name AthleteRig
 extends RefCounted
-## Turns a list of body angles into bone rotations. Every bone in the models rests unturned, so sums stay simple.
+## Turns a list of body angles into the places and turns of an athlete's joints, in the figure's own space.
 ## Angles are degrees from standing straight with the arms down and the palms in. Plus bends a hip or shoulder forward, a knee or
 ## elbow shut, a limb out to the side, and the back or head backward.
 
@@ -16,6 +16,7 @@ enum {
 	L_GRIP, R_GRIP,                       # 0 open, 1 a fist
 	GROUND,                               # 1 puts the lowest foot on the ground whatever HIP_Y says
 	EFFORT, JOY,                          # the face, 0 to 1
+	TAIL_LAG, TAIL_SWING,                 # tied hair: blown back, and to the left
 	COUNT}
 
 const NAMES := {
@@ -26,11 +27,19 @@ const NAMES := {
 	"l_arm": L_ARM, "l_wide": L_WIDE, "l_roll": L_ROLL, "l_elbow": L_ELBOW, "l_palm": L_PALM, "l_wrist": L_WRIST,
 	"r_arm": R_ARM, "r_wide": R_WIDE, "r_roll": R_ROLL, "r_elbow": R_ELBOW, "r_palm": R_PALM, "r_wrist": R_WRIST,
 	"l_grip": L_GRIP, "r_grip": R_GRIP, "ground": GROUND, "effort": EFFORT, "joy": JOY}
-const FINGERS := ["thumb", "index", "middle", "ring", "pinky"]
 const LEG := L_TOES - L_HIP + 1
 const ARM := L_WRIST - L_ARM + 1
 
-var skeleton: Skeleton3D
+## Where the joints of a man of 1.88 m and a woman of 1.74 m are when standing straight. Left side; the right mirrors it.
+const REST := {
+	"m": {"tall": 1.876, "hips": Vector3(0, 1.02, 0.044), "spine": Vector3(0, 1.108, 0.06), "belly": Vector3(0, 1.173, 0.06), "chest": Vector3(0, 1.237, 0.06),
+		"neck": Vector3(0, 1.585, 0.036), "head": Vector3(0, 1.69, 0.012), "collar": Vector3(-0.024, 1.524, 0.023), "arm": Vector3(-0.208, 1.494, 0.03),
+		"upper": 0.272, "fore": 0.262, "thigh": Vector3(-0.1, 1.011, 0.05), "thigh_long": 0.458, "shin_long": 0.472, "ankle": 0.088, "ball": Vector3(0, -0.068, -0.136), "hand": 0.095},
+	"f": {"tall": 1.738, "hips": Vector3(0, 0.936, 0.04), "spine": Vector3(0, 1.01, 0.06), "belly": Vector3(0, 1.075, 0.058), "chest": Vector3(0, 1.165, 0.052),
+		"neck": Vector3(0, 1.47, 0.045), "head": Vector3(0, 1.572, 0.02), "collar": Vector3(-0.026, 1.408, 0.036), "arm": Vector3(-0.165, 1.391, 0.037),
+		"upper": 0.258, "fore": 0.236, "thigh": Vector3(-0.092, 0.922, 0.044), "thigh_long": 0.408, "shin_long": 0.436, "ankle": 0.083, "ball": Vector3(0, -0.061, -0.114), "hand": 0.085}}
+
+var size := 1.0                   ## metres here for one metre of REST
 var stand_height := 0.95          ## hips above the ground when standing straight
 var thigh_length := 0.45
 var shin_length := 0.42
@@ -43,64 +52,51 @@ var arm_style := 1.0
 var wide_style := 0.0
 var elbow_style := 0.0
 var lean_style := 0.0
-var _bones := {}
-var _rest := {}                   # bone name -> its place in the model
-var _frames := {}                 # limb bone name -> inverse of its frame at rest
-var _finger_axes := []            # [[bone, axis, share], ...] for each side
-var _grips := [-1.0, -1.0]
-var _last := PackedInt32Array()
-var rotations: Array[Quaternion] = []     # of the moving bones, by index in MOVING
+
+## The result of solve(): places by name, and the turn of each part. In the order hips, belly, chest, neck, head; then left and right.
+var places := {}
 var hips_place := Vector3()
+var hips := Basis()
+var waist := Basis()
+var chest := Basis()
+var head := Basis()
+var thighs := [Basis(), Basis()]
+var shins := [Basis(), Basis()]
+var feet := [Basis(), Basis()]
+var toes := [Basis(), Basis()]
+var arms := [Basis(), Basis()]
+var fores := [Basis(), Basis()]
+var hands := [Basis(), Basis()]
+var grips := [0.3, 0.3]
+var angles := PackedFloat32Array()
 
-const MOVING := ["hips", "spine", "belly", "chest", "neck", "head", "thigh_l", "shin_l", "foot_l", "toes_l", "thigh_r", "shin_r", "foot_r",
-	"toes_r", "collar_l", "arm_l", "forearm_l", "hand_l", "collar_r", "arm_r", "forearm_r", "hand_r"]
-
-
-func _init(of: Skeleton3D) -> void:
-	skeleton = of
-	for i in skeleton.get_bone_count():
-		var bone := skeleton.get_bone_name(i)
-		_bones[bone] = i
-		var parent := skeleton.get_bone_parent(i)
-		_rest[bone] = skeleton.get_bone_rest(i).origin + (_rest[skeleton.get_bone_name(parent)] if parent >= 0 else Vector3())
-	for bone: String in MOVING:
-		_last.append(_bones[bone])
-		rotations.append(Quaternion())
-	for k in 2:
-		var s: String = ["_l", "_r"][k]
-		hip_at[k] = _rest["thigh" + s] - _rest.hips
-		_frames["thigh" + s] = _frame(_rest["thigh" + s] - _rest["shin" + s], Vector3.RIGHT)
-		_frames["shin" + s] = _frame(_rest["shin" + s] - _rest["foot" + s], Vector3.RIGHT)
-		# The arms rest slightly bent, and the bend shows which way the elbow hinges.
-		var upper: Vector3 = _rest["arm" + s] - _rest["forearm" + s]
-		var fore: Vector3 = _rest["forearm" + s] - _rest["hand" + s]
-		var hinge := upper.cross(fore).normalized()
-		_frames["arm" + s] = _frame(upper, hinge)
-		_frames["forearm" + s] = _frame(fore, hinge)
-		var across: Vector3 = _rest["index1" + s] - _rest["pinky1" + s]
-		var along: Vector3 = _rest["hand" + s] - _rest["middle1" + s]
-		_frames["hand" + s] = _frame(along, along.cross(-across))
-		var axes := []
-		var palm := (along.normalized().cross(across.normalized())) * (1.0 if k == 0 else -1.0)
-		for finger: String in FINGERS:
-			for joint in [1, 2, 3]:
-				var bone := "%s%d%s" % [finger, joint, s]
-				var next: Vector3 = _rest["%s%d%s" % [finger, joint + 1, s]] if joint < 3 else _rest[bone] * 2.0 - _rest["%s%d%s" % [finger, 2, s]]
-				var way: Vector3 = (next - _rest[bone]).normalized()
-				axes.append([_bones[bone], way.cross(palm).normalized(), (0.55 if finger == "thumb" else [1.15, 1.45, 0.9][joint - 1])])
-		_finger_axes.append(axes)
-	thigh_length = (_rest.shin_l - _rest.thigh_l).length()
-	shin_length = (_rest.foot_l - _rest.shin_l).length()
-	ankle_height = _rest.foot_l.y
-	ball_from_ankle = _rest.toes_l - _rest.foot_l
-	ball_from_ankle.x = 0.0
-	stand_height = ankle_height + thigh_length + shin_length - hip_at[0].y - 0.004
+var _steps := {}                  # from each joint to the next, standing straight
+var _upper := 0.27
+var _fore := 0.26
+var _hand := 0.095
 
 
-static func _frame(up: Vector3, hinge: Vector3) -> Basis:
-	var y := up.normalized()
-	var x := (hinge - y * hinge.dot(y)).normalized()
-	return Basis(x, y, x.cross(y)).transposed()
+func _init(figure := "m", height := 0.0, broad := 1.0) -> void:
+	var rest: Dictionary = REST[figure]
+	size = height / rest.tall if height > 0.5 else 1.0
+	var from := "hips"
+	for to: String in ["spine", "belly", "chest", "neck", "head"]:
+		_steps[to] = (rest[to] - rest[from]) * size
+		from = to
+	_steps.collar = [(rest.collar - rest.chest) * size, (rest.collar - rest.chest) * size * Vector3(-1, 1, 1)]
+	var arm: Vector3 = (rest.arm - rest.collar) * size * Vector3(broad, 1, 1)
+	_steps.arm = [arm, arm * Vector3(-1, 1, 1)]
+	_upper = rest.upper * size
+	_fore = rest.fore * size
+	_hand = rest.hand * size
+	var hip: Vector3 = (rest.thigh - rest.hips) * size
+	hip_at = [hip, hip * Vector3(-1, 1, 1)]
+	thigh_length = rest.thigh_long * size
+	shin_length = rest.shin_long * size
+	ankle_height = rest.ankle * size
+	ball_from_ankle = rest.ball * size
+	stand_height = ankle_height + thigh_length + shin_length - hip.y - 0.004
+	solve(empty())
 
 
 static func empty() -> PackedFloat32Array:
@@ -125,80 +121,87 @@ func reach(ankle: Vector3) -> Vector3:
 	return Vector3(rad_to_deg(atan2(-ankle.z, -ankle.y) + inner), rad_to_deg(out), rad_to_deg(knee))
 
 
-## Works out every bone for these angles, into rotations and hips_place. Nothing is drawn until show().
+static func _turn(back: float, left: float, side: float) -> Basis:
+	return Basis.from_euler(Vector3(deg_to_rad(back), deg_to_rad(left), deg_to_rad(side)))
+
+
+static func _bend(degrees: float) -> Basis:
+	return Basis(Vector3.RIGHT, deg_to_rad(degrees))
+
+
+## Works out every joint for these angles.
 func solve(a: PackedFloat32Array) -> void:
-	var hips := Basis(Vector3.UP, deg_to_rad(a[YAW])) * Basis(Vector3.RIGHT, deg_to_rad(a[PITCH])) * Basis(Vector3.BACK, deg_to_rad(a[ROLL]))
-	var third := Basis.from_euler(Vector3(deg_to_rad(a[BACK] / 3.0), deg_to_rad(a[TWIST] / 3.0), deg_to_rad(a[SIDE] / 3.0)))
-	var bend := third.get_rotation_quaternion()
-	var chest := hips * third * third * third
-	var half := Basis.from_euler(Vector3(deg_to_rad(a[HEAD] * 0.5), deg_to_rad(a[LOOK] * 0.5), deg_to_rad(a[TILT] * 0.5))).get_rotation_quaternion()
-	rotations[0] = hips.get_rotation_quaternion()
-	rotations[1] = bend
-	rotations[2] = bend
-	rotations[3] = bend
-	rotations[4] = half
-	rotations[5] = half
+	angles = a.duplicate()
+	hips = _bend(a[PITCH]).rotated(Vector3.UP, deg_to_rad(a[YAW])) * Basis(Vector3.BACK, deg_to_rad(a[ROLL]))
+	var third := _turn(a[BACK] / 3.0, a[TWIST] / 3.0, a[SIDE] / 3.0)
+	var low := hips * third
+	waist = low * third
+	chest = waist * third
+	var half := _turn(a[HEAD] * 0.5, a[LOOK] * 0.5, a[TILT] * 0.5)
+	var neck := chest * half
+	head = neck * half
 	var lowest := INF
 	for k in 2:
-		var s: String = "_l" if k == 0 else "_r"
 		var side := -1.0 if k == 0 else 1.0
 		var i := L_HIP + k * LEG
-		var thigh := hips * Basis(Vector3.RIGHT, deg_to_rad(a[i])) * Basis(Vector3.BACK, side * deg_to_rad(a[i + 1])) * Basis(Vector3.UP, -side * deg_to_rad(a[i + 2]))
-		var shin := thigh * Basis(Vector3.RIGHT, -deg_to_rad(a[i + 3]))
-		var foot := shin * Basis(Vector3.RIGHT, deg_to_rad(a[i + 4]))
-		var thigh_bone: Basis = thigh * _frames["thigh" + s]
-		var shin_bone: Basis = shin * _frames["shin" + s]
-		var at := 6 + k * 4
-		rotations[at] = (hips.transposed() * thigh_bone).get_rotation_quaternion()
-		rotations[at + 1] = (thigh_bone.transposed() * shin_bone).get_rotation_quaternion()
-		rotations[at + 2] = (shin_bone.transposed() * foot).get_rotation_quaternion()
-		rotations[at + 3] = Quaternion(Vector3.RIGHT, deg_to_rad(a[i + 5]))
+		var thigh := hips * _bend(a[i]) * Basis(Vector3.BACK, side * deg_to_rad(a[i + 1])) * Basis(Vector3.UP, -side * deg_to_rad(a[i + 2]))
+		var shin := thigh * _bend(-a[i + 3])
+		var foot := shin * _bend(a[i + 4])
+		thighs[k] = thigh
+		shins[k] = shin
+		feet[k] = foot
+		toes[k] = foot * _bend(a[i + 5])
 		if a[GROUND] > 0.0:
 			var ankle: Vector3 = hips * hip_at[k] - thigh.y * thigh_length - shin.y * shin_length
 			var ball := ankle + foot * ball_from_ankle
 			var heel := ankle + foot * Vector3(0, -ankle_height, 0.05)
 			lowest = minf(lowest, minf(ball.y - ankle_height - ball_from_ankle.y, heel.y))
-		# arms
-		i = L_ARM + k * ARM
-		var arm := chest * Basis(Vector3.RIGHT, deg_to_rad(a[i])) * Basis(Vector3.BACK, side * deg_to_rad(a[i + 1])) * Basis(Vector3.UP, -side * deg_to_rad(a[i + 2]))
-		var fore := arm * Basis(Vector3.RIGHT, deg_to_rad(a[i + 3]))
-		var palm := side * deg_to_rad(a[i + 4])
-		var hand := fore * Basis(Vector3.UP, palm) * Basis(Vector3.BACK, side * deg_to_rad(a[i + 5]))
-		# The collar bone lifts and swings with the arm, as a real one does.
-		var way := chest.transposed() * -arm.y
-		var lift := acos(clampf(-way.y, -1.0, 1.0))
-		var collar := chest * Basis(Vector3.BACK, side * 0.32 * maxf(0.0, lift - 0.7)) * Basis(Vector3.UP, side * -0.16 * way.z * -1.0)
-		var arm_bone: Basis = arm * _frames["arm" + s]
-		var fore_bone: Basis = fore * Basis(Vector3.UP, palm * 0.5) * _frames["forearm" + s]
-		at = 14 + k * 4
-		rotations[at] = (chest.transposed() * collar).get_rotation_quaternion()
-		rotations[at + 1] = (collar.transposed() * arm_bone).get_rotation_quaternion()
-		rotations[at + 2] = (arm_bone.transposed() * fore_bone).get_rotation_quaternion()
-		rotations[at + 3] = (fore_bone.transposed() * hand * _frames["hand" + s]).get_rotation_quaternion()
-	var height := lerpf(a[HIP_Y] * stand_height, -lowest, a[GROUND]) if a[GROUND] > 0.0 else a[HIP_Y] * stand_height
+	var height := a[HIP_Y] * stand_height
+	if a[GROUND] > 0.0:
+		height = lerpf(height, -lowest, a[GROUND])
 	hips_place = Vector3(a[HIP_X], height, -a[HIP_Z])
-
-
-func show(grip_l: float, grip_r: float) -> void:
-	for i in _last.size():
-		skeleton.set_bone_pose_rotation(_last[i], rotations[i])
-	skeleton.set_bone_pose_position(_last[0], hips_place)
+	var spine: Vector3 = hips_place + hips * _steps.spine
+	var belly: Vector3 = spine + low * _steps.belly
+	var ribs: Vector3 = belly + waist * _steps.chest
+	var nape: Vector3 = ribs + chest * _steps.neck
+	places = {"hips": hips_place, "belly": belly, "chest": ribs, "neck": nape, "head": nape + neck * _steps.head}
 	for k in 2:
-		var grip := grip_l if k == 0 else grip_r
-		if absf(grip - _grips[k]) > 0.02:
-			_grips[k] = grip
-			for finger: Array in _finger_axes[k]:
-				skeleton.set_bone_pose_rotation(finger[0], Quaternion(finger[1], grip * finger[2]))
+		var side := -1.0 if k == 0 else 1.0
+		var s: String = "_l" if k == 0 else "_r"
+		var hip: Vector3 = hips_place + hips * hip_at[k]
+		var knee: Vector3 = hip - thighs[k].y * thigh_length
+		var ankle: Vector3 = knee - shins[k].y * shin_length
+		places["thigh" + s] = hip
+		places["shin" + s] = knee
+		places["foot" + s] = ankle
+		places["toes" + s] = ankle + feet[k] * ball_from_ankle
+		var i := L_ARM + k * ARM
+		var arm := chest * _bend(a[i]) * Basis(Vector3.BACK, side * deg_to_rad(a[i + 1])) * Basis(Vector3.UP, -side * deg_to_rad(a[i + 2]))
+		var fore := arm * _bend(a[i + 3])
+		arms[k] = arm
+		fores[k] = fore
+		hands[k] = fore * Basis(Vector3.UP, side * deg_to_rad(a[i + 4])) * Basis(Vector3.BACK, side * deg_to_rad(a[i + 5]))
+		grips[k] = a[L_GRIP + k]
+		# The collar bone lifts and swings with the arm, as a real one does.
+		var way := -(chest.transposed() * arm.y)
+		var lift := acos(clampf(-way.y, -1.0, 1.0))
+		var collar := chest * Basis(Vector3.BACK, side * 0.32 * maxf(0.0, lift - 0.7)) * Basis(Vector3.UP, side * 0.16 * way.z)
+		var shoulder: Vector3 = ribs + chest * _steps.collar[k] + collar * _steps.arm[k]
+		var elbow := shoulder - arm.y * _upper
+		places["arm" + s] = shoulder
+		places["forearm" + s] = elbow
+		places["hand" + s] = elbow - fore.y * _fore
 
 
-## Where a hand holds things, in the skeleton's space: y runs along what is held, towards the thumb; -z leaves the palm.
+## Where a hand holds things: y runs along what is held, towards the thumb; -z leaves the palm.
 func grip(k: int) -> Transform3D:
-	var s: String = ["_l", "_r"][k]
-	var hand := skeleton.get_bone_global_pose(_bones["hand" + s])
-	var frame: Basis = hand.basis * _frames["hand" + s].transposed()
+	var hand: Basis = hands[k]
 	var side := -1.0 if k == 0 else 1.0
-	var length: float = (_rest["middle1" + s] - _rest["hand" + s]).length()
-	return Transform3D(Basis(frame.y * side, -frame.z, -frame.x * side * -1.0).orthonormalized(), hand.origin - frame.y * length * 0.92 - frame.x * side * 0.028)
+	return Transform3D(Basis(hand.y * side, -hand.z, hand.x * side), places["hand_l" if k == 0 else "hand_r"] - hand.y * _hand * 0.92 - hand.x * side * 0.028)
+
+
+func place(joint: String) -> Vector3:
+	return places[joint]
 
 
 func set_style(id: int) -> void:
@@ -209,20 +212,3 @@ func set_style(id: int) -> void:
 	wide_style = rng.randf_range(-4.0, 7.0)
 	elbow_style = rng.randf_range(-9.0, 9.0)
 	lean_style = rng.randf_range(-1.5, 2.5)
-
-
-## Lets tied hair hang and trail: it falls straight, blows back with speed and sways with the step.
-func hang_tail(speed: float, phase: float) -> void:
-	var head := skeleton.get_bone_global_pose(_bones.head).basis
-	var fall := atan2(-head.y.z, head.y.y)
-	var back := clampf(fall, -0.15, 1.3) + clampf(speed * 0.045, 0.0, 0.5) + 0.1 * sin(TAU * phase * 2.0) * clampf(speed / 6.0, 0.0, 1.0)
-	set_tail(0.2 * sin(TAU * phase) * clampf(speed / 6.0, 0.0, 1.0), -back)
-
-
-func place(bone: String) -> Vector3:
-	return skeleton.get_bone_global_pose(_bones[bone]).origin
-
-
-func set_tail(swing: float, lag: float) -> void:
-	for i in 3:
-		skeleton.set_bone_pose_rotation(_bones["tail%d" % (i + 1)], Quaternion.from_euler(Vector3(lag * (0.5 - 0.15 * i), 0.0, swing * (0.6 + 0.4 * i))))
