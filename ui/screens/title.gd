@@ -9,12 +9,14 @@ func build() -> void:
 	gap(column, 14)
 	var told := screens.message != ""
 	column.add_child(Look.note(screens.message if told else "Ten events. Two days. One total.", 0, 32, Look.INK if told else Look.QUIET))
-	gap(column, 46)
+	gap(column, 36)
 	lane(column, "Compete", _set_up.bind(true), 1)
 	lane(column, "Host friends", _set_up.bind(false), 2)
 	lane(column, "Join friends", func() -> void: screens.show_page("join"), 3)
-	lane(column, "Options", func() -> void: screens.show_page("options"), 4)
-	lane(column, "Quit", func() -> void: get_tree().quit(), 5)
+	lane(column, "How to play", func() -> void: screens.show_page("help"), 4)
+	lane(column, "Options", func() -> void: screens.show_page("options"), 5)
+	lane(column, "Credits", func() -> void: screens.show_page("credits"), 6)
+	lane(column, "Quit", func() -> void: get_tree().quit(), 7)
 	spring(column)
 	keys(column, "Version %s" % ProjectSettings.get_setting("application/config/version", ""))
 
