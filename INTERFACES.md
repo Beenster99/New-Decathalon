@@ -67,7 +67,7 @@ Autoload order: Settings, Net, Audio.
 
 **Drawing a thing.** Add a `Flat` as a child of the Node3D that the simulation moves. It follows place, turn, size and visibility, also in replays. Override `_paint()` or use `Flat.of(node, painter)`, and get every pixel from `at(local place in metres)`. A Jolt body that falls over then falls over on the picture. Equipment that can move belongs to its event; everything fixed on the ground, such as lanes, runways, pits, mats, circles, the cage and sector lines, belongs to the stadium.
 
-**Views.** An event's `view()` gives `{look_at, width, anchor, course, cut}`; see `SportEvent`. Keep the view calm: follow along, rise or widen smoothly, and never lose the athlete or the thing thrown. Leave the top 170 pixels, the right-hand table and the bottom 110 pixels to the display.
+**Views.** An event's `view()` gives `{look_at, width, anchor, course, cut}`; see `SportEvent`. Keep the view calm: follow along, rise or widen smoothly, and never lose the athlete or the thing thrown. Leave the display its room: the race table at the top left, 372 pixels wide and down to y 330, the rest of the top 170 pixels, and the bottom 90 pixels for meters.
 
 **Style.** Inked by hand: a slightly wobbly outline in `FlatStyle.INK`, 3 pixels at the usual view (`CONTOUR_M`), flat colours with one shaded tone (`FlatStyle.shade`), light from the upper right, a faint paper grain on scenery. Small, warm, exact details and dry humour in the crowd and sponsor boards. No gradients on athletes, no pixel art, no photographs, no rendered 3D. The trial in `/mnt/project-files/pictures/stadium-flat-trial.jpg` sets the look. Crowd and scenery stay a little paler than the athletes, so that these always stand out.
 
