@@ -1,0 +1,69 @@
+class_name RivalPace
+extends RefCounted
+## How a computer rival gets to the line in exactly the time it is good for. The whole race is worked out beforehand from
+## the contest's seed, so every computer shows the same race and nothing about a rival needs sending.
+
+const SAMPLES := 240
+const COAST_S := 2.2
+
+var mark := 0.0
+var length := 0.0
+var reaction := 0.15
+var _covered := PackedFloat32Array()
+
+
+## usual_s is a middling time for this race: slower runners go off with the others and pay for it later.
+## clock_rate is the race's, so that rivals get going on screen as quickly as players do.
+func _init(event_id: String, length_m: float, mark_s: float, seed_value: int, usual_s := 0.0, clock_rate := 1.0) -> void:
+	mark = mark_s
+	length = length_m
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	reaction = rng.randf_range(0.13, 0.21)
+	var build := rng.randf_range(0.95, 1.35) * clock_rate       # slow starters come through late
+	var habit := rng.randf_range(-1.0, 1.0)        # goes off hard, or holds back
+	var kick := rng.randf_range(0.04, 0.2)
+	var kick_from := rng.randf_range(0.76, 0.9)
+	var wave := rng.randf_range(0.0, TAU)
+	_covered.resize(SAMPLES + 1)
+	_covered[0] = 0.0
+	for i in SAMPLES:
+		var u := (i + 0.5) / SAMPLES
+		var t := u * mark
+		var pace := 1.0 - exp(-maxf(t - reaction, 0.0) / build)
+		match event_id:
+			"400m":
+				pace *= 1.0 + (0.17 + 0.07 * habit) * (0.45 - u)
+			"1500m":
+				var late := (mark - usual_s) / usual_s if usual_s > 0.0 else 0.0
+				pace *= 1.0 + 1.5 * late * (0.5 - u) + 0.015 * sin(u * 19.0 + wave) + 0.06 * exp(-u * 25.0)
+				pace *= 1.0 + kick * smoothstep(kick_from, kick_from + 0.06, u) * (1.0 - 1.5 * clampf(late, 0.0, 0.5))
+			_:
+				pace *= 1.0 - (0.09 + 0.05 * habit) * maxf(0.0, u - 0.55)
+		_covered[i + 1] = _covered[i] + pace
+	for i in SAMPLES + 1:
+		_covered[i] = _covered[i] / _covered[SAMPLES] * length if i < SAMPLES else length
+
+
+## Metres covered at this time on the race clock. After the line they ease off.
+func distance_at(t: float) -> float:
+	if t <= 0.0:
+		return 0.0
+	if t >= mark:
+		return length + speed_at(mark - 0.001) * COAST_S * (1.0 - exp(-(t - mark) / COAST_S))
+	var at := t / mark * SAMPLES
+	var i := int(at)
+	return lerpf(_covered[i], _covered[i + 1], at - i)
+
+
+func speed_at(t: float) -> float:
+	if t <= 0.0:
+		return 0.0
+	if t >= mark:
+		return speed_at(mark - 0.001) * exp(-(t - mark) / COAST_S)
+	# Between the middles of two samples, so that the speed has no steps in it.
+	var at := t / mark * SAMPLES - 0.5
+	var i := clampi(int(floorf(at)), 0, SAMPLES - 2)
+	var a := _covered[i + 1] - _covered[i]
+	var b := _covered[i + 2] - _covered[i + 1]
+	return lerpf(a, b, clampf(at - i, 0.0, 1.0)) * SAMPLES / mark
