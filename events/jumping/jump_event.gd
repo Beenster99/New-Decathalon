@@ -314,7 +314,8 @@ func watching_begins(_pick: Jumper) -> void:
 ## A player who is on the runway now, or else a rival whose turn it is.
 func _someone_to_watch() -> Jumper:
 	for j: Jumper in jumpers.values():
-		if j.kind == "remote" and j.phase in [Jumper.Phase.READY, Jumper.Phase.RUN] and not _watched.has(j.id):
+		var about_to := j.phase == Jumper.Phase.RUN or j.phase == Jumper.Phase.READY and clock_s - j.phase_at < 3.0
+		if j.kind == "remote" and about_to:
 			return j
 	var waiting: Array = jumpers.values().filter(func(j: Jumper) -> bool: return j.kind == "rival")
 	waiting.sort_custom(func(a: Jumper, b: Jumper) -> bool:
@@ -432,6 +433,11 @@ func apply_attempt(entrant_id: int, attempt: Dictionary) -> void:
 	elif j.phase in [Jumper.Phase.CHOOSE, Jumper.Phase.READY]:
 		_next(j)
 	attempt_applied(j)
+
+
+## Whether this athlete has the runway on this screen. A moment from another computer can't know that by itself.
+func is_shown(entrant_id: int) -> bool:
+	return shown != null and shown.id == entrant_id
 
 
 func attempt_applied(_j: Jumper) -> void:
