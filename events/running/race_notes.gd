@@ -64,7 +64,7 @@ func _draw() -> void:
 		var y := clampf(view.point(runner.figure.global_position).y - view.scale() * 2.3, BOARD_BOTTOM + TALL, LOWEST)
 		_was[key] = lerpf(_was.get(key, y), y, 0.08)
 		y = _was[key]
-		if key == "ahead" and absf(y - taken) < TALL + GAP:
+		if key == "ahead" and taken > -INF:
 			y = taken - TALL - GAP   # upwards, clear of the runners
 		if key == "leader":
 			taken = y
