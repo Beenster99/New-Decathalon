@@ -5,7 +5,7 @@ extends CanvasLayer
 ## playing() is true. Everything else happens here, through Net.
 
 const FOLDER := "res://ui/screens/"
-const TITLE_VIEW := {"position": Vector3(7.5, 1.5, 6.0), "look_at": Vector3(-1.5, 3.2, -42.0), "fov": 52.0}
+const TITLE_VIEW := {"position": Vector3(1.5, 1.3, 4.0), "look_at": Vector3(-11.0, 4.6, -44.0), "fov": 54.0}
 
 var hud := Hud.new()
 var plan := {}                 ## what the host has chosen: {rivals, difficulty, seed, events}
@@ -17,6 +17,8 @@ var _screen: Page
 var _name := ""
 var _event: SportEvent
 var _leaving := false
+var _screen_next := 0
+var _on_big_screen := []
 
 
 func _init() -> void:
@@ -59,6 +61,7 @@ func event_opened(event: SportEvent, entrants: Array) -> void:
 		names.merge(names_from(Net.contest.entrants()))
 	close_page()
 	hud.open(event, names, _event_heading(event.event_id()))
+	Audio.open(event)
 
 
 func playing() -> bool:
@@ -73,6 +76,29 @@ func view() -> Dictionary:
 	# A slow drift, so that the stadium behind the menu is alive.
 	out.position += Vector3(sin(Time.get_ticks_msec() / 9000.0) * 1.2, 0, 0)
 	return out
+
+
+## The big screen in the stadium shows the same table as the display, or the standings after an event.
+func _process(_delta: float) -> void:
+	if Time.get_ticks_msec() < _screen_next:
+		return
+	_screen_next = Time.get_ticks_msec() + 500
+	var title := str(ProjectSettings.get_setting("application/config/name"))
+	var rows := []
+	if _screen == null and _event != null and is_instance_valid(_event):
+		title = Look.event_name(_event.event_id())
+		rows = big_screen_rows(hud.board_rows())
+	elif _name == "results" and Net.contest != null:
+		title = "Overall"
+		rows = big_screen_rows(load(FOLDER + "results.gd").total_rows(Net.contest, names))
+	if [title, rows] != _on_big_screen:
+		_on_big_screen = [title, rows]
+		get_tree().call_group("stadium", "show_on_screen", title, rows)
+
+
+static func big_screen_rows(rows: Array) -> Array:
+	return rows.slice(0, 8).map(func(row: Dictionary) -> String:
+		return ("%s  %s  %s" % [row.rank, str(row.name).get_slice(" ", str(row.name).get_slice_count(" ") - 1), row.cells[-1]]).strip_edges())
 
 
 # ---------------------------------------------------------------- Pages
@@ -149,6 +175,7 @@ func again() -> void:
 
 func leave(to := "title") -> void:
 	_leaving = true
+	Audio.leave()
 	_event = null
 	Net.leave_session()
 	_leaving = false
@@ -160,6 +187,7 @@ func _on_state(state: String) -> void:
 		"offline":
 			if not _leaving and _name not in ["title", "setup", "join", "options", "check"]:
 				_event = null
+				Audio.leave()
 				if message == "":
 					message = "The connection to the host was lost."
 				show_page("title")
@@ -171,12 +199,14 @@ func _on_state(state: String) -> void:
 
 func _on_result(_event_id: String, _results: Array) -> void:
 	hud.close()
+	Audio.close(Net.contest.current_event())
 	show_page("results")
 
 
 ## The host called the event off, or ended the contest.
 func _on_cancelled(_why: Variant = null) -> void:
 	hud.close()
+	Audio.close()
 	_event = null
 	message = "The host called the event off."
 	show_page("lobby" if Net.contest == null or Net.contest.done.is_empty() else "results")

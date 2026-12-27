@@ -1,0 +1,38 @@
+{
+	"effects": {
+		"gun": {"s": 1.5, "text": "Single starting pistol shot at an outdoor athletics stadium, sharp dry crack with a short echo from the stands"},
+		"crowd_calm": {"s": 20, "loop": true, "db": -27, "text": "Large outdoor athletics stadium crowd waiting between events, relaxed murmur of thousands of people, no music, no announcer, no whistles"},
+		"crowd_excited": {"s": 16, "loop": true, "db": -20, "text": "Steady constant loud cheering of a huge stadium crowd, same level from start to end, dense excited roar with no swells and no pauses, no music, no announcer, no horns, no whistles"},
+		"crowd_roar": {"s": 7, "db": -18, "text": "Stadium crowd erupts in a huge roar and applause as a race is won, then slowly settles, no music, no announcer"},
+		"crowd_applause": {"s": 6, "db": -21, "text": "Warm polite applause from a large outdoor stadium crowd, a few cheers, fading out, no music"},
+		"crowd_groan": {"s": 3, "db": -21, "text": "Large stadium crowd groans together in disappointment, a long falling ohhh, then murmur, no music"},
+		"step_1": {"s": 0.5, "db": -20, "text": "One single light running shoe footfall on a rubber athletics track, close, dry, no reverb"},
+		"step_2": {"s": 0.5, "db": -20, "text": "One single quick sprinter spike footstep on a synthetic running track, close, dry, soft thud with slight scratch"},
+		"take_off": {"s": 0.7, "db": -17, "text": "One hard single foot stamp on a hollow wooden take-off board, close, dry"},
+		"land_sand": {"s": 1.2, "db": -18, "text": "Athlete lands in a long jump sand pit, heavy soft thump and spray of sand"},
+		"land_mat": {"s": 1.2, "db": -18, "text": "Athlete falls onto a big thick foam high jump mat, deep soft whump of air"},
+		"land_heavy": {"s": 1.0, "db": -17, "text": "Heavy iron ball drops onto firm grass turf, one deep dull thud"},
+		"land_stick": {"s": 1.0, "db": -19, "text": "Metal javelin point stabs into grass turf, one short thunk with a faint shaft wobble"},
+		"plant": {"s": 0.8, "db": -18, "text": "Fibreglass vaulting pole slams into a metal box, one dull hollow knock, then a flex creak"},
+		"bar_down": {"s": 1.6, "db": -19, "text": "Light fibreglass high jump bar falls and clatters on metal supports and the ground"},
+		"hurdle_down": {"s": 1.2, "db": -18, "text": "Running shoe hits an athletics hurdle, wooden knock, the hurdle topples onto a rubber track"},
+		"bell": {"s": 2.5, "db": -20, "text": "Hand-rung brass last-lap bell at an athletics track, several quick bright strikes"}
+	},
+	"voices": {
+		"starter": {"voice": "George", "db": -18, "lines": {
+			"marks": "On your marks.",
+			"set": "Set!"}},
+		"announcer": {"voice": "Alice", "db": -19, "lines": {
+			"event_100m": "The next event is the one hundred metres.",
+			"event_long_jump": "The next event is the long jump.",
+			"event_shot_put": "The next event is the shot put.",
+			"event_high_jump": "The next event is the high jump.",
+			"event_400m": "The next event is the four hundred metres.",
+			"event_110m_hurdles": "The next event is the one hundred and ten metres hurdles.",
+			"event_discus": "The next event is the discus.",
+			"event_pole_vault": "The next event is the pole vault.",
+			"event_javelin": "The next event is the javelin.",
+			"event_1500m": "And now, the final event. The fifteen hundred metres.",
+			"false_start": "False start."}}
+	}
+}
