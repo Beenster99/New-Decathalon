@@ -8,3 +8,5 @@ Everything in the game that was not made for it is listed here, with its source 
 | Digits in `core/icon.png` | Drawn with the Oswald font | SIL Open Font Licence 1.1 |
 | `net/`: room codes, introductions, address finding, connection test, state changes | Venturer 0.9.2, commit 9f27331, same owner | Owner's own work |
 | Type in `ui/fonts/` | [Barlow Condensed](https://github.com/jpt/barlow) by the Barlow Project Authors | SIL Open Font Licence 1.1, in `ui/fonts/OFL.txt` |
+| Lettering in `stadium/textures/boards.png` | Drawn with the Inter font | SIL Open Font Licence 1.1 |
+| Everything else in `stadium/` | Made for this game; textures by `stadium/textures/make_textures.py` | Own work |
