@@ -46,7 +46,7 @@ const HAND_M := [[0.0, 0.023, 0.026, 0.026], [0.5, 0.022, 0.04, 0.036], [1.0, 0.
 ## The head, 1 from chin to crown, seen from the front and from the side looking right: crown, then down the face to the chin and up behind.
 const FACE_FRONT := [[0.0, 0.5], [0.16, 0.475], [0.275, 0.36], [0.325, 0.17], [0.326, 0.07], [0.325, -0.04], [0.312, -0.13], [0.29, -0.22], [0.245, -0.32], [0.15, -0.445],
 	[0.0, -0.5], [-0.15, -0.445], [-0.265, -0.29], [-0.32, -0.1], [-0.328, 0.12], [-0.25, 0.38]]
-const FACE_SIDE := [[-0.03, 0.5], [0.17, 0.465], [0.315, 0.33], [0.36, 0.16], [0.335, 0.065], [0.448, -0.085], [0.365, -0.145], [0.392, -0.225], [0.34, -0.3], [0.352, -0.42],
+const FACE_SIDE := [[-0.03, 0.5], [0.17, 0.465], [0.315, 0.33], [0.36, 0.16], [0.335, 0.065], [0.448, -0.085], [0.365, -0.145], [0.374, -0.225], [0.34, -0.3], [0.352, -0.42],
 	[0.25, -0.5], [0.03, -0.41], [-0.1, -0.3], [-0.27, -0.24], [-0.44, 0.03], [-0.34, 0.36]]
 
 static var _known := {}
@@ -151,12 +151,12 @@ func draw(on: Flat, rig: AthleteRig, smile: float, open: float, shut: float) -> 
 		var bend := closed * 2.1
 		_joint(i + 3, wrist + hand.y * 0.01, hand.x, -hand.z)
 		_joint(i + 4, knuckles, hand.x, -hand.z)
-		_joint(i + 5, knuckles + (palm * sin(bend) - hand.y * cos(bend)) * 0.078 * s, hand.x, -hand.z)
+		_joint(i + 5, knuckles + (palm * sin(bend) - hand.y * cos(bend)) * (0.078 - 0.042 * closed) * s, hand.x, -hand.z)
 		_joint(COLLARS[k], top + chest * Vector3(0.035 * out, -0.075, 0) * s, chest.x, -chest.z)
 		_joint(COLLARS[k] + 1, rig.places["arm" + side] - chest.y * 0.022 * s, chest.x, -chest.z)
 		i = THUMBS[k]
 		_joint(i, wrist + (-hand.y * 0.03 - hand.z * 0.022) * s, hand.x, -hand.z)
-		_joint(i + 1, wrist + (-hand.y * 0.082 - hand.z * (0.052 - 0.03 * closed) + palm * (0.012 + 0.03 * closed)) * s, hand.x, -hand.z)
+		_joint(i + 1, wrist + (-hand.y * 0.082 - hand.z * (0.052 - 0.03 * closed) + palm * (0.012 + 0.012 * closed)) * s, hand.x, -hand.z)
 	if tail != "":
 		_hang(rig, skull)
 	material.set_shader_parameter("joint_at", _joint_at)
@@ -198,6 +198,7 @@ func _order(on: Flat, rig: AthleteRig, turn: Basis, away: float) -> void:
 		limbs.append([arm, "arm%d" % k])
 		limbs.append([leg - 0.045, "leg%d" % k])      # side by side, both lie over the hips
 	limbs.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	_put(on, "under")
 	for limb: Array in limbs:
 		if limb[0] > 0.0:
 			_put(on, limb[1] + "_under")
@@ -251,7 +252,7 @@ func _make(look: Dictionary) -> void:
 	for k in 2:
 		var leg: int = LEGS[k]
 		var foot: int = SHOES[k]
-		_tube(leg, LEG_M, limb, 0.0, 0.6, LINE, INK, ink, true, false)
+		_tube(leg, LEG_M, limb * loose, 0.0, minf(0.6, hem), LINE, INK, ink, true, false)
 		_done("leg%d_under" % k)
 		_tube(leg, LEG_M, limb, 0.3, 2.0, LINE, INK, ink, false, false, 0.25)
 		_tube(leg, LEG_M, limb, 0.99, 1.01, LINE, INK, ink, true, true)      # a knee that points at us
@@ -285,15 +286,17 @@ func _make(look: Dictionary) -> void:
 		var chest := smoothstep(1.4, 2.1, row[0])
 		var more := 1.0 + heavy * (0.25 + 0.6 * middle) + strong * 0.45 * chest
 		body.append([row[0], row[1] * more, row[2] * (more + heavy * 0.7 * middle), row[3] * more])
+	for k in 2:
+		_tube(COLLARS[k], [[0.0, 0.05, 0.055, 0.06], [1.0, 0.046, 0.05, 0.05]], arm, 0.0, 1.0, LINE, INK, ink, false, true)
+	_tube(BODY, body, _body, 0.0, 0.7, LINE, INK, ink, true, false)
+	_done("under")
 	var throat := (0.047 if woman else 0.06) * (1.0 + 0.6 * strong + 0.4 * heavy)
 	var neck := [[0.0, throat * 1.15, throat * 1.05, throat * 1.1], [1.0, throat, throat * 0.95, throat]]
 	_tube(NECK, neck, _body, 0.0, 1.0, LINE, INK, ink, false, false)
 	var collar := [[0.0, 0.05, 0.055, 0.06], [1.0, 0.046, 0.05, 0.05]]
 	for k in 2:
-		_tube(COLLARS[k], collar, arm, 0.0, 1.0, LINE, INK, ink, false, true)
-	for k in 2:
 		_tube(COLLARS[k], collar, arm, 0.0, 1.0, PLAIN, SKIN, 0.0, true, true)
-	_tube(BODY, body, _body, 0.0, 3.0, LINE, INK, ink, true, true)
+	_tube(BODY, body, _body, 0.45, 3.0, LINE, INK, ink, false, true, 0.2)
 	_tube(BODY, body, _body, 0.0, 3.0, TORSO, 2, 0.0, true, true)
 	_tube(NECK, neck, _body, 0.0, 1.0, PLAIN, SKIN)
 	_done("body")

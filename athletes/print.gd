@@ -63,7 +63,7 @@ static func _draw(key: String, country: String, number: String, name: String, in
 		strip.size = Vector2(504, 60)
 		view.add_child(strip)
 		_write(view, font, name if name != "" else country, Rect2(10, 256, 492, 66), 44, Color.WHITE)
-		_write(view, font, number, Rect2(10, 316, 492, 190), 158, Color(0.05, 0.05, 0.07))
+		_write(view, font, number, Rect2(10, 306, 492, 190), 144, Color(0.05, 0.05, 0.07))
 	tree.root.add_child.call_deferred(view)
 	await tree.process_frame
 	await RenderingServer.frame_post_draw
