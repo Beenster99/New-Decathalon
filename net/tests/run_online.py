@@ -412,6 +412,38 @@ def test_another_day(s):
     h.order(do="saved"); assert h.wait(lambda m: "saved" in m, 20, marks[0])["saved"] == [], "a finished contest is still offered"
 
 
+def test_whole_game(s):
+    """The complete game with its menus, from the title to the final standings: hosting, joining, a dropout in the race, and
+    somebody who comes in the middle."""
+    def open_game(name):
+        p = Player(s, name, ["--whole-game"]); s.players.append(p); return p
+    def page(p, name, limit=60): return p.until(lambda r: r["page"] == name, limit)
+    def ui(p, on, call, *args, **more): p.order(do="ui", on=on, call=call, args=list(args), **more)
+    h, a = open_game("Ann"), open_game("Bob")
+    page(h, "title"); ui(h, "screens", "show_page", "setup", set={"solo": False}); ui(h, "page", "_go")
+    s.code = h.wait(lambda m: m.get("state") == "lobby")["code"]; page(h, "lobby")
+    s.port = h.report()["port"]; relay = Relay(("127.0.0.1", s.port), delay=0.04, jitter=0.03, loss=0.03)
+    time.sleep(1); ui(a, "screens", "show_page", "join"); ui(a, "page", "_go", code=f"{s.code}@127.0.0.1:{relay.port}")
+    page(a, "lobby"); ui(a, "page", "_toggle_ready"); h.until(lambda r: seat(r, "Bob")["ready"])
+    marks = [h.mark(), a.mark()]
+    ui(h, "screens", "start_contest", set={"plan": {"rivals": 6, "difficulty": "normal", "seed": 3, "events": ["100m", "long_jump"]}})
+    a.until(lambda r: r["event_clock"] > 2 and r["page"] == "" and r["playing"])
+    relay.cut = True; m = a.mark(); a.state("reconnecting", 20, m); relay.cut = False
+    c = open_game("Cat"); ui(c, "screens", "show_page", "join"); ui(c, "page", "_go", code=s.code)
+    done = same_results([h, a], marks); assert done[1]["status"] == done[2]["status"] == "ok", done
+    for p in (h, a): page(p, "results")
+    c.until(lambda r: r["state"] == "lobby")
+    marks = [p.mark() for p in (h, a, c)]
+    ui(h, "screens", "next_event")
+    c.until(lambda r: r["playing"] and r["state"] == "in_event", 30)
+    done = same_results([h, a, c], marks, 200); assert all(done[i]["status"] == "ok" for i in (1, 2, 3)), done
+    for p in (h, a, c): page(p, "results", 90)
+    ui(h, "page", "_to_lobby")
+    for p in (h, a, c): page(p, "lobby")
+    ui(h, "screens", "leave")
+    for p in (a, c): page(p, "title")
+
+
 def test_gone_for_good(s):
     """Somebody leaves in the middle of a race, and another stands still. The race still ends, and the contest goes on without the first."""
     players = gather(s, 4, delay=0.02)

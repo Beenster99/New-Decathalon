@@ -42,7 +42,7 @@ const STATE_INTERVAL := 0.05
 
 const REJOIN_LIMIT_S := 1200.0    ## long enough for the host to start the computer again
 const STILL_THERE_MS := 3500
-const QUICK_TRIES := 3           ## calls to the same address before looking for the host anew
+const QUICK_TRIES := 2           ## calls to the same address before looking for the host anew
 const HOST_GONE_S := 25.0         ## after this it is more than a hiccup, and the friends are told so
 const LOAD_LIMIT_S := 60.0
 const AUTH_LIMIT_S := 10.0
@@ -1187,7 +1187,7 @@ func _try_route(epoch: int, address: String, port: int, local_port: int, wait_s:
 		if epoch != _epoch:
 			return ""
 		if _connected:
-			_last_route = {"address": address, "port": port, "from": peer.host.get_local_port()}
+			_last_route = {"address": address, "port": port}
 			_set_patience(1)
 			return "ok"
 		if _auth_reply.has("no"):
@@ -1227,10 +1227,10 @@ func _reconnect(epoch: int) -> void:
 		_progress(("%s's game has stopped answering. Stay here and you'll be let in again when it comes back. "
 			+ "If you'd rather leave, the same code will let you back in.") % host if gone else "Connection lost. Calling the host again")
 		var result := ""
-		# Most dropouts are short, and somebody may be in the middle of a race. Calling from the same port as before, the
-		# routers may still know us.
+		# Most dropouts are short, and somebody may be in the middle of a race. Never call from the same port as before: the
+		# host may still be sending to the old link, and those packets would be taken for the new one's.
 		for i in 0 if _last_route.is_empty() else QUICK_TRIES if pause == 0.5 else 1:
-			result = await _try_route(epoch, _last_route.address, _last_route.port, _last_route.get("from", 0), 3.0)
+			result = await _try_route(epoch, _last_route.address, _last_route.port, 0, 2.5)
 			if epoch != _epoch or result == "ok":
 				return
 			if not result.is_empty():
