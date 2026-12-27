@@ -28,7 +28,6 @@ func event_id() -> String:
 func _prepare() -> void:
 	position = ThrowGround.place("DISCUS_CIRCLE")
 	ground.radius = 1.25
-	ground.build(20, 60, 10, 20)
 
 
 func _usual_lift() -> float:
@@ -36,41 +35,18 @@ func _usual_lift() -> float:
 
 
 func _waiting_corner() -> Vector3:
-	return Vector3(-7.5, 0, 0.0)
+	return Vector3(-3.0, 0, 6.6)
 
 
-func _make_implement() -> Node3D:
-	var out := Node3D.new()
-	for part: Array in [[0.11, 0.022, Color(0.16, 0.2, 0.28), 0.1], [0.075, 0.04, Color(0.95, 0.62, 0.2), 0.0]]:
-		var plate := MeshInstance3D.new()
-		plate.mesh = CylinderMesh.new()
-		plate.mesh.top_radius = part[0] * 0.92
-		plate.mesh.bottom_radius = part[0] * 0.92
-		plate.mesh.height = part[1]
-		var paint := StandardMaterial3D.new()
-		paint.albedo_color = part[2]
-		paint.metallic = part[3]
-		paint.roughness = 0.4
-		plate.material_override = paint
-		out.add_child(plate)
-	var rim := MeshInstance3D.new()
-	rim.mesh = TorusMesh.new()
-	rim.mesh.inner_radius = 0.096
-	rim.mesh.outer_radius = 0.112
-	var steel := StandardMaterial3D.new()
-	steel.albedo_color = Color(0.8, 0.82, 0.85)
-	steel.metallic = 0.9
-	steel.roughness = 0.3
-	rim.material_override = steel
-	out.add_child(rim)
-	return out
+func _paint_implement(on: Flat) -> void:
+	ThrowInk.discus(on)
 
 
 func _loose_implement(_who: Thrower, at: Vector3, speed: Vector3) -> Node3D:
 	var shape := CylinderShape3D.new()
 	shape.radius = 0.11
 	shape.height = 0.04
-	return _body(2.0, shape, at + Vector3(0, 0.08, 0), Vector3(speed.x * 0.3, 1.4, speed.z * 0.3), _make_implement())
+	return _body(2.0, shape, at + Vector3(0, 0.08, 0), Vector3(speed.x * 0.3, 1.4, speed.z * 0.3), _new_implement())
 
 
 func _tap(who: Thrower, action: StringName, at_s: float) -> void:
@@ -221,8 +197,16 @@ func _flying(who: Thrower, t: float) -> Transform3D:
 	return out
 
 
-func _start_view(_who: Thrower) -> Dictionary:
-	return {"position": Vector3(0.95, 2.1, 4.55), "look_at": Vector3(-0.1, 0.75, -1.5), "fov": 58.0}
+func _close_views() -> Vector3:
+	return Vector3(10.0, 14.0, 1.0)
+
+
+func _guide_angle(who: Thrower) -> float:
+	return who.lift if who.lift > 0.0 else -1.0
+
+
+func _guide_from(_who: Thrower) -> Vector3:
+	return RELEASE_AT
 
 
 func _tell(who: Thrower) -> Dictionary:
