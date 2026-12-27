@@ -100,7 +100,8 @@ func advance(delta: float) -> void:
 	_move_out(delta)
 	if race_clock() > time_limit_s:
 		for runner in _running_order:
-			if not runner.done:
+			# A player elsewhere may have finished and be on the way back from a lost connection. Net decides about them.
+			if not runner.done and runner.kind != "remote":
 				_finish(runner, 0.0, DID_NOT_FINISH)
 	_watch_leader()
 	if clock_s > 6.0:   # carried away before anyone comes round again
@@ -164,7 +165,19 @@ func _pose_of(runner: RaceRunner) -> Array:
 		return [&"dip", t / RaceRunner.LEAN_OUT_S]
 	if runner.speed > 0.25:
 		return [&"run", runner.distance]
-	return [&"stand", 0.0]
+	return _at_rest(runner)
+
+
+## Once they have pulled up after the finish.
+func _at_rest(runner: RaceRunner) -> Array:
+	if not runner.done:
+		return [&"stand", 0.0]
+	if runner.stopped_at == INF:
+		runner.stopped_at = clock_s
+	var won := runner.status == OK and not _running_order.any(func(r: RaceRunner) -> bool:
+		return r != runner and r.status == OK and r.mark < runner.mark)
+	var move := _known(&"celebrate" if won else &"spent", &"stand") if won or uses_energy else &"stand"
+	return [move, clock_s - runner.stopped_at]
 
 
 func _in_lane(lane: int, distance: float) -> Transform3D:
@@ -185,6 +198,8 @@ func _run(runner: RaceRunner, delta: float) -> void:
 	if runner.dip_at < clock_s - 1.2 and not runner.done:
 		runner.dip_at = INF
 	drive.advance(delta, clock_s if not runner.done else INF)
+	if runner.done and drive.speed < RivalPace.PULL_UP_FROM:
+		drive.speed = move_toward(drive.speed, 0.0, RivalPace.PULL_UP * delta)
 	runner.speed = drive.speed * clock_rate
 	runner.distance += runner.speed * delta / _extra_way(runner)
 	if uses_energy and not runner.done:

@@ -140,7 +140,9 @@ func _more_hud(runner: RaceRunner, told: Dictionary) -> void:
 func _pose_of(runner: RaceRunner) -> Array:
 	if clock_s < 0.0 or runner.distance < 0.02 and not runner.done:
 		return [_known(&"stand_start", &"stand"), 0.0]
-	return [&"run" if runner.speed > 0.25 else &"stand", runner.distance]
+	if runner.speed <= 0.25:
+		return _at_rest(runner)
+	return [&"run" if runner.done or runner.kind != "local" or runner.energy > 0.05 else _known(&"tired_run", &"run"), runner.distance]
 
 
 func autoplay(entrant_id: int, skill := 0.7) -> void:
