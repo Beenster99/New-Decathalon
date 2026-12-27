@@ -33,7 +33,14 @@ func _usual_lift() -> float:
 
 
 func _waiting_corner() -> Vector3:
-	return Vector3(-3.2, 0, 3.0)
+	return Vector3(-3.2, 0, 13.0)
+
+
+## Seen from the side a javelin must point nearly along its path; the sums let the point drop much later.
+func _drawn_tilt(flight: Dictionary, t: float) -> float:
+	var from := clampf(t - 0.05, 0.0, flight.time - 0.1)
+	var go: Vector3 = ThrowFlight.point_at(flight, from + 0.1) - ThrowFlight.point_at(flight, from)
+	return lerpf(ThrowFlight.tilt_at(flight, t), atan2(go.y, Vector2(go.x, go.z).length()), 0.75)
 
 
 func _paint_implement(on: Flat) -> void:
@@ -44,7 +51,7 @@ func _paint_implement(on: Flat) -> void:
 func _loose_implement(who: Thrower, at: Vector3, _speed: Vector3) -> Node3D:
 	var out := _new_implement()
 	var turn := Basis(Vector3.UP, -deg_to_rad(float(who.throw[2])))
-	var steep := minf(ThrowFlight.tilt_at(who.flight, who.flight.time), -0.35)
+	var steep := minf(_drawn_tilt(who.flight, who.flight.time), -0.35)
 	var lay := func(shake: float) -> void:
 		var pointing := turn * Basis(Vector3.RIGHT, steep + shake)
 		out.transform = Transform3D(pointing, at + pointing * Vector3(0, 0, LENGTH / 2.0 - 0.14))

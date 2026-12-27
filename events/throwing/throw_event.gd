@@ -78,7 +78,7 @@ func _held(who: Thrower) -> Transform3D:
 
 ## Where it is in the air.
 func _flying(who: Thrower, t: float) -> Transform3D:
-	return Transform3D(Basis(Vector3.UP, -deg_to_rad(float(who.throw[2]))) * Basis(Vector3.RIGHT, ThrowFlight.tilt_at(who.flight, t)),
+	return Transform3D(Basis(Vector3.UP, -deg_to_rad(float(who.throw[2]))) * Basis(Vector3.RIGHT, _drawn_tilt(who.flight, t)),
 		ThrowFlight.point_at(who.flight, t))
 
 
@@ -99,6 +99,11 @@ func _tell(_who: Thrower) -> Dictionary:                                        
 ## A rival's angle up, in degrees, for a good throw.
 func _usual_lift() -> float:
 	return 38.0
+
+
+## How the implement lies on the picture, which may tell the flight more plainly than the sums do.
+func _drawn_tilt(flight: Dictionary, t: float) -> float:
+	return ThrowFlight.tilt_at(flight, t)
 
 
 func _guide_from(_who: Thrower) -> Vector3:

@@ -122,11 +122,11 @@ static func guide(on: Flat, good: bool, from: float) -> void:
 	var colour := FlatStyle.SUN if good else FlatStyle.LINE
 	var line := maxf(on.px(0.045), 4.0)
 	for coat in 2:
-		for i in 4:
+		for i in 3:
 			var a := on.at(Vector3(0, 0, -from - i * 0.34))
 			var b := on.at(Vector3(0, 0, -from - i * 0.34 - 0.2))
 			on.draw_line(a, b, FlatStyle.INK if coat == 0 else colour, line + (line * 0.9 if coat == 0 else 0.0))
-		var tip := on.at(Vector3(0, 0, -from - 1.55))
+		var tip := on.at(Vector3(0, 0, -from - 1.2))
 		var way := (tip - on.at(Vector3.ZERO)).normalized()
 		var size := line * (2.9 if coat == 0 else 2.0)
 		var middle := tip - way * line * 1.2
