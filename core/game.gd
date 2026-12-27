@@ -166,9 +166,10 @@ func _on_result(event_id: String, results: Array) -> void:
 
 ## tools/shot.sh runs with --fixed-fps 60, so the wait is game time and passes quickly.
 func _take_shot(path: String, after: float) -> void:
-	RenderingServer.render_loop_enabled = false
+	# The frames nobody sees are not drawn: without a graphics card each takes up to a twentieth of a second.
+	RenderingServer.viewport_set_active(get_viewport().get_viewport_rid(), false)
 	await get_tree().create_timer(after).timeout
-	RenderingServer.render_loop_enabled = true
+	RenderingServer.viewport_set_active(get_viewport().get_viewport_rid(), true)
 	for i in 4:
 		await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(path)
