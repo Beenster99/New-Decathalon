@@ -120,9 +120,9 @@ Races: a false start holds the runner for 0.7 s after the gun. Whoever is still 
 
 ## Stadium
 
-One stadium is built at the start and kept for the whole contest. It is in group `stadium`. `show_on_screen(title, rows)` writes up to eight short rows on the big screen, `crowd.excite(level, seconds)` and `crowd.start_wave()` move the crowd, which also reacts by itself to moments passed to `Audio.cue()`.
+One stadium is built at the start and kept for the whole contest. It is in group `stadium`. `show_on_screen(title, rows)` writes a title and up to four short rows on the big screen, `excite(level, seconds)`, `clap(seconds)` and `start_wave()` move the crowd, which also reacts by itself to moments passed to `Audio.cue()`.
 
-The stadium also has `set_time(name)`, `set_weather(grey, rain)` and `set_quality(0, 1 or 2)`. It picks time and weather itself from the contest's seed, and weather never changes a mark. `Audio.cue("rain", {level})` arrives at every event start, 0 when dry.
+The stadium also has `set_ground(event_id)`, which follows `Net.event_starting` by itself, `set_time(name)`, `set_weather(grey, rain)` and `set_quality(0, 1 or 2)`. It picks time and weather itself from the contest's seed, and weather never changes a mark. `Audio.cue("rain", {level})` arrives at every event start, 0 when dry.
 
 ## Contest
 
