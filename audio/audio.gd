@@ -19,7 +19,7 @@ const BY_EVENT := {
 	"landing": {"long_jump": "land_sand", "high_jump": "land_mat", "pole_vault": "land_mat", "shot_put": "land_heavy", "discus": "land_heavy", "javelin": "land_stick"},
 	"plant": {"long_jump": "take_off", "high_jump": "step_2", "pole_vault": "plant"}}
 const LOOPS := ["crowd_calm", "crowd_excited", "crowd_clap", "rain"]
-const MUSIC := ["music_title", "music_results"]
+const MUSIC := ["music_title", "music_results", "music_podium"]
 const VOICES_AT_ONCE := 24
 const STEP_M := [0.8, 2.2]       ## metres a step covers at a walk and at full speed
 

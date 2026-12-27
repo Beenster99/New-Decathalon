@@ -37,11 +37,12 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	draw_line(Vector2(0, size.y - 1), Vector2(size.x, size.y - 1), Look.LINE, 2.0)
 	var reach := 1.0 - pow(1.0 - _run, 3.0)
-	Look.stripe(self, Rect2(0, 4, (size.x - size.y * Look.SLANT) * reach, size.y - 9), Look.AMBER, false)
-	var on := reach > 0.35
-	var colour := Look.INK if on else (Color(Look.QUIET, 0.45) if disabled else Look.CHALK)
+	if reach > 0.02:
+		var bar := Rect2(4, 5, (size.x - size.y * Look.SLANT - 8) * reach, size.y - 12)
+		Look.inked(self, Look.slanted(bar, false), Look.SUN, 11)
+	var colour := Color(Look.QUIET, 0.6) if disabled else Look.INK
 	var x := 26.0
 	if number > 0:
-		Look.write(self, str(number), 44, size.y / 2.0, int(size_px * 1.05), Color(Look.INK, 0.7) if on else Look.QUIET, "display", HORIZONTAL_ALIGNMENT_CENTER)
+		Look.write(self, str(number), 44, size.y / 2.0, int(size_px * 1.05), Look.INK if reach > 0.35 else Look.CORAL, "display", HORIZONTAL_ALIGNMENT_CENTER)
 		x = 92.0
 	Look.write(self, text, x + 8.0 * reach, size.y / 2.0, size_px, colour, "strong")

@@ -1,25 +1,30 @@
 class_name Look
 extends RefCounted
-## Colours, type and small drawing helpers shared by every screen. The look is a running track: rows are lanes,
-## parted by chalk lines, and whatever is chosen is a runner's stripe that shoots down its lane.
+## Colours, type and small drawing helpers shared by every screen. Everything is drawn on sheets of paper with a pen, like
+## the stadium (see FlatStyle): cream paper, a slightly wobbly ink line, and flat colour. Rows are lanes, parted by thin
+## lines, and whatever is chosen is a sunny stripe that shoots down its lane.
 
-const INK := Color("0b1322")          ## night blue, behind everything
-const DEEP := Color("142036")
-const CHALK := Color("f5f2e9")
-const QUIET := Color("aab6c8")
-const LINE := Color(0.96, 0.95, 0.91, 0.2)
-const AMBER := Color("ffa62b")        ## what is chosen, and nothing else
-const GOOD := Color("5fd38d")
-const BAD := Color("ff6f61")
-const SLANT := 0.22                   ## how far every slanted edge leans
+const INK := FlatStyle.INK              ## text and contours
+const PAPER := FlatStyle.LINE           ## sheets, and text on dark colours
+const QUIET := Color("566076")          ## text that can wait. 5.5 to 1 on the paper
+const LINE := Color(0.114, 0.141, 0.2, 0.22)
+const SUN := FlatStyle.SUN              ## what is chosen, and nothing else
+const CORAL := FlatStyle.CORAL
+const GOOD := Color("2f8a55")
+const BAD := Color("c23a22")
+const SLANT := 0.22                     ## how far every slanted edge leans
+const CONTOUR := 3.0
 
 const PLAYER_KIT: Array[Color] = [Color("f2592a"), Color("2f8fe0"), Color("38b06a"), Color("e5c22f"), Color("b565d8"), Color("e8e4da"), Color("24b8b0"), Color("e0558c")]
 const EVENT_NAMES := {
 	"100m": "100 metres", "long_jump": "Long jump", "shot_put": "Shot put", "high_jump": "High jump", "400m": "400 metres",
 	"110m_hurdles": "110 m hurdles", "discus": "Discus", "pole_vault": "Pole vault", "javelin": "Javelin", "1500m": "1500 metres"}
 
+
 static var _fonts := {}
+static var _flags := {}
 static var _theme: Theme
+static var _grain: Texture2D
 
 
 ## weight is "text", "strong" or "display". Digits all have the same width, so that clocks and columns stand still.
@@ -41,19 +46,20 @@ static func theme() -> Theme:
 	_theme = Theme.new()
 	_theme.default_font = font("text")
 	_theme.default_font_size = 30
-	_theme.set_color("font_color", "Label", CHALK)
-	var field := box(Color(0, 0, 0, 0.35))
-	field.border_color = Color(CHALK, 0.45)
-	field.border_width_bottom = 3
+	_theme.set_color("font_color", "Label", INK)
+	var field := box(Color(1, 1, 1, 0.75))
+	field.border_color = INK
+	field.set_border_width_all(2)
 	field.content_margin_left = 20
 	field.content_margin_right = 20
 	var field_on := field.duplicate() as StyleBoxFlat
-	field_on.border_color = AMBER
+	field_on.border_color = CORAL
+	field_on.set_border_width_all(4)
 	_theme.set_stylebox("normal", "LineEdit", field)
 	_theme.set_stylebox("focus", "LineEdit", field_on)
-	_theme.set_color("font_color", "LineEdit", CHALK)
+	_theme.set_color("font_color", "LineEdit", INK)
 	_theme.set_color("font_placeholder_color", "LineEdit", Color(QUIET, 0.7))
-	_theme.set_color("caret_color", "LineEdit", AMBER)
+	_theme.set_color("caret_color", "LineEdit", CORAL)
 	return _theme
 
 
@@ -63,7 +69,7 @@ static func box(colour: Color) -> StyleBoxFlat:
 	return out
 
 
-static func label(text: String, size := 30, weight := "text", colour := CHALK) -> Label:
+static func label(text: String, size := 30, weight := "text", colour := INK) -> Label:
 	var out := Label.new()
 	out.text = text
 	out.add_theme_font_override("font", font(weight))
@@ -103,21 +109,96 @@ static func write(on: CanvasItem, text: String, x: float, middle: float, size: i
 	return wide
 
 
-## A bar with the slanted ends of a stripe on a kit.
+## A bar with the slanted ends of a stripe on a kit, without a contour.
 static func stripe(on: CanvasItem, rect: Rect2, colour: Color, slant_left := true) -> void:
-	if rect.size.x <= 0.0:
-		return
+	if rect.size.x > 0.0:
+		on.draw_colored_polygon(slanted(rect, slant_left), colour)
+
+
+## The points of a shape whose edges a hand has drawn: they stray by a pixel or two, always in the same way for one seed.
+static func by_hand(points: PackedVector2Array, seed_value := 1, stray := 1.6) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	for i in points.size():
+		var from := points[i]
+		var to := points[(i + 1) % points.size()]
+		var parts := maxi(int(from.distance_to(to) / 46.0), 1)
+		var across := (to - from).normalized().orthogonal()
+		for k in parts:
+			var away := rng.randf_range(-stray, stray) if k > 0 else rng.randf_range(-stray, stray) * 0.5
+			out.append(from.lerp(to, k / float(parts)) + across * away)
+	return out
+
+
+## A filled shape with an ink contour.
+static func inked(on: CanvasItem, points: PackedVector2Array, fill: Color, seed_value := 1, contour := CONTOUR) -> void:
+	var drawn := by_hand(points, seed_value)
+	on.draw_colored_polygon(drawn, fill)
+	drawn.append(drawn[0])
+	on.draw_polyline(drawn, INK, contour, true)
+
+
+static func slanted(rect: Rect2, slant_left := true) -> PackedVector2Array:
 	var lean := minf(rect.size.y * SLANT, rect.size.x)
-	on.draw_colored_polygon(PackedVector2Array([
-		rect.position + Vector2(lean if slant_left else 0.0, 0), rect.position + Vector2(rect.size.x + lean, 0),
-		rect.position + rect.size, rect.position + Vector2(0, rect.size.y)]), colour)
+	return PackedVector2Array([rect.position + Vector2(lean if slant_left else 0.0, 0), rect.position + Vector2(rect.size.x + lean, 0),
+		rect.end, rect.position + Vector2(0, rect.size.y)])
 
 
-## An athlete's kit colour. Dark kits get a chalk edge, or they would vanish on a dark board.
+static func squared(rect: Rect2) -> PackedVector2Array:
+	return PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)])
+
+
+## A sheet of paper with a flat shadow below it to the left, because the light comes from the upper right.
+static func sheet(on: CanvasItem, points: PackedVector2Array, seed_value := 1, fill := PAPER, drop := 7.0) -> void:
+	if drop > 0.0:
+		var under := by_hand(points, seed_value)
+		for i in under.size():
+			under[i] += Vector2(-drop, drop)
+		on.draw_colored_polygon(under, Color(INK, 0.35))
+	inked(on, points, fill, seed_value)
+
+
+## Fibres and specks of paper, to be tiled faintly over a large sheet.
+static func grain() -> Texture2D:
+	if _grain == null:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 5
+		var image := Image.create_empty(256, 256, false, Image.FORMAT_LA8)
+		for i in 5200:
+			image.set_pixel(rng.randi_range(0, 255), rng.randi_range(0, 255), Color(0.35, 0.3, 0.25, rng.randf_range(0.03, 0.13)))
+		_grain = ImageTexture.create_from_image(image)
+	return _grain
+
+
+## The stripe of an athlete's kit colour.
 static func kit_mark(on: CanvasItem, rect: Rect2, colour: Color, fade := 1.0) -> void:
-	if colour.get_luminance() < 0.2:
-		stripe(on, rect.grow_individual(2, 2, 2, 2), Color(CHALK, 0.7 * fade))
-	stripe(on, rect, Color(colour, fade * colour.a))
+	stripe(on, rect.grow(2), Color(INK, fade))
+	stripe(on, rect, Color(colour, fade))
+
+
+## Kept here, because a picture that nobody holds on to is gone, and white, before it reaches the screen.
+static func flag_of(code: String) -> Texture2D:
+	if not _flags.has(code):
+		_flags[code] = Flags.of(code)
+	return _flags[code]
+
+
+## A nation's real flag, whole, with an ink edge. tall is its height; the width follows from the flag. Returns that width,
+## or 0 if there is no such nation.
+static func flag(on: CanvasItem, code: String, left: float, middle: float, tall: float, fade := 1.0) -> float:
+	var picture := flag_of(code)
+	if picture == null:
+		return 0.0
+	var wide := roundf(tall * picture.get_width() / picture.get_height())
+	var rect := Rect2(roundf(left), roundf(middle - tall / 2.0), wide, tall)
+	if code == "NPL":
+		for way: Vector2 in [Vector2(-1.5, 0), Vector2(1.5, 0), Vector2(0, -1.5), Vector2(0, 1.5)]:      # follows its two pennants
+			on.draw_texture_rect(picture, Rect2(rect.position + way, rect.size), false, Color(0, 0, 0, fade))
+	else:
+		on.draw_rect(rect.grow(1.5), Color(INK, fade))
+	on.draw_texture_rect(picture, rect, false, Color(1, 1, 1, fade))
+	return wide
 
 
 static func event_name(event_id: String) -> String:

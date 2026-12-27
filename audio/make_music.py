@@ -163,6 +163,36 @@ def results():
     s.finish("music_results", 0.32)
 
 
+def podium():
+    """Slow and proud: horns alone, then everybody, with drums like a parade's."""
+    s = Song(88, 12 * 4)
+    sn, low = snare(), tom(62)
+    chords = ["D", "G", "Bm", "A", "D", "D/F#", "G", "A", "Bm", "G", "Em7", "Asus"]
+    tune = [[("A4", .75), ("A4", .25), ("D5", 2), ("F#5", 1)], [("E5", 1.5), ("D5", .5), ("B4", 2)], [("D5", .75), ("D5", .25), ("F#5", 2), ("B5", 1)], [("A5", 3), ("-", 1)],
+        [("A5", 1.5), ("F#5", .5), ("D5", 2)], [("F#5", 1), ("G5", 1), ("A5", 2)], [("B5", 1.5), ("A5", .5), ("G5", 1), ("E5", 1)], [("A5", 3), ("-", 1)],
+        [("B5", 1), ("A5", 1), ("F#5", 2)], [("G5", 1), ("F#5", 1), ("D5", 2)], [("E5", 1), ("G5", 1), ("B5", 1), ("A5", 1)], [("E5", 3), ("-", 1)]]
+    def horn(octave, loud, side): return lambda note, beat, long: s.put(beat, saw(hz(note) / octave, long * s.beat * 0.9, 1900 / octave ** 0.4, attack=0.035, release=0.2, voices=4, spread=0.005, sweep=0.5), loud, side, 0.8)
+    for bar, chord in enumerate(chords):
+        at = bar * 4
+        notes = CHORDS[chord]
+        full = bar >= 4
+        for j, note in enumerate(notes):
+            s.put(at, saw(hz(note), 4 * s.beat - 0.08, 1300 if full else 800, attack=0.12, release=0.35, voices=4, spread=0.007), 0.12 if full else 0.08, [0.2, 0.8, 0.35, 0.65][j], 0.7)
+        s.put(at, saw(hz(notes[0]) / (2 if hz(notes[0]) > 100 else 1), 3.6 * s.beat, 300, attack=0.04, voices=2), 0.3, room=0.1)
+        s.put(at, low, 0.6, room=0.5)
+        if full:
+            s.put(at + 2, low, 0.45, room=0.5)
+        for beat, loud in [(1, .2), (1.75, .1), (2, .2), (3, .2), (3.25, .08), (3.5, .12), (3.75, .1)]:
+            s.put(at + beat, sn, loud * (1.0 if full else 0.6), 0.55, 0.6)
+        if bar in (3, 11):                          # a roll into what follows
+            for i in range(16):
+                s.put(at + 2 + i / 8, tom(72), 0.08 + 0.022 * i, 0.4, 0.5)
+    sing(s, tune, 0, horn(1, 0.17, 0.42))
+    sing(s, tune[4:], 16, horn(2, 0.15, 0.62))
+    s.finish("music_podium", 0.42)
+
+
 OUT.mkdir(exist_ok=True)
 title()
 results()
+podium()

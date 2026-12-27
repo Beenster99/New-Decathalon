@@ -3,7 +3,7 @@ extends CanvasLayer
 ## What a player sees during an event: its name and attempt, one large line, a hint, meters, and how the others stand.
 ## It draws SportEvent.hud() and never asks which event is running. say() shows two lines without any event.
 
-const BOARD_MOST := 10
+const BOARD_MOST := 8
 
 var _face := Face.new()
 
@@ -108,13 +108,17 @@ class Face extends Control:
 				rows[i].rank = int(rows[i].sort)
 		if rows.size() <= BOARD_MOST:
 			return rows
-		# With a big field: the leaders, and always the player.
-		var out := rows.slice(0, BOARD_MOST)
-		for row: Dictionary in rows.slice(BOARD_MOST):
-			if row.mine:
-				out[-1] = row
-		return out
+		# With a big field: the leaders, and always the player with whoever is just ahead.
+		var mine := 0
+		for i in rows.size():
+			if rows[i].mine:
+				mine = i
+		if mine < BOARD_MOST - 1:
+			return rows.slice(0, BOARD_MOST)
+		return rows.slice(0, BOARD_MOST - 3) + rows.slice(mine - 1, mine + 2) if mine + 1 < rows.size() else rows.slice(0, BOARD_MOST - 2) + rows.slice(mine - 1)
 
+	## Everything stays in the top left, the top middle and along the bottom, because runners come from the left and go to
+	## the right, and those ahead must stay in view.
 	func _draw() -> void:
 		var middle := size.x / 2.0
 		if event != null and is_instance_valid(event):
@@ -125,89 +129,88 @@ class Face extends Control:
 		if told.get("watching", "") != "":
 			hint = "Watching %s.  %s" % [told.watching, hint]
 		if title != "":
-			var wide := Look.font("display").get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 104).x
-			Look.stripe(self, Rect2(middle - wide / 2.0 - 52, 44, wide + 90, 122), Color(Look.INK, 0.84))
-			Look.write(self, title, middle - 4, 103, 104, Look.CHALK, "display", HORIZONTAL_ALIGNMENT_CENTER)
+			var wide := Look.font("display").get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 84).x
+			Look.sheet(self, Look.slanted(Rect2(middle - wide / 2.0 - 46, 22, wide + 76, 96)), 31)
+			Look.write(self, title, middle - 4, 69, 84, Look.INK, "display", HORIZONTAL_ALIGNMENT_CENTER)
 		if hint != "":
-			var wide := Look.font("strong").get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x
-			Look.stripe(self, Rect2(middle - wide / 2.0 - 36, 178, wide + 66, 54), Color(Look.INK, 0.84))
-			Look.write(self, hint, middle, 205, 32, Look.CHALK, "strong", HORIZONTAL_ALIGNMENT_CENTER)
+			var wide := Look.font("strong").get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
+			Look.sheet(self, Look.slanted(Rect2(middle - wide / 2.0 - 34, 126, wide + 60, 46)), 32, Look.PAPER, 4.0)
+			Look.write(self, hint, middle, 149, 30, Look.INK, "strong", HORIZONTAL_ALIGNMENT_CENTER)
 		var meters: Array = told.get("meters", [])
+		var each := minf(760.0, (size.x - 160.0) / maxf(meters.size(), 1))
 		for i in meters.size():
-			_draw_meter(meters[i], size.y - 84.0 - (meters.size() - 1 - i) * 92.0)
+			_draw_meter(meters[i], middle + (i - meters.size() / 2.0) * each, each - 40.0, i)
 
 	func _draw_heading() -> void:
 		var parts: PackedStringArray = [heading]
-		if int(told.get("attempts", 0)) > 1:
-			parts.append("Attempt %d of %d" % [told.get("attempt", 1), told.attempts])
-		if told.has("height"):
-			parts.append("Bar at %.2f m" % told.height)
 		if int(told.get("field", 0)) > 1 and told.has("place"):
 			parts.append("%s of %d" % [Look.place(told.place), told.field])
 		if told.has("laps"):
 			parts.append("Last lap" if told.laps <= 1 else "%d laps to go" % told.laps)
 		if told.get("kick_ready", false):
 			parts.append("Kick ready")
-		var text := "     ".join(parts)
-		var wide := Look.font("strong").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
-		Look.stripe(self, Rect2(-20, 44, wide + 80, 56), Color(Look.INK, 0.86), false)
-		Look.write(self, text, 40, 72, 34, Look.CHALK, "strong")
-		var x := 40.0
-		for mark: Dictionary in told.get("marks", []):
+		if int(told.get("attempts", 0)) > 1:
+			parts.append("Attempt %d of %d" % [told.get("attempt", 1), told.attempts])
+		if told.has("height"):
+			parts.append("Bar at %.2f m" % told.height)
+		var face := Look.font("strong")
+		var text := "    ".join(parts)
+		var wide := face.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
+		var marks: Array = told.get("marks", []).map(func(mark: Dictionary) -> Array:
 			var good: bool = mark.status == SportEvent.OK
-			var shown := "%.2f" % mark.mark if good else "Foul"
-			var box := Look.font("strong").get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x + 36
-			Look.stripe(self, Rect2(x, 110, box, 46), Color(Look.INK, 0.84))
-			Look.write(self, shown, x + box / 2.0 + 4, 133, 30, Look.CHALK if good else Look.BAD, "strong", HORIZONTAL_ALIGNMENT_CENTER)
-			x += box + 12
+			return ["%.2f" % mark.mark if good else "Foul", Look.INK if good else Look.BAD])
+		var tail := 0.0
+		for mark: Array in marks:
+			tail += face.get_string_size(mark[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x + 28
+		Look.sheet(self, Look.slanted(Rect2(-20, 22, wide + tail + 74, 50), false), 33)
+		var x := 28.0 + Look.write(self, text, 28, 47, 30, Look.INK, "strong") + 28
+		for mark: Array in marks:
+			x += Look.write(self, mark[0], x, 47, 30, mark[1], "strong") + 28
 
 	func _draw_board() -> void:
 		var rows := board_rows()
 		if rows.size() < 2:
 			return
-		var wide := 430.0
-		var tall := 44.0
-		var left := size.x - wide - 40
-		var y := 44.0
-		draw_rect(Rect2(left, y, wide, rows.size() * tall + 12), Color(Look.INK, 0.87))
-		y += 6
+		var wide := 372.0
+		var tall := 30.0
+		var left := 24.0
+		var y := 88.0
+		Look.sheet(self, Look.squared(Rect2(left, y, wide, rows.size() * tall + 10)), 34)
+		y += 5
 		for row: Dictionary in rows:
 			var at := y + tall / 2.0
-			var fade := 0.55 if row.faint else 1.0
+			var fade := 0.6 if row.faint else 1.0
 			if row.mine:
-				draw_rect(Rect2(left, y, wide, tall), Color(Look.CHALK, 0.17))
-			Look.write(self, str(row.rank), left + 48, at, 28, Color(Look.CHALK, fade), "display", HORIZONTAL_ALIGNMENT_RIGHT)
-			Look.kit_mark(self, Rect2(left + 60, y + 10, 9, tall - 20), row.kit, fade)
-			var cell: String = row.cells[0]
-			var used := Look.write(self, cell, left + wide - 18, at, 27, Color(Look.CHALK, fade), "strong", HORIZONTAL_ALIGNMENT_RIGHT)
+				Look.stripe(self, Rect2(left + 5, y + 1, wide - 16, tall - 2), Look.SUN)
+			Look.write(self, str(row.rank), left + 38, at, 22, Color(Look.INK, fade), "display", HORIZONTAL_ALIGNMENT_RIGHT)
+			Look.kit_mark(self, Rect2(left + 48, y + 7, 7, tall - 14), row.kit, fade)
+			Look.flag(self, row.country, left + 66, at, 17, fade)
+			var used := Look.write(self, row.cells[0], left + wide - 14, at, 22, Color(Look.INK, fade), "strong", HORIZONTAL_ALIGNMENT_RIGHT)
 			var face_weight := "strong" if row.mine else "text"
-			var name_px := 27
-			var room := wide - 86 - used - 30 - (52 if row.country != "" else 0)
-			var name_wide := Look.write(self, Look.fit(row.name, Look.font(face_weight), name_px, room), left + 84, at, name_px, Color(Look.CHALK, fade), face_weight)
-			if row.country != "":
-				Look.write(self, row.country, left + 94 + name_wide, at + 1, 21, Color(Look.QUIET, fade))
+			Look.write(self, Look.fit(row.name, Look.font(face_weight), 22, wide - 112 - used - 22), left + 112, at, 22, Color(Look.INK, fade), face_weight)
 			y += tall
 
 	## A track that fills from the left. The good range is marked above and below it, so that it is not told by colour alone.
-	func _draw_meter(meter: Dictionary, y: float) -> void:
-		var wide := 720.0
-		var tall := 34.0
-		var left := (size.x - wide) / 2.0
-		Look.stripe(self, Rect2(left - 24, y - 16, wide + 44, tall + 32), Color(Look.INK, 0.84))
-		Look.stripe(self, Rect2(left, y, wide - 8, tall), Color(Look.CHALK, 0.16))
+	func _draw_meter(meter: Dictionary, left: float, wide: float, number: int) -> void:
+		var tall := 28.0
+		var y := size.y - 68.0
+		var text := str(meter.get("text", ""))
+		if text == "":
+			text = str(meter.get("id", "")).capitalize()
+		var label_wide := Look.font("strong").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
+		Look.sheet(self, Look.slanted(Rect2(left, y - 14, wide, tall + 28)), 40 + number)
+		Look.write(self, text, left + 30, y + tall / 2.0, 28, Look.INK, "strong")
+		var from_x := left + 50 + label_wide
+		var run := wide - label_wide - 78
+		Look.stripe(self, Rect2(from_x, y, run, tall), Color(Look.INK, 0.16))
 		var value := clampf(float(meter.get("value", 0.0)), 0.0, 1.0)
 		var ranged := meter.has("good_from") and meter.has("good_to")
 		var inside: bool = ranged and value >= meter.good_from and value <= meter.good_to
 		if ranged:
-			var from: float = left + (wide - 8) * float(meter.good_from)
-			var to: float = left + (wide - 8) * float(meter.good_to)
-			Look.stripe(self, Rect2(from, y, to - from, tall), Color(Look.GOOD, 0.35))
-			for edge: float in [from, to]:
-				draw_line(Vector2(edge + tall * Look.SLANT + 2, y - 10), Vector2(edge - 2, y + tall + 10), Look.GOOD, 4.0, true)
-		Look.stripe(self, Rect2(left, y, (wide - 8) * value, tall), Look.GOOD if inside else Look.AMBER)
-		var text := str(meter.get("text", ""))
-		if text == "":
-			text = str(meter.get("id", "")).capitalize()
-		var label_wide := Look.font("strong").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
-		Look.stripe(self, Rect2(left - 58 - label_wide, y - 6, label_wide + 30, tall + 12), Color(Look.INK, 0.84))
-		Look.write(self, text, left - 42, y + tall / 2.0, 30, Look.CHALK, "strong", HORIZONTAL_ALIGNMENT_RIGHT)
+			Look.stripe(self, Rect2(from_x + run * float(meter.good_from), y, run * (float(meter.good_to) - float(meter.good_from)), tall), Color(Look.GOOD, 0.4))
+		if value > 0.02:
+			Look.inked(self, Look.slanted(Rect2(from_x, y, run * value, tall)), Color("4fb477") if inside else Look.CORAL, 50 + number, 2.5)
+		if ranged:
+			for edge: float in [meter.good_from, meter.good_to]:
+				var x := from_x + run * edge
+				draw_line(Vector2(x + tall * Look.SLANT + 2, y - 9), Vector2(x - 2, y + tall + 9), Look.INK, 4.0, true)

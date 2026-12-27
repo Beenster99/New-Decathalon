@@ -10,6 +10,7 @@ func build() -> void:
 	var column := panel(0.52)
 	heading(column, "Join friends", "Ask the host for the room code on their screen. Capital letters and dashes don't matter.")
 	name_entry(column)
+	nation_entry(column)
 	_code = entry(column, "Room code", "", 400, func(_text: String) -> void: _update())
 	_code.placeholder_text = "Type or paste it here"
 	_code.text_submitted.connect(func(_text: String) -> void: _go())
@@ -19,7 +20,7 @@ func build() -> void:
 	lane(column, "Test my connection", func() -> void: screens.show_page("check"), 0, 34)
 	lane(column, "Back", back, 0, 34)
 	gap(column, 24)
-	_tell = Look.note(screens.message, 0, 30, Look.CHALK)
+	_tell = Look.note(screens.message, 0, 30, Look.INK)
 	column.add_child(_tell)
 	Net.join_failed.connect(_failed)
 	if Net.has_signal("connection_progress"):
@@ -40,13 +41,13 @@ func _go() -> void:
 	if _join.disabled:
 		return
 	screens.solo = false
-	_say("Looking for the host", Look.CHALK)
+	_say("Looking for the host", Look.INK)
 	Net.join_session(_code.text.strip_edges())
 	_update()
 
 
 func _progress(text: String) -> void:
-	_say(text, Look.CHALK)
+	_say(text, Look.INK)
 
 
 func _failed(reason: String) -> void:

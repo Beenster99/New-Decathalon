@@ -8,6 +8,7 @@ var title := ""
 var choices: Array = []
 var index := 0
 var pips := false
+var flags: Array = []           ## nation codes beside the choices, if they are nations
 var disabled := false:
 	set(to):
 		disabled = to
@@ -56,6 +57,9 @@ func _gui_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_accept") and not pips:
 		pick(index + 1)
 		accept_event()
+	elif event is InputEventKey and event.pressed and not flags.is_empty() and event.unicode > 32:
+		_go_to_letter(char(event.unicode).to_upper())
+		accept_event()
 	elif event is InputEventMouse:
 		var from := size.x * VALUE_AT + 54.0
 		var held: bool = event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT
@@ -68,8 +72,17 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
+## In a long list a letter leads to the next choice that begins with it.
+func _go_to_letter(letter: String) -> void:
+	for step in range(1, choices.size()):
+		var at := (index + step) % choices.size()
+		if str(choices[at]).left(1).to_upper() == letter:
+			pick(at)
+			return
+
+
 func _pips_end() -> float:
-	return size.x - 130.0
+	return size.x - 144.0
 
 
 func _draw() -> void:
@@ -77,25 +90,28 @@ func _draw() -> void:
 	var middle := size.y / 2.0
 	draw_line(Vector2(0, size.y - 1), Vector2(size.x, size.y - 1), Look.LINE, 2.0)
 	if on:
-		Look.stripe(self, Rect2(0, 6, 8, size.y - 13), Look.AMBER)
+		Look.inked(self, Look.slanted(Rect2(4, 5, size.x - size.y * Look.SLANT - 8, size.y - 12), false), Look.SUN, 11)
 	var fade := 0.45 if disabled else 1.0
-	Look.write(self, title, 28, middle, 32, Color(Look.CHALK if on else Look.QUIET, fade))
+	Look.write(self, title, 28, middle, 32, Color(Look.INK, fade))
 	if choices.is_empty():
 		return
 	var left := size.x * VALUE_AT
-	var arrow := Color(Look.AMBER if on else Look.QUIET, 0.0 if disabled else 1.0)
+	var arrow := Color(Look.INK if on else Look.QUIET, 0.0 if disabled else 1.0)
 	if not disabled:
 		_arrow(Vector2(left + 18, middle), -1.0, arrow)
-		_arrow(Vector2(size.x - 18, middle), 1.0, arrow)
+		_arrow(Vector2(size.x - 34, middle), 1.0, arrow)
 	if pips:
 		var from := left + 54.0
 		var step := (_pips_end() - from) / maxf(choices.size() - 1, 1)
 		for i in choices.size() - 1:
 			var full := i < index
-			Look.stripe(self, Rect2(from + i * step, middle - 13, step - 5, 26), Color((Look.AMBER if on else Look.CHALK) if full else Look.LINE, fade if full else 0.2))
-		Look.write(self, str(choices[index]), size.x - 44, middle, 38, Color(Look.CHALK, fade), "strong", HORIZONTAL_ALIGNMENT_RIGHT)
+			Look.stripe(self, Rect2(from + i * step, middle - 13, step - 5, 26), Color(Look.INK if on else Look.CORAL, fade) if full else Look.LINE)
+		Look.write(self, str(choices[index]), size.x - 58, middle, 38, Color(Look.INK, fade), "strong", HORIZONTAL_ALIGNMENT_RIGHT)
 	else:
-		Look.write(self, Look.fit(str(choices[index]), Look.font("strong"), 34, size.x - left - 90), (left + size.x) / 2.0, middle, 34, Color(Look.CHALK, fade), "strong", HORIZONTAL_ALIGNMENT_CENTER)
+		var code: String = flags[index] if index < flags.size() else ""
+		var wide := Look.flag(self, code, left + 48, middle, 34)
+		var free := left + 48 + wide + 14 if wide > 0.0 else left + 40
+		Look.write(self, Look.fit(str(choices[index]), Look.font("strong"), 34, size.x - free - 40), (free + size.x - 40) / 2.0, middle, 34, Color(Look.INK, fade), "strong", HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _arrow(at: Vector2, way: float, colour: Color) -> void:

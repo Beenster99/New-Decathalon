@@ -1,6 +1,6 @@
 class_name Page
 extends Control
-## What every screen shares: a dark side for reading, the stadium behind it, a heading and a column of lanes.
+## What every screen shares: a sheet of paper for reading, the stadium behind it, a heading and a column of lanes.
 
 var screens: Screens
 var _first: Control
@@ -22,9 +22,8 @@ func focus_first() -> void:
 
 
 ## A panel at the left, share of the screen wide, with a slanted right edge. Returns the column to fill.
-func panel(share := 0.44, solid := 0.93) -> VBoxContainer:
+func panel(share := 0.44) -> VBoxContainer:
 	var shade := SlantPanel.new()
-	shade.colour = Color(Look.INK, solid)
 	shade.set_anchors_preset(PRESET_FULL_RECT)
 	shade.anchor_right = share
 	add_child(shade)
@@ -41,10 +40,10 @@ func panel(share := 0.44, solid := 0.93) -> VBoxContainer:
 	return column
 
 
-## A plain dark plate at the right for a table. Returns the column to fill.
+## A second sheet at the right for a table. Returns the column to fill.
 func plate(from: float) -> VBoxContainer:
-	var back_plate := ColorRect.new()
-	back_plate.color = Color(Look.INK, 0.84)
+	var back_plate := SlantPanel.new()
+	back_plate.lean = 0.0
 	back_plate.set_anchors_preset(PRESET_FULL_RECT)
 	back_plate.anchor_left = from
 	back_plate.offset_top = 48
@@ -133,6 +132,14 @@ func name_entry(column: Container) -> void:
 		Settings.set_value("multiplayer/player_name", clean if clean != "" else "Player")).placeholder_text = "Player"
 
 
+## Which nation this player runs for.
+func nation_entry(column: Container) -> void:
+	var codes := Flags.codes()
+	var row := choice(column, "Your nation", codes.map(Flags.name_of), maxi(codes.find(Settings.get_value("multiplayer/country")), 0), func(i: int) -> void:
+		Settings.set_value("multiplayer/country", codes[i]))
+	row.flags = codes
+
+
 ## The line at the foot that says which keys do what.
 func keys(column: Container, text: String) -> void:
-	column.add_child(Look.label(text, 24, "text", Color(Look.QUIET, 0.85)))
+	column.add_child(Look.label(text, 24, "text", Look.QUIET))

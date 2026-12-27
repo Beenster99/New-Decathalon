@@ -12,6 +12,8 @@ const PAD := {
 const FILE := "user://settings.cfg"
 const DEFAULTS := {
 	"multiplayer/player_name": "Player", "multiplayer/host_port": 24652,
+	"multiplayer/country": "",            ## the nation's code, as in rivals.json. Chosen from the computer's region at first
+
 	"gameplay/show_ghost": true,          ## your best run beside you in the races
 	"gameplay/light_tapping": false,      ## fewer taps a second for the same speed. Read by the running code.
 	"contest/rivals": 7, "contest/difficulty": "normal",
@@ -34,6 +36,8 @@ func _ready() -> void:
 		button.button_index = PAD[action]
 		InputMap.action_add_event(action, button)
 	load_from(FILE)
+	if _values["multiplayer/country"] not in Flags.codes():
+		_values["multiplayer/country"] = nation_of(OS.get_locale())
 	# Checks and pictures choose their own window, and must not change what a player has saved.
 	if DisplayServer.get_name() == "headless" or not OS.get_cmdline_user_args().is_empty():
 		_file = ""
@@ -72,6 +76,17 @@ func load_from(path: String) -> void:
 		var value: Variant = file.get_value(key.get_slice("/", 0), key.get_slice("/", 1), DEFAULTS[key])
 		if typeof(value) == typeof(DEFAULTS[key]):
 			_values[key] = value
+
+
+## The nation for a computer's region, such as SWE for sv_SE, or GBR.
+static func nation_of(locale: String) -> String:
+	const REGIONS := {"AR": "ARG", "AU": "AUS", "AT": "AUT", "BE": "BEL", "BR": "BRA", "CA": "CAN", "CH": "SUI", "CN": "CHN", "CZ": "CZE", "DE": "GER", "DK": "DEN",
+		"ES": "ESP", "FI": "FIN", "FR": "FRA", "GB": "GBR", "GR": "GRE", "HU": "HUN", "IE": "IRL", "IN": "IND", "IT": "ITA", "JM": "JAM", "JP": "JPN", "KE": "KEN",
+		"KR": "KOR", "MA": "MAR", "MX": "MEX", "NG": "NGA", "NL": "NED", "NO": "NOR", "NZ": "NZL", "PL": "POL", "PT": "POR", "SE": "SWE", "UA": "UKR", "US": "USA", "ZA": "RSA"}
+	for part in locale.split("_"):
+		if REGIONS.get(part, "") in Flags.codes():
+			return REGIONS[part]
+	return "GBR"
 
 
 func _apply_video() -> void:

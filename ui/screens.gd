@@ -5,13 +5,14 @@ extends CanvasLayer
 ## playing() is true. Everything else happens here, through Net.
 
 const FOLDER := "res://ui/screens/"
-const TITLE_VIEW := {"look_at": Vector3(0, 0, -88), "width": 17.5, "anchor": Vector2(0.5, 0.82), "course": &"straight"}
 
 var hud := Hud.new()
 var plan := {}                 ## what the host has chosen: {rivals, difficulty, seed, events}
 var names := {}                ## entrant id -> {name, country, kit, mine}
 var solo := true
 var message := ""              ## shown once by the next screen that opens
+var podium: Ceremony           ## while the best three are being cheered
+var _jog: Jog                  ## behind the menus
 var _root := Control.new()
 var _screen: Page
 var _name := ""
@@ -41,6 +42,10 @@ func _ready() -> void:
 	Net.result_received.connect(_on_result)
 	if Net.has_signal("event_cancelled"):
 		Net.connect("event_cancelled", _on_cancelled)
+	# The host went back to the lobby from the results. The state was "lobby" already, so only the contest tells.
+	Net.contest_changed.connect(func() -> void:
+		if Net.contest == null and not solo and not Net.is_host() and _name in ["results", "ceremony"]:
+			show_page("lobby"))
 	Net.join_failed.connect(func(reason: String) -> void:
 		# Also says that the host has closed the game.
 		if _name != "join":
@@ -60,6 +65,7 @@ func open_title() -> void:
 ## An event is set up and about to start.
 func event_opened(event: SportEvent, entrants: Array) -> void:
 	_event = event
+	_close_podium()
 	names = names_from(entrants)
 	if Net.contest != null:
 		names.merge(names_from(Net.contest.entrants()))
@@ -72,14 +78,39 @@ func playing() -> bool:
 	return _screen == null and Net.get_state() == "in_event"
 
 
-## Where the camera should be while no event is on show, or {} to leave it to the event.
+## The view while no event is on show, or {} to leave it to the event.
 func view() -> Dictionary:
-	if _name in ["", "results", "standings", "pause"] or _event != null:
-		return {}
-	var out := TITLE_VIEW.duplicate()
-	# A slow drift, so that the stadium behind the menu is alive.
-	out.look_at += Vector3(0, 0, sin(Time.get_ticks_msec() / 9000.0) * 3.0)
-	return out
+	if podium != null:
+		return podium.view()
+	return _jog.view() if _jog != null else {}
+
+
+## Builds the podium in the stadium, for the page of that name.
+func open_podium(best: Array) -> void:
+	_close_podium()
+	var looks := {}
+	for entrant: Dictionary in Net.contest.entrants():
+		looks[int(entrant.id)] = entrant.rival if entrant.kind == "rival" else entrant.get("look", {"country": entrant.get("country", "")})
+	podium = Ceremony.new()
+	get_parent().add_child(podium)
+	podium.build(best, looks)
+
+
+func _close_podium() -> void:
+	if podium != null:
+		podium.queue_free()
+		podium = null
+
+
+## Athletes jog behind the menus, but never while an event is on.
+func _set_jog() -> void:
+	var wanted := _event == null and podium == null and _name not in ["", "results", "pause", "ceremony"]
+	if wanted and _jog == null:
+		_jog = Jog.new()
+		get_parent().add_child(_jog)
+	elif not wanted and _jog != null:
+		_jog.queue_free()
+		_jog = null
 
 
 ## The big screen in the stadium shows the same table as the display, or the standings after an event.
@@ -116,9 +147,12 @@ func show_page(page: String) -> void:
 	_root.add_child(_screen)
 	hud.visible = page == "pause"
 	get_tree().paused = solo and page == "pause"
+	if page not in ["ceremony", "results"]:
+		_close_podium()
 	_screen.build()
+	_set_jog()
 	if page != "pause":
-		Audio.music("music_results" if page == "results" else "music_title")
+		Audio.music({"results": "music_results", "ceremony": "music_podium"}.get(page, "music_title"))
 	message = ""
 	_screen.focus_first()
 
@@ -126,6 +160,7 @@ func show_page(page: String) -> void:
 func close_page() -> void:
 	_drop_page()
 	_name = ""
+	_set_jog()
 	Audio.music("")
 	hud.visible = true
 
@@ -212,7 +247,9 @@ func _on_result(_event_id: String, _results: Array) -> void:
 func show_results() -> void:
 	hud.close()
 	Audio.close(Net.contest)
-	show_page("results")
+	var contest: Contest = Net.contest
+	var ends: bool = contest.current_event() == "" and contest.events.size() > 1 and contest.entrants().size() > 1
+	show_page("ceremony" if ends else "results")
 
 
 ## The host called the event off, or ended the contest.

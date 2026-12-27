@@ -90,6 +90,10 @@ func _play(screens: Screens) -> String:
 		if not screens.playing() or screens.get_tree().paused:
 			return "Carrying on does not"
 		Net.send_result(event_id, [{"id": 1, "mark": 11.0 if event_id == "100m" else 12.0, "status": "ok", "points": 800}])
+		if event_id == "shot_put":
+			if screens.page_name() != "ceremony" or screens.podium.figures.size() != 3:
+				return "There is no podium after the last event"
+			await _press(screens, "See all standings")
 		if screens.page_name() != "results":
 			return "No results after %s" % event_id
 		if event_id == "100m":
