@@ -16,10 +16,10 @@ const REACH_BEFORE := 0.18       ## the best second press comes this long before
 const G := 9.81
 const PIT_END := 10.8
 
-var _burst := SandBurst.new()
-var _dent := Node3D.new()
-var _mine := MarkFlag.new(FlatStyle.SUN, 0.95)
-var _lead := MarkFlag.new(FlatStyle.LINE, 1.35)
+var _burst: SandBurst
+var _dent: Node3D
+var _mine: MarkFlag
+var _lead: MarkFlag
 
 
 func event_id() -> String: return "long_jump"
@@ -156,6 +156,10 @@ func settle_rivals(all: bool) -> void:
 # --- Drawing ---
 
 func build_venue() -> void:
+	_lead = MarkFlag.new(FlatStyle.LINE, 1.35)
+	_mine = MarkFlag.new(FlatStyle.SUN, 0.95)
+	_dent = Node3D.new()
+	_burst = SandBurst.new()
 	for part: Node3D in [_lead, _mine, _dent, _burst]:
 		add_child(part)
 	_dent.visible = false
