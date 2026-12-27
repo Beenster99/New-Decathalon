@@ -76,8 +76,11 @@ func _print() -> void:
 	var kit := _color(look.get("kit"), Color(0.93, 0.3, 0.12))
 	var trim := _color(look.get("trim"), Color(0.97, 0.97, 0.95))
 	# The letters take whichever of the kit's colours stands out most.
-	var ink := Color.WHITE if kit.get_luminance() < 0.36 else Color(0.06, 0.06, 0.08)
-	for choice: Color in [_color(look.get("third"), trim), trim]:
+	# On stripes they have to stand out from both.
+	var striped := int(look.get("pattern", 0)) == 3
+	var pale := maxf(kit.get_luminance(), trim.get_luminance()) if striped else kit.get_luminance()
+	var ink := Color.WHITE if pale < 0.36 else Color(0.06, 0.06, 0.08)
+	for choice: Color in [] if striped else [_color(look.get("third"), trim), trim]:
 		if absf(choice.get_luminance() - kit.get_luminance()) > 0.38:
 			ink = choice
 	var material := figure.material
@@ -125,7 +128,7 @@ func pose(move: StringName, progress: float, speed: float) -> void:
 			_angles[AthleteRig.BACK] += 0.9 * sin(t * 1.7)
 			_angles[AthleteRig.ROLL] += 1.6 * sin(t * 0.43)
 			_angles[AthleteRig.SIDE] -= 1.8 * sin(t * 0.43)
-			_angles[AthleteRig.LOOK] += 14.0 * sin(t * 0.31) * sin(t * 0.17)
+			_angles[AthleteRig.LOOK] += 6.0 * sin(t * 0.31) * sin(t * 0.17)
 	var fast := speed if move in RUNS or move in OVER_RUN else 0.0
 	_angles[AthleteRig.TAIL_LAG] = clampf(fast * 0.11, 0.0, 1.15) + 0.14 * sin(TAU * _phase * 2.0) * clampf(fast / 6.0, 0.0, 1.0)
 	_angles[AthleteRig.TAIL_SWING] = 0.2 * sin(TAU * _phase) * clampf(fast / 6.0, 0.0, 1.0)

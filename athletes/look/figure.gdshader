@@ -33,6 +33,8 @@ varying vec2 spot;          // along, across; or the place on the head
 varying vec2 middle;        // sine and cosine of the angle round the limb that lies on its edge
 varying vec2 nearer;        // which way round is towards us
 varying float lit;
+varying vec2 breadth;       // pixels from the middle of the limb, and to its edge: dividing them for each pixel keeps drawn lines smooth
+varying vec2 from_head;     // in head heights, for the shadow under the chin
 
 void vertex() {
 	part = UV.y;
@@ -44,6 +46,8 @@ void vertex() {
 		vec2 up = head_at.zw;
 		vec2 right = vec2(-up.y, up.x) * head_view.w;
 		lit = 0.0;
+		breadth = vec2(0.0, 1.0);
+		from_head = vec2(0.0);
 		middle = vec2(dot(SUNWARD, normalize(right)), dot(SUNWARD, normalize(up)));
 		nearer = vec2(0.0);
 		VERTEX = head_at.xy + right * at.x + up * at.y;
@@ -82,6 +86,8 @@ void vertex() {
 		}
 		lit = dot(side, SUNWARD);
 		spot = VERTEX;
+		breadth = vec2(VERTEX.y * wide, wide);
+		from_head = at + side * VERTEX.y * wide - head_at.xy;
 		VERTEX = at + side * (VERTEX.y * wide + CUSTOM1.x * CUSTOM0.w * metre) + way * (UV.x + CUSTOM1.y * CUSTOM0.w) * metre;
 	}
 }
@@ -134,7 +140,15 @@ vec3 over(vec4 top, vec3 under) {
 	return mix(under, top.rgb, top.a);
 }
 
-vec3 torso(vec2 round_at) {
+// The chin's own shape, thrown a little down and back onto throat and chest.
+float chin_shadow() {
+	vec2 up = head_at.zw / dot(head_at.zw, head_at.zw);
+	vec2 at = vec2(dot(from_head, vec2(-up.y, up.x)) * head_view.w, dot(from_head, up));
+	vec2 off = (at - vec2(0.09 * head_view.y, -0.2)) / vec2(0.3, 0.375);
+	return edge(1.0 - length(off));
+}
+
+vec3 torso(vec2 round_at, out float bare) {
 	float u = spot.x;
 	float s = abs(round_at.x);
 	float c = round_at.y;
@@ -155,7 +169,7 @@ vec3 torso(vec2 round_at) {
 		}
 	}
 	// Bare skin: above the neckline, inside the arm holes, and below a short top.
-	float neck = c > 0.0 ? 2.93 - 0.5 * c * c : 2.93 - (cut == 1 ? 0.1 : 0.25) * c * c;
+	float neck = c > 0.0 ? 2.96 - 0.42 * c * c : 2.96 - (cut == 1 ? 0.1 : 0.25) * c * c;
 	float skin = u - neck;
 	if (cut != 3) {
 		float hole = cut == 1 ? mix(0.42, 0.7, smoothstep(-0.5, 0.3, c)) : 0.7;
@@ -164,6 +178,7 @@ vec3 torso(vec2 round_at) {
 	if (cut == 2) {
 		skin = max(skin, 1.38 - u);
 	}
+	bare = edge(skin) * step(2.0, u);
 	out_colour = mix(out_colour, paint(1), edge(skin));
 	out_colour = mix(out_colour, paint(0), line(skin, 0.012));
 	float belt = 0.62 - u;
@@ -183,12 +198,14 @@ void fragment() {
 			dark = edge(-spot.x * middle.x / 0.62 - 0.22);
 		}
 	} else {
-		float f = clamp(spot.y, -1.0, 1.0);
+		float f = clamp(breadth.x / max(breadth.y, 0.001), -1.0, 1.0);
 		vec2 off = vec2(-middle.y, middle.x);
 		vec2 round_at = middle * f + off * sqrt(1.0 - f * f) * (dot(off, nearer) < 0.0 ? 1.0 : -1.0);
 		dark = edge(-lit * f - 0.42);
 		if (kind == 2) {
-			out_colour = torso(round_at);
+			float bare;
+			out_colour = torso(round_at, bare);
+			dark = max(dark * (1.0 - bare), chin_shadow());
 		} else if (kind == 3) {                    // shorts: a stripe down the side and the nation's flag on the thigh
 			float along = fract(spot.x);
 			float outer = round_at.x * (spot.x < 11.0 ? -1.0 : 1.0);
@@ -203,8 +220,8 @@ void fragment() {
 					out_colour = over(flag, out_colour);
 				}
 			}
-		} else if (kind == 5) {                    // the head's shadow on the throat, in place of a line along the jaw
-			dark = max(dark, edge(spot.x - 4.42 + 0.26 * round_at.y));
+		} else if (kind == 5) {
+			dark = chin_shadow();      // throat and shoulders are one surface
 		} else if (kind == 4) {                    // shoe: a pale sole and a flash of colour
 			float down = -round_at.y;
 			out_colour = mix(out_colour, paint(7), edge(0.17 - abs(spot.x - floor(spot.x / 3.0) * 3.0 - 0.62 - round_at.y * 0.35)));

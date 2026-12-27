@@ -29,7 +29,7 @@ const TAIL := 30            # four joints
 const THUMBS := [34, 36]
 const COLLARS := [38, 40]   # by the neck, shoulder
 const JOINTS := 42
-const HEAD_M := 0.262       ## chin to crown
+const HEAD_M := 0.3         ## chin to crown
 
 ## Half widths in metres: [along, sideways, to the front, to the back].
 const LEG_M := [[0.0, 0.088, 0.088, 0.098], [0.25, 0.09, 0.094, 0.088], [0.5, 0.08, 0.09, 0.072], [0.75, 0.066, 0.073, 0.057], [0.92, 0.056, 0.063, 0.05],
@@ -37,7 +37,8 @@ const LEG_M := [[0.0, 0.088, 0.088, 0.098], [0.25, 0.09, 0.094, 0.088], [0.5, 0.
 const ARM_M := [[0.0, 0.05, 0.055, 0.055], [0.2, 0.055, 0.058, 0.056], [0.45, 0.047, 0.056, 0.05], [0.7, 0.041, 0.045, 0.043], [0.95, 0.039, 0.037, 0.04],
 	[1.2, 0.045, 0.044, 0.04], [1.5, 0.037, 0.035, 0.034], [1.8, 0.026, 0.025, 0.025], [2.0, 0.025, 0.024, 0.024]]
 const BODY_M := [[0.0, 0.125, 0.07, 0.1], [0.4, 0.158, 0.082, 0.118], [0.75, 0.146, 0.083, 0.092], [1.0, 0.134, 0.083, 0.076], [1.4, 0.148, 0.104, 0.092], [1.8, 0.17, 0.125, 0.112],
-	[2.1, 0.18, 0.127, 0.12], [2.4, 0.186, 0.112, 0.116], [2.65, 0.17, 0.088, 0.1], [2.85, 0.115, 0.066, 0.082], [3.0, 0.066, 0.052, 0.062]]
+	[2.1, 0.18, 0.127, 0.12], [2.4, 0.188, 0.112, 0.12], [2.65, 0.176, 0.092, 0.112], [2.85, 0.134, 0.074, 0.1], [3.0, 0.09, 0.06, 0.082]]
+const COLLAR_M := [[0.0, 0.046, 0.05, 0.055], [0.5, 0.047, 0.05, 0.053], [1.0, 0.05, 0.053, 0.053]]      # the muscle from neck to shoulder; as long as one joint
 const FOOT_M := [[0.0, 0.034, 0.05, 0.042], [0.35, 0.036, 0.05, 0.04], [1.0, 0.045, 0.034, 0.031], [2.0, 0.036, 0.021, 0.024]]
 const HAND_M := [[0.0, 0.023, 0.026, 0.026], [0.5, 0.022, 0.04, 0.036], [1.0, 0.021, 0.041, 0.037], [2.0, 0.014, 0.03, 0.03]]
 
@@ -45,7 +46,7 @@ const HAND_M := [[0.0, 0.023, 0.026, 0.026], [0.5, 0.022, 0.04, 0.036], [1.0, 0.
 const FACE_FRONT := [[0.0, 0.5], [0.16, 0.475], [0.275, 0.36], [0.325, 0.17], [0.326, 0.07], [0.325, -0.04], [0.312, -0.13], [0.29, -0.22], [0.245, -0.32], [0.15, -0.445],
 	[0.0, -0.5], [-0.15, -0.445], [-0.265, -0.29], [-0.32, -0.1], [-0.328, 0.12], [-0.25, 0.38]]
 const FACE_SIDE := [[-0.03, 0.5], [0.17, 0.465], [0.315, 0.33], [0.36, 0.16], [0.335, 0.065], [0.448, -0.085], [0.365, -0.145], [0.374, -0.225], [0.34, -0.3], [0.352, -0.42],
-	[0.25, -0.5], [0.03, -0.41], [-0.1, -0.3], [-0.27, -0.24], [-0.44, 0.03], [-0.34, 0.36]]
+	[0.24, -0.5], [0.04, -0.42], [-0.09, -0.32], [-0.31, -0.22], [-0.465, 0.05], [-0.36, 0.37]]
 
 static var _known := {}
 
@@ -117,7 +118,7 @@ func draw(on: Flat, rig: AthleteRig, smile: float, open: float, shut: float) -> 
 	var top: Vector3 = rig.places.neck + chest * Vector3(0, -0.012, 0) * s
 	_joint(3, top, chest.x, -chest.z)
 	_joint(4, top - chest * Vector3(0, 0.05, 0) * s, chest.x, -chest.z)
-	var skull: Vector3 = rig.places.head + rig.head * Vector3(0, 0.036, -0.026) * s
+	var skull: Vector3 = rig.places.head + rig.head * Vector3(0, 0.022, -0.034) * s
 	_joint(5, rig.places.head + rig.head * Vector3(0, 0.0, 0.01) * s, rig.head.x, -rig.head.z)
 	for k in 2:
 		var side := "_l" if k == 0 else "_r"
@@ -141,7 +142,7 @@ func draw(on: Flat, rig: AthleteRig, smile: float, open: float, shut: float) -> 
 		var wrist: Vector3 = rig.places["hand" + side]
 		var closed: float = rig.grips[k]
 		i = ARMS[k]
-		_joint(i, rig.places["arm" + side] - chest.y * 0.026 * s, arm.x, -arm.z)
+		_joint(i, rig.places["arm" + side] - chest.y * 0.03 * s, arm.x, -arm.z)
 		_joint(i + 1, rig.places["forearm" + side], fore.x, -fore.z)
 		_joint(i + 2, wrist, fore.x, -fore.z)
 		var palm := hand.x * -out
@@ -150,8 +151,8 @@ func draw(on: Flat, rig: AthleteRig, smile: float, open: float, shut: float) -> 
 		_joint(i + 3, wrist + hand.y * 0.01, hand.x, -hand.z)
 		_joint(i + 4, knuckles, hand.x, -hand.z)
 		_joint(i + 5, knuckles + (palm * sin(bend) - hand.y * cos(bend)) * (0.078 - 0.042 * closed) * s, hand.x, -hand.z)
-		_joint(COLLARS[k], top + chest * Vector3(0.035 * out, -0.075, 0) * s, chest.x, -chest.z)
-		_joint(COLLARS[k] + 1, rig.places["arm" + side] - chest.y * 0.022 * s, chest.x, -chest.z)
+		_joint(COLLARS[k], top + chest * Vector3(0.036 * out, -0.012, 0.014) * s, chest.x, -chest.z)
+		_joint(COLLARS[k] + 1, rig.places["arm" + side] - (chest.y * 0.026 + chest.x * out * 0.012) * s, chest.x, -chest.z)
 		i = THUMBS[k]
 		_joint(i, wrist + (-hand.y * 0.03 - hand.z * 0.022) * s, hand.x, -hand.z)
 		_joint(i + 1, wrist + (-hand.y * 0.082 - hand.z * (0.052 - 0.03 * closed) + palm * (0.012 + 0.012 * closed)) * s, hand.x, -hand.z)
@@ -168,9 +169,9 @@ func draw(on: Flat, rig: AthleteRig, smile: float, open: float, shut: float) -> 
 	var up_px := Vector2(up.x, up.y)
 	up_px = (up_px / maxf(up_px.length(), 0.001)) if up_px.length() > 0.15 * metre else Vector2(0, -1)
 	var ahead := Vector2(face.x, face.y).dot(Vector2(-up_px.y, up_px.x)) / metre
-	var round_deg := atan2(absf(ahead), -face.z) / (PI / 2.0)      # 0 towards us, 1 from the side, 2 away
+	var side_on := clampf(absf(ahead), 0.0, 1.0)      # turns as far as the chest does
 	material.set_shader_parameter("head_at", Vector4(middle.x + o.x, middle.y + o.y, up_px.x * HEAD_M * s * metre, up_px.y * HEAD_M * s * metre))
-	material.set_shader_parameter("head_view", Vector4(maxf(0.0, 1.0 - round_deg), 1.0 - absf(1.0 - round_deg), maxf(0.0, round_deg - 1.0), 1.0 if ahead >= 0.0 else -1.0))
+	material.set_shader_parameter("head_view", Vector4(1.0 - side_on if face.z <= 0.0 else 0.0, side_on, 1.0 - side_on if face.z > 0.0 else 0.0, 1.0 if ahead >= 0.0 else -1.0))
 	material.set_shader_parameter("mood", Vector3(smile, open, shut))
 	on.material = material
 	_order(on, rig, turn, face.z)
@@ -223,7 +224,7 @@ func _put(on: Flat, part: String) -> void:
 ## Tied hair falls straight down from the back of the head, blown back by speed.
 func _hang(rig: AthleteRig, skull: Vector3) -> void:
 	var head := rig.head
-	var root := skull + head * (Vector3(0, 0.03, 0.1) if tail == "ponytail" else Vector3(0, -0.035, 0.095)) * _body
+	var root := skull + head * (Vector3(0, 0.035, 0.125) if tail == "ponytail" else Vector3(0, -0.035, 0.118)) * _body
 	var back := head.z
 	back.y = 0.0
 	back = back.normalized() if back.length() > 0.2 else Vector3.BACK
@@ -285,16 +286,16 @@ func _make(look: Dictionary) -> void:
 		var more := 1.0 + heavy * (0.25 + 0.6 * middle) + strong * 0.45 * chest
 		body.append([row[0], row[1] * more, row[2] * (more + heavy * 0.7 * middle), row[3] * more])
 	for k in 2:
-		_tube(COLLARS[k], [[0.0, 0.05, 0.055, 0.06], [1.0, 0.046, 0.05, 0.05]], arm, 0.0, 1.0, LINE, INK, ink, false, true)
+		_tube(COLLARS[k], COLLAR_M, arm, 0.0, 1.0, LINE, INK, ink, false, true)
 	_tube(BODY, body, _body, 0.0, 0.7, LINE, INK, ink, true, false)
 	_done("under")
 	var throat := 0.06 * (1.0 + 0.6 * strong + 0.4 * heavy)
 	var neck := [[0.0, throat * 1.15, throat * 1.05, throat * 1.1], [1.0, throat, throat * 0.95, throat]]
 	_tube(NECK, neck, _body, 0.0, 1.0, LINE, INK, ink, false, false)
-	var collar := [[0.0, 0.05, 0.055, 0.06], [1.0, 0.046, 0.05, 0.05]]
-	for k in 2:
-		_tube(COLLARS[k], collar, arm, 0.0, 1.0, PLAIN, SKIN, 0.0, true, true)
+	# The chest's outline lies under the shoulder muscles, so no line parts them from neck and chest.
 	_tube(BODY, body, _body, 0.45, 3.0, LINE, INK, ink, false, true, 0.2)
+	for k in 2:
+		_tube(COLLARS[k], COLLAR_M, arm, 0.0, 1.0, THROAT, SKIN, 0.0, true, true)
 	_tube(BODY, body, _body, 0.0, 3.0, TORSO, 2, 0.0, true, true)
 	_tube(NECK, neck, _body, 0.0, 1.0, THROAT, SKIN)
 	_done("body")
@@ -522,7 +523,7 @@ func _draw_head(look: Dictionary) -> void:
 			s += Vector2(-0.03 * square, -0.035 * square - 0.03 * full)
 		points.append(_spot(f, s, f))
 	points = _smooth(points, true)
-	var ink := 0.066
+	var ink := 0.056
 	var ears := [_oval(Vector4(-0.335, 0.0, 0.055, 0.1), Vector4(-0.055, -0.005, 0.052, 0.088), Vector4(0.335, 0.0, 0.05, 0.1)), _oval(Vector4(0.335, 0.0, 0.055, 0.1), Vector4(-0.05, 0.0, 0.0, 0.0), Vector4(-0.335, 0.0, 0.05, 0.1))]
 	# The outline is a part of its own, drawn before the neck. So it runs round head and neck together, without a line along the jaw.
 	for ear: Array in ears:
