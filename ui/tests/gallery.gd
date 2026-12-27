@@ -27,6 +27,8 @@ func _ready() -> void:
 	_screens.plan.rivals = 0
 	await _page("setup", "setup_alone")
 	await _page("options")
+	await _page("help")
+	await _page("credits")
 	await _page("join")
 	await _page("check")
 	_screens.page().show_report({"running": false, "verdict": "You can join friends. Hosting may need a change on your router.", "rows": [
@@ -67,6 +69,7 @@ func _ready() -> void:
 		"meters": [{"id": "speed", "value": 0.82}, {"id": "angle", "value": 0.44, "good_from": 0.4, "good_to": 0.55, "text": "Angle 22°"}]})
 	await _take("field")
 	await _page("pause")
+	await _page("help", "help_pause")
 	_net.leave_session()
 
 	# Results: one event, then a whole decathlon between 8 players and 20 rivals.

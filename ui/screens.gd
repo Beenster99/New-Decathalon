@@ -74,6 +74,15 @@ func event_opened(event: SportEvent, entrants: Array) -> void:
 	Audio.open(event)
 
 
+## True while an event is being played, also with a page over it.
+func event_is_on() -> bool:
+	return _event != null and is_instance_valid(_event) and Net.get_state() in ["loading", "in_event"]
+
+
+func event_on_show() -> String:
+	return _event.event_id() if event_is_on() else ""
+
+
 func playing() -> bool:
 	return _screen == null and Net.get_state() == "in_event"
 
@@ -145,13 +154,14 @@ func show_page(page: String) -> void:
 	_screen.screens = self
 	_screen.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(_screen)
+	var over_event := page in ["pause", "help"] and event_is_on()
 	hud.visible = page == "pause"
-	get_tree().paused = solo and page == "pause"
+	get_tree().paused = solo and over_event
 	if page not in ["ceremony", "results"]:
 		_close_podium()
 	_screen.build()
 	_set_jog()
-	if page != "pause":
+	if not over_event:
 		Audio.music({"results": "music_results", "ceremony": "music_podium"}.get(page, "music_title"))
 	message = ""
 	_screen.focus_first()
