@@ -3,7 +3,8 @@ extends RefCounted
 ## What the races draw themselves: hurdles, starting blocks, the player's ring and the take-off strip. Inked like the rest.
 ## Local places are in metres. For a runner +x is towards us and -z is ahead, to the right on the picture.
 
-const HURDLE_HALF_M := 0.59
+const HURDLE_HALF_M := 0.56
+const HURDLE_SLANT := 0.5
 const BLOCK_METAL := Color("c9ccd1")
 
 
@@ -31,15 +32,17 @@ static func hurdle(body: Node3D, height: float) -> void:
 	Flat.of(body, func(on: Flat) -> void: _half_hurdle(on, 1.0, height), 11)
 
 
+## The near end is drawn a little farther back than the far end. Seen dead level, a row of hurdles would be one tall pole.
 static func _half_hurdle(on: Flat, side: float, height: float) -> void:
-	var post := side * 0.53
 	var metal := FlatStyle.shade(BLOCK_METAL) if side < 0.0 else BLOCK_METAL
-	bar(on, Vector3(post, 0.035, 0.0), Vector3(post, 0.035, 0.66), 0.06, metal)
-	bar(on, Vector3(post, 0.03, 0.0), Vector3(post, height - 0.03, 0.0), 0.05, metal)
 	var white := FlatStyle.shade(FlatStyle.LINE) if side < 0.0 else FlatStyle.LINE
-	var top := height - 0.035
-	bar(on, Vector3(0.0, top, 0.0), Vector3(side * HURDLE_HALF_M, top, 0.0), 0.1, white)
-	on.draw_line(on.at(Vector3(side * 0.2, top, 0.0)), on.at(Vector3(side * 0.42, top, 0.0)), FlatStyle.CORAL, on.px(0.1), true)
+	var post := side * 0.5
+	var back := post * HURDLE_SLANT
+	bar(on, Vector3(post, 0.035, back), Vector3(post, 0.035, back + 0.6), 0.06, metal)
+	bar(on, Vector3(post, 0.03, back), Vector3(post, height - 0.03, back), 0.05, metal)
+	var top := height - 0.05
+	bar(on, Vector3(0, top, 0), Vector3(side * HURDLE_HALF_M, top, side * HURDLE_HALF_M * HURDLE_SLANT), 0.1, white)
+	on.draw_line(on.at(Vector3(side * 0.18, top, side * 0.18 * HURDLE_SLANT)), on.at(Vector3(side * 0.4, top, side * 0.4 * HURDLE_SLANT)), FlatStyle.CORAL, on.px(0.1), true)
 
 
 static func blocks(on: Flat) -> void:

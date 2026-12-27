@@ -285,17 +285,22 @@ func _pace(t: float) -> float:
 func view() -> Dictionary:
 	var out := event.view().duplicate()
 	var spot: Vector3 = clip.spots.at(_at).origin
-	var race := Scoring.is_race(event.event_id())
 	var look := spot
-	var width := RACE_WIDTH if race else FIELD_WIDTH
-	if race:
+	var width := FIELD_WIDTH
+	out.anchor = Vector2(0.45, 0.74)
+	if Scoring.is_race(event.event_id()):
+		width = RACE_WIDTH
 		out.anchor = Vector2(0.42, 0.74)
+	elif event.has_method(&"_view_of") and clip.keys.size() > 1 and not clip.focus.times.is_empty():
+		# A throw knows best how to follow its flight. Before the release it is given the thrower.
+		var through := clampf(inverse_lerp(clip.keys[0], clip.keys[-1], _at), 0.0, 1.0)
+		var thing: Vector3 = clip.focus.at(minf(_at, clip.keys[-1] - SAMPLE_S * 2.0)).origin
+		var flight: Dictionary = event.call(&"_view_of", spot.lerp(thing, smoothstep(0.0, 0.25, through)), through)
+		look = flight.look_at
+		width = flight.width
+		out.anchor = flight.anchor
 	else:
-		out.anchor = Vector2(0.45, 0.74)
-		if clip.keys.size() > 1 and not clip.focus.times.is_empty():
-			var thing: Vector3 = clip.focus.at(minf(_at, clip.keys[-1] - SAMPLE_S * 2.0)).origin
-			look = spot.lerp(thing, smoothstep(clip.keys[0], clip.keys[0] + 0.7, _at))
-		# High things need a wider picture: about a third of its width is free above the ground.
+		# High jumps need a wider picture, so that the bar and the ground are both on it.
 		width = maxf(width, (look.y + 2.4) / 0.36)
 	out.look_at = Vector3(look.x, 0.0, look.z)
 	out.width = width

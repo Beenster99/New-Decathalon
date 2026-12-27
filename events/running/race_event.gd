@@ -6,7 +6,7 @@ extends SportEvent
 const FASTEST_REACTION_S := 0.1
 const KINDNESS := 0.75          ## so that ordinary fingers still make a race of it
 const USUAL_WIDTH := 17.5       ## metres across the picture
-const START_WIDTH := 12.0
+const START_WIDTH := 14.0
 const HELD_S := 0.7             ## a false start costs this long at the gun, not the whole race
 const SETTLING_S := 1.0         ## taps earlier than this before the gun are ignored
 const SMOOTHING := 8.0
@@ -351,9 +351,9 @@ func view() -> Dictionary:
 		return super()
 	var opening := smoothstep(-3.0, 0.0, clock_s)
 	var after := smoothstep(0.3, 2.5, clock_s - _over_at) if _over_at < INF else 0.0
-	return {"look_at": _on_course(TrackPlan.LANES * TrackPlan.LANE_WIDTH / 2.0, runner.distance),
+	return {"look_at": _on_course(TrackPlan.LANES * TrackPlan.LANE_WIDTH / 2.0, runner.distance).origin,
 		"width": lerpf(lerpf(START_WIDTH, _wide, opening), START_WIDTH + 1.0, after),
-		"anchor": Vector2(lerpf(0.5, 0.36, opening * (1.0 - after)), 0.72), "course": &"straight" if chute else &"track"}
+		"anchor": Vector2(lerpf(0.5, 0.36, opening * (1.0 - after)), 0.75), "course": &"straight" if chute else &"track"}
 
 
 ## The width drifts, so that the picture never jumps when somebody takes the lead.

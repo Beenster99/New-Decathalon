@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pictures of a race at chosen moments, without waiting for it. For whoever works on the races; the game never loads it.
-## xvfb-run -a godot --windowed --resolution 1280x720 --audio-driver Dummy --script res://events/running/preview.gd -- \
+## xvfb-run -a godot --fixed-fps 60 --windowed --resolution 1280x720 --audio-driver Dummy --script res://events/running/preview.gd -- \
 ##   --event=400m --rivals=7 --at=-3,5,20.5,49 --out=/tmp/400
 ## --replay=1,3,5 shows the replay instead, so many seconds in. It works for every event.
 ## --ghost=/tmp/ghosts/ keeps and shows the best run in that folder. --skill=0 to 1 is how well the player taps.
@@ -27,6 +27,7 @@ func _initialize() -> void:
 		await _replay(event, eye, told)
 		quit()
 		return
+	RenderingServer.render_loop_enabled = false   # only the pictures are drawn; needs --fixed-fps 60
 	for when: String in told.at.split(","):
 		var count := 0
 		while event.clock_s < float(when):
@@ -40,9 +41,7 @@ func _initialize() -> void:
 				await physics_frame   # lets knocked hurdles fall
 		var wanted := event.view()
 		eye.aim(wanted, 1.0, root.get_visible_rect().size)
-		for i in 3:
-			await process_frame
-		await RenderingServer.frame_post_draw
+		await _drawn()
 		root.get_texture().get_image().save_png("%s_%s.png" % [told.out, when])
 		print(when, " ", event.hud(1))
 	quit()
@@ -65,13 +64,20 @@ func _replay(event: SportEvent, eye: FlatView, told: Dictionary) -> void:
 			left -= 1
 	replay.play()
 	var shown := 0.0
+	RenderingServer.render_loop_enabled = false
 	for when: String in told.replay.split(","):
 		while shown < float(when):
 			replay.step(1.0 / 60.0)
 			shown += 1.0 / 60.0
 		var wanted := replay.view()
 		eye.aim(wanted, 1.0, root.get_visible_rect().size)
-		for i in 3:
-			await process_frame
-		await RenderingServer.frame_post_draw
+		await _drawn()
 		root.get_texture().get_image().save_png("%s_r%s.png" % [told.out, when])
+
+
+func _drawn() -> void:
+	RenderingServer.render_loop_enabled = true
+	for i in 5:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	RenderingServer.render_loop_enabled = false
