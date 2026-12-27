@@ -18,6 +18,7 @@ const STEEL := Color(0.93, 0.93, 0.91)
 
 ## Each: {c: middle, n: outwards, side: 1 at the home stand to -1 opposite, s: metres round at the front wall}
 var stations: Array[Dictionary] = []
+var cloth := ShaderMaterial.new()     ## the roof's
 ## Every seat: [position, outwards, shade 0..1, station]. The crowd sits here.
 var seats: Array = []
 
@@ -28,7 +29,7 @@ func build() -> void:
 	var chairs := MeshMaker.new()
 	for i in stations.size():
 		_block(i, solid, chairs)
-	solid.add_to(self, MeshMaker.painted(0.9, 0.0, true))
+	solid.add_to(self, MeshMaker.painted(0.9, 0.0, true)).layers = Daylight.STANDS
 	var seat_material := ShaderMaterial.new()
 	seat_material.shader = load("res://stadium/shaders/seats.gdshader")
 	chairs.add_to(self, seat_material, false)
@@ -218,7 +219,7 @@ func _canopy_point(i: int, t: float) -> Vector3:
 
 
 func _canopy() -> void:
-	var cloth := MeshMaker.new()
+	var cover := MeshMaker.new()
 	var frame := MeshMaker.new()
 	const PARTS := 10
 	for i in stations.size():
@@ -234,7 +235,7 @@ func _canopy() -> void:
 			var b := _canopy_point(i + 1, t0)
 			var c := _canopy_point(i + 1, t1)
 			var d := _canopy_point(i, t1)
-			cloth.quad(b, a, d, c, Color.WHITE, PackedVector2Array([Vector2(from + 4.22, t0 * 20), Vector2(from, t0 * 20), Vector2(from, t1 * 20), Vector2(from + 4.22, t1 * 20)]),
+			cover.quad(b, a, d, c, Color.WHITE, PackedVector2Array([Vector2(from + 4.22, t0 * 20), Vector2(from, t0 * 20), Vector2(from, t1 * 20), Vector2(from + 4.22, t1 * 20)]),
 				PackedVector2Array([Vector2(t0, 0), Vector2(t0, 0), Vector2(t1, 0), Vector2(t1, 0)]))
 		frame.bar(_canopy_point(i, 1.0), _canopy_point(i + 1, 1.0), 0.16, STEEL, 6, -1.0, false)
 		if i % 2 == 0 and here > 1.0:
@@ -247,10 +248,18 @@ func _canopy() -> void:
 				before = now
 			var foot := point(i, canopy_at(i).back + 0.6, 0)
 			frame.bar(foot, _canopy_point(i, 0.0), 0.42, STEEL, 8, 0.3)
-	var material := ShaderMaterial.new()
-	material.shader = load("res://stadium/shaders/canopy.gdshader")
-	cloth.add_to(self, material)
-	frame.add_to(self, MeshMaker.painted(0.45, 0.1))
+	cloth.shader = load("res://stadium/shaders/canopy.gdshader")
+	cover.add_to(self, cloth).layers = Daylight.OUTSIDE
+	frame.add_to(self, MeshMaker.painted(0.45, 0.1)).layers = Daylight.STANDS
+
+
+## Where flagpoles stand behind the last row of the low ends.
+func flag_places() -> Array:
+	var out := []
+	for i in range(0, stations.size(), 2):
+		if canopy_at(i).depth < 3.0:
+			out.append(point(i, FRONT + rows(i) * ROW_DEPTH + 3.5, row_height(rows(i) - 1) + 1.0))
+	return out
 
 
 ## Places along the roof's front edge for floodlights: [position, inwards].

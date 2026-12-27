@@ -18,6 +18,8 @@ func build() -> void:
 	_sea()
 	_town()
 	_trees()
+	for node: VisualInstance3D in get_children():
+		node.layers = Daylight.OUTSIDE
 
 
 ## Height of the land. Flat around the stadium, rising inland, falling to the sea in the west.
@@ -99,7 +101,7 @@ func _town() -> void:
 		houses.quad(d, a, r0, r0, wall.srgb_to_linear())
 		for w in range(-1, 2):    # windows on both long sides
 			for side: float in [-1.0, 1.0]:
-				houses.box(Transform3D(turn, place * Vector3(w * size.x * 0.28, h.y * 0.35, side * h.z)), Vector3(1.1, 1.5, 0.15), Color(0.03, 0.04, 0.05))
+				houses.box(Transform3D(turn, place * Vector3(w * size.x * 0.28, h.y * 0.35, side * h.z)), Vector3(1.1, 1.5, 0.15), Color(0.03, 0.04, 0.05, 0.0 if random.randf() < 0.45 else 0.97))
 	houses.add_to(self, material, false)
 
 

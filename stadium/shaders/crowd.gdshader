@@ -8,7 +8,13 @@ uniform float excitement = 0.15;     // 0 seated and calm, 1 everyone up
 uniform float clock = 0.0;           // seconds, set from outside so that the crowd can be held still
 uniform float wave_at = -1.0;        // how far a wave has gone round, 0 to 1. Below 0 there is none
 
+uniform float clapping = 0.0;        // overhead clapping in time, for a run-up
+uniform float beat_at = 0.0;         // counts beats of that clapping
+uniform float rain = 0.0;            // hoods and capes go on
+uniform float flashes = 0.0;         // camera flashes after dark
+
 varying flat vec3 tint;
+varying flat float flash;
 varying flat float open_sky;
 
 float hash(float n) {
@@ -28,6 +34,13 @@ void vertex() {
 	stand = max(stand, wave);
 	float beat = 0.5 + 0.5 * sin(clock * (5.0 + 3.0 * hash(own + 0.3)) + own * 40.0);
 	float cheer = max(stand * smoothstep(0.35, 0.8, excitement + 0.3 * (hash(own + 0.7) - 0.5)) * (0.45 + 0.55 * beat), wave);
+	float together = clapping * step(hash(own + 0.21), 0.75);
+	stand = max(stand, together * step(hash(own + 0.4), 0.4));
+	cheer = max(cheer, together * (0.62 + 0.38 * cos(beat_at * TAU + own * 0.7)));
+	if (INSTANCE_CUSTOM.w > 1.0) {    // working, not watching
+		stand = 1.0;
+		cheer = 0.0;
+	}
 	vec3 at = mix(VERTEX, CUSTOM0.xyz, stand);
 	at = mix(at, CUSTOM1.xyz, cheer);
 	at.y += 0.10 * cheer * beat;
@@ -41,16 +54,24 @@ void vertex() {
 	if (hash(own + 0.11) > 0.72) {
 		hair = COLOR.rgb * 0.8 + 0.1;    // a cap or a scarf
 	}
+	bool caped = hash(own + 0.63) < rain * 0.6;
+	vec3 cape = 0.25 + 0.65 * vec3(hash(own + 0.8), 0.75 * hash(own + 0.85) + 0.2, hash(own + 0.9));
+	if (caped) {
+		hair = cape;
+	}
 	vec3 legs = mix(vec3(0.05, 0.06, 0.10), vec3(0.24, 0.21, 0.17), hash(own + 0.5));
 	float part = floor(UV.x + 0.5);
-	tint = part < 0.5 ? skin : (part < 1.5 ? COLOR.rgb : (part < 2.5 ? legs : (part < 3.5 ? hair : vec3(0.05))));
-	open_sky = INSTANCE_CUSTOM.w;
+	tint = part < 0.5 ? skin : (part < 1.5 ? (caped ? cape : COLOR.rgb) : (part < 2.5 ? legs : (part < 3.5 ? hair : vec3(0.05))));
+	open_sky = INSTANCE_CUSTOM.w > 1.0 ? 1.0 : INSTANCE_CUSTOM.w;
+	float tick = floor(clock * 14.0);
+	flash = flashes * step(0.9997 - 0.0012 * excitement, fract(sin(tick * 0.137 + own * 913.7) * 43758.5)) * step(abs(part - 3.0), 0.5);
 }
 
 void fragment() {
 	ALBEDO = tint;
 	AO = open_sky * clamp(0.45 + UV.y * 0.6, 0.0, 1.0);
 	AO_LIGHT_AFFECT = 0.35;
+	EMISSION = vec3(9.0) * flash;
 	ROUGHNESS = 0.85;
 	SPECULAR = 0.2;
 }
