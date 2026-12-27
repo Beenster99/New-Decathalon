@@ -71,6 +71,12 @@ func _held(who: Thrower) -> Transform3D:
 	return Transform3D(Basis(), to_local(ThrowPose.hand(who.figure, &"r").origin))
 
 
+## Where it is in the air.
+func _flying(who: Thrower, t: float) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, -deg_to_rad(float(who.throw[2]))) * Basis(Vector3.RIGHT, ThrowFlight.tilt_at(who.flight, t)),
+		ThrowFlight.point_at(who.flight, t))
+
+
 func _start_view(_who: Thrower) -> Dictionary:
 	return _view
 
@@ -167,7 +173,7 @@ func advance(delta: float) -> void:
 	_mode_t += delta
 	if _mode == &"before":
 		if clock_s >= 0.0:
-			_start_round(1)
+			_start_round(_round + 1)
 	for who: Thrower in _throwers.values():
 		if who.kind == "remote" or who == _shown or who == _mine:
 			_step(who, delta)
@@ -280,6 +286,8 @@ func _watch() -> void:
 ## Another player who has not let go yet, or only just.
 func _busy_remote() -> Thrower:
 	for who: Thrower in _throwers.values():
+		if _results.has(who.id) or clock_s - who.heard_at > 3.0:
+			continue
 		if who.kind == "remote" and (who.phase in [&"ready", &"build", &"go"] or who.phase == &"flight" and who.t < 0.4):
 			return who
 	return null
@@ -344,8 +352,6 @@ func _land(who: Thrower) -> void:
 		who.why = who.plan.why
 	who.enter(&"down")
 	_drop(who)
-	if who == _shown:
-		(_trail.mesh as ImmediateMesh).clear_surfaces()
 	_add_try(who, mark if who.why == "" else 0.0, ground.side_of(land))
 
 
@@ -362,19 +368,26 @@ func _add_try(who: Thrower, mark: float, side: float) -> void:
 func _tell_result(who: Thrower, one: Dictionary, best: float) -> void:
 	var on_show := who == _shown and _mode != &"before"
 	if one.status == OK:
-		if one.mark > best:
-			ground.set_flag(who.id, ground.spot(one.mark, one.side), _colour_of(who), "%.2f" % one.mark if who == _mine else "")
 		moment.emit(&"landing", {"id": who.id, "mark": one.mark, "shown": on_show})
-		if one.mark > _lead:
-			_lead = one.mark
-			ground.set_lead(_lead, "Lead %.2f" % _lead)
-			if _lead_id != who.id:
-				if _lead_id != -1:
-					moment.emit(&"lead_change", {"id": who.id})
-				_lead_id = who.id
 	else:
 		moment.emit(&"foul", {"id": who.id, "why": who.why, "shown": on_show})
-	attempt_ended.emit(who.id, {"mark": one.mark, "status": one.status, "attempt": who.tries.size()})
+	if _mark_ground(who, one, best):
+		moment.emit(&"lead_change", {"id": who.id})
+	attempt_ended.emit(who.id, {"mark": one.mark, "status": one.status, "attempt": who.tries.size(), "side": snappedf(one.side, 0.1), "why": who.why})
+
+
+## Moves the thrower's flag and the lead line. Returns true when the lead has passed to them from someone else.
+func _mark_ground(who: Thrower, one: Dictionary, best: float) -> bool:
+	if one.status != OK or one.mark <= best:
+		return false
+	ground.set_flag(who.id, ground.spot(one.mark, one.side), _colour_of(who), "%.2f" % one.mark if who == _mine else "")
+	if one.mark <= _lead:
+		return false
+	_lead = one.mark
+	ground.set_lead(_lead, "Lead %.2f" % _lead)
+	var passed := _lead_id not in [-1, who.id]
+	_lead_id = who.id
+	return passed
 
 
 func _record_best(who: Thrower) -> void:
@@ -392,28 +405,52 @@ func entrant_state(entrant_id: int) -> Dictionary:
 	return _throwers[entrant_id].pack()
 
 
-func apply_entrant_state(entrant_id: int, state: Dictionary, at_s: float) -> void:
+func apply_entrant_state(entrant_id: int, state: Dictionary, _at_s: float) -> void:
 	var who: Thrower = _throwers.get(entrant_id)
-	if who == null or who.kind != "remote" or not state.has("m"):
+	if who == null or who.kind != "remote" or not state.has("p"):
 		return
+	who.heard_at = clock_s
 	var was := who.phase
-	if who.unpack(state, clock_s - at_s):
+	if who.unpack(state):
 		_work_out_flight(who)
-		moment.emit(&"release", {"id": who.id})
-	if who.phase == &"flight" and who.flight.is_empty():
-		who.enter(&"wait")
-	if who.phase == &"down" and was == &"flight" and who == _shown and not who.flight.is_empty():
+	if who.phase == &"down" and was != &"down" and who == _shown and not who.flight.is_empty():
 		_drop(who)
-	var marks: Array = state.m
-	while who.tries.size() < mini(marks.size(), ATTEMPTS):
-		var sent: Array = marks[who.tries.size()]
-		var best := who.best()
-		var one := {"mark": maxf(float(sent[0]), 0.0), "status": OK if float(sent[0]) >= 0.0 else FOUL, "side": float(sent[1])}
-		who.tries.append(one)
-		who.last = one
-		_tell_result(who, one, best)
-		if who.tries.size() == ATTEMPTS:
-			_record_best(who)
+
+
+## A remote thrower's attempt, or one of the local player's own from before they left and came back.
+func apply_attempt(entrant_id: int, attempt: Dictionary) -> void:
+	var who: Thrower = _throwers.get(entrant_id)
+	if who == null or int(attempt.attempt) != who.tries.size() + 1 or who.tries.size() >= ATTEMPTS:
+		return
+	var side := float(attempt.get("side", 0.0))
+	if not attempt.has("side") and not who.flight.is_empty() and who.attempt == int(attempt.attempt):
+		side = ground.side_of(who.flight.land)
+	var one := {"mark": float(attempt.mark), "status": str(attempt.status), "side": side}
+	var best := who.best()
+	who.tries.append(one)
+	who.last = one
+	who.why = str(attempt.get("why", who.why))
+	_mark_ground(who, one, best)
+	if who == _mine:
+		_catch_up()
+
+
+## The local player is back in an event that went on without them: earlier rounds are over for the rivals too.
+func _catch_up() -> void:
+	var made := _mine.tries.size()
+	for number in range(1, made + 1):
+		_round = number
+		for who: Thrower in _throwers.values():
+			if who.kind == "rival" and who.tries.size() < number:
+				who.plan = _plan_for(who, number)
+				_settle(who)
+	_due.clear()
+	if made == ATTEMPTS:
+		_mine.enter(&"done")
+		_record_best(_mine)
+		_end_watch()
+	elif _mode != &"before":
+		_start_round(made + 1)
 
 
 # Pictures.
@@ -427,8 +464,7 @@ func _draw() -> void:
 	_implement.visible = who.phase in [&"ready", &"build", &"go"] or flying or who.phase == &"down" and who.throw.is_empty()
 	if flying:
 		var t: float = who.t
-		var tilt := ThrowFlight.tilt_at(who.flight, t)
-		_implement.transform = Transform3D(Basis(Vector3.UP, -deg_to_rad(float(who.throw[2]))) * Basis(Vector3.RIGHT, tilt), ThrowFlight.point_at(who.flight, t))
+		_implement.transform = _flying(who, t)
 		_draw_trail(who.flight, t)
 	elif _implement.visible:
 		_implement.transform = _held(who)
@@ -460,6 +496,7 @@ func _drop(who: Thrower) -> void:
 		return
 	if _loose != null:
 		_loose.queue_free()
+	(_trail.mesh as ImmediateMesh).clear_surfaces()
 	var points: PackedVector3Array = who.flight.points
 	var speed := (points[-1] - points[-2]) / ThrowFlight.STEP_S
 	_loose = _loose_implement(who, points[-1], speed)

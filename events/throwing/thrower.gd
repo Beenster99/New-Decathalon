@@ -26,6 +26,7 @@ var why := ""                       ## why the attempt is a foul
 var tries: Array = []               ## [{mark, status, side}]
 var drive := RunDrive.new()
 var plan := {}                      ## a rival's throw, decided before it starts
+var heard_at := -INF                ## when another computer last told us about them
 var last := {}                      ## the result just made
 var auto := {}                      ## what a thrower that plays by itself does next
 
@@ -63,32 +64,34 @@ func is_acting() -> bool:
 	return phase in [&"ready", &"build", &"go", &"flight"]
 
 
+## What other computers need to draw this thrower: under 200 bytes of plain values, which are smoothed on the way.
+## The time in a phase has a name for each phase, so that nobody smooths between the end of one and the start of the next.
 func pack() -> Dictionary:
-	var marks := []
-	for one: Dictionary in tries:
-		marks.append([snappedf(one.mark, 0.01) if one.status == SportEvent.OK else -1.0, snappedf(one.side, 0.1)])
-	return {"a": attempt, "p": PHASES.find(phase), "t": snappedf(t, 0.001), "s": snappedf(since_start, 0.01),
-		"v": [snappedf(power, 0.01), snappedf(lift, 0.1), snappedf(way, 0.01), snappedf(score, 0.01), snappedf(drive.speed, 0.01)],
-		"r": throw, "w": why, "m": marks}
+	var number := PHASES.find(phase)
+	var out := {"n": attempt, "p": number, "t%d" % number: snappedf(t, 0.001)}
+	if phase in [&"build", &"go"]:
+		out.merge({"w": snappedf(power, 0.01), "l": snappedf(lift, 0.1), "d": snappedf(way, 0.01), "v": snappedf(drive.speed, 0.01)})
+	if not throw.is_empty() and phase in [&"flight", &"down"]:
+		out.merge({"g": Vector3(throw[0], throw[1], throw[2]), "f": Vector3(throw[3], throw[4], throw[5])})
+	return out
 
 
 ## Returns true when a new throw has left the hand, so that the caller works out its flight.
-func unpack(state: Dictionary, late_s: float) -> bool:
-	var to: StringName = PHASES[clampi(int(state.p), 0, PHASES.size() - 1)]
-	var at := float(state.t) + clampf(late_s, 0.0, 0.3)
-	var released: bool = not (state.r as Array).is_empty() and (throw.is_empty() or int(state.a) != attempt)
-	# Small differences are only the network's, and following them would make the figure tremble.
-	if to != phase or int(state.a) != attempt or absf(at - t) > 0.08:
-		t = at
-	phase = to
-	attempt = int(state.a)
-	since_start = float(state.s)
-	power = float(state.v[0])
-	lift = float(state.v[1])
-	if absf(way - float(state.v[2])) > 0.6 or to == &"ready":
-		way = float(state.v[2])
-	score = float(state.v[3])
-	drive.speed = float(state.v[4])
-	throw = (state.r as Array).duplicate()
-	why = str(state.w)
-	return released
+func unpack(state: Dictionary) -> bool:
+	var number := clampi(int(state.p), 0, PHASES.size() - 1)
+	var try_number := int(state.n)
+	if try_number != attempt or PHASES[number] == &"ready" and phase != &"ready":
+		begin(try_number)
+	phase = PHASES[number]
+	t = float(state.get("t%d" % number, 0.0))
+	if state.has("w"):
+		power = float(state.w)
+		lift = float(state.l)
+		way = float(state.d)
+		drive.speed = float(state.v)
+	if not state.has("g") or not throw.is_empty():
+		return false
+	var g: Vector3 = state.g
+	var f: Vector3 = state.f
+	throw = [g.x, g.y, g.z, f.x, f.y, f.z]
+	return true

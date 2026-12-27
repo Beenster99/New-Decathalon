@@ -104,41 +104,95 @@ func test_doing_nothing_runs_out_of_time() -> String:
 	return ""
 
 
-## One computer throws, another draws it from states that come 20 times a second, late, and with a third of them lost.
+## Smooths between two states as net/ does: numbers in both are blended, and the rest is taken from the earlier one.
+static func blend(a: Dictionary, b: Dictionary, share: float) -> Dictionary:
+	var out := a.duplicate()
+	for key: String in a:
+		if b.has(key) and (a[key] is float or a[key] is Vector3):
+			out[key] = lerp(a[key], b[key], share)
+	return out
+
+
+## One computer throws, another draws it from states sent 20 times a second, a third of them lost, shown a little late.
 func test_other_computers_see_the_same() -> String:
 	for id: String in events():
 		var here := make(id, field(3))
 		var there := make(id, field(3, "remote") + [{"id": 2, "name": "B", "lane": 2, "kind": "local"}])
 		var post := []
+		var attempts := []
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 4
-		var seen := {"release": 0}
-		there.moment.connect(func(what: StringName, data: Dictionary) -> void:
-			if data.get("id") == 1 and what == &"release":
-				seen.release += 1)
+		var told := [0]
+		var largest := [0]
+		var flights := {}
+		here.attempt_ended.connect(func(who: int, attempt: Dictionary) -> void:
+			if who == 1:
+				attempts.append([here.clock_s + 0.15, attempt]))
+		there.moment.connect(func(_what: StringName, data: Dictionary) -> void:
+			if data.get("id") == 1:
+				told[0] += 1)
+		there.attempt_ended.connect(func(who: int, _attempt: Dictionary) -> void:
+			if who == 1:
+				told[0] += 1)
 		var step := 0
-		while step < 120 * 240 and (here.results().size() < 4 or there.results().size() < 5):
+		while step < 120 * 240 and (here.results().size() < 4 or there._throwers[1].tries.size() < 3 or there._throwers[2].tries.size() < 3):
 			here.autoplay(1, 0.7)
 			there.autoplay(2, 0.6)
 			here.advance(1.0 / 120.0)
-			there.advance(1.0 / 120.0)
 			if step % 6 == 0 and rng.randf() > 0.33:
-				post.append([step + 14, bytes_to_var(var_to_bytes(here.entrant_state(1))), here.clock_s])
-			while not post.is_empty() and post[0][0] <= step:
-				var letter: Array = post.pop_front()
-				there.apply_entrant_state(1, letter[1], letter[2])
+				var state := here.entrant_state(1)
+				largest[0] = maxi(largest[0], var_to_bytes(state).size())
+				post.append([here.clock_s, bytes_to_var(var_to_bytes(state))])
+			var now := here.clock_s - 0.15
+			while post.size() > 2 and post[1][0] <= now:
+				post.pop_front()
+			if post.size() > 1 and post[0][0] <= now:
+				there.apply_entrant_state(1, blend(post[0][1], post[1][1], inverse_lerp(post[0][0], post[1][0], now)), now)
+			while not attempts.is_empty() and attempts[0][0] <= here.clock_s:
+				there.apply_attempt(1, attempts.pop_front()[1])
+			there.advance(1.0 / 120.0)
+			var remote: Thrower = there._throwers[1]
+			if not remote.flight.is_empty():
+				flights[remote.attempt] = remote.flight.land
+				var made: Thrower = here._throwers[1]
+				if made.attempt == remote.attempt and (made.flight.land as Vector3).distance_to(remote.flight.land) > 0.05:
+					return "%s: the throw lands %.2f m away on the other computer" % [id, made.flight.land.distance_to(remote.flight.land)]
 			step += 1
-		var a := here.results().filter(func(r: Dictionary) -> bool: return r.id == 1)
-		var b := there.results().filter(func(r: Dictionary) -> bool: return r.id == 1)
-		var largest := var_to_bytes(here.entrant_state(1)).size()
+		var a: Array = here._throwers[1].tries
+		var b: Array = there._throwers[1].tries
 		here.queue_free()
 		there.queue_free()
-		if a.is_empty() or b.is_empty() or a[0].mark != b[0].mark or a[0].status != b[0].status:
-			return "%s: %s here, %s there" % [id, a, b]
-		if seen.release != 3:
-			return "%s: %d releases of 3 were seen" % [id, seen.release]
-		if largest > 500:
-			return "%s sends %d bytes" % [id, largest]
+		for i in 3:
+			if b.size() < 3 or a[i].mark != b[i].mark or a[i].status != b[i].status:
+				return "%s: %s here, %s there" % [id, a, b]
+		if flights.size() != 3:
+			return "%s: %d of 3 throws were seen" % [id, flights.size()]
+		if told[0] != 0:
+			return "%s tells of another computer's throws itself" % id
+		if largest[0] > 200:
+			return "%s sends %d bytes" % [id, largest[0]]
+	return ""
+
+
+## Someone who left after two throws comes back and has one left.
+func test_coming_back() -> String:
+	for id: String in events():
+		for made in [2, 3]:
+			for late: bool in [false, true]:
+				var event := make(id, field(5))
+				if late:
+					while event.clock_s < 1.0:
+						event.advance(1.0 / 120.0)
+				for i in made:
+					event.apply_attempt(1, {"mark": 10.0 + i, "status": "ok", "attempt": i + 1})
+				while event.results().size() < 6 and event.clock_s < 100.0:
+					event.autoplay(1, 0.0)
+					event.advance(1.0 / 120.0)
+				var tries: Array = event._throwers[1].tries
+				var done := event.results().size()
+				event.queue_free()
+				if tries.size() != 3 or done != 6 or tries[1].mark != 11.0:
+					return "%s after %d: %s, %d finished" % [id, made, tries, done]
 	return ""
 
 
