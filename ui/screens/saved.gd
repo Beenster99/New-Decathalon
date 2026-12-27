@@ -45,23 +45,19 @@ func _show(at: int) -> void:
 	_at = at
 	var save: Dictionary = _saves[at]
 	_title.text = "Next: " + Look.event_name(str(save.next_event))
-	_about.text = "Last played %s" % when_text(save.when)
+	var many := int(save.get("rivals", 0))
+	_about.text = "Last played %s, with %s" % [when_text(save.when), "no computer rivals" if many == 0 else "%d computer rival%s" % [many, "" if many == 1 else "s"]]
 	_board.show_rows(Array(save.players).map(func(player: String) -> Dictionary: return {"name": player}))
 
 
-## "Decathlon, 4 of 10 events done"
+## "Decathlon, 4 of 10 done"
 static func title_of(save: Dictionary) -> String:
-	return "%s, %d of %d done" % [Programme.name_of(Array(save.events)), _done(save), save.events.size()]
+	var all := int(save.events)
+	return "%s, %d of %d done" % ["Decathlon" if all == Scoring.ORDER.size() else "%d events" % all, save.events_done, all]
 
 
-static func _done(save: Dictionary) -> int:
-	return save.events_done.size() if save.events_done is Array else int(save.events_done)
-
-
-## Seconds since 1970, or a text as it is.
-static func when_text(when: Variant) -> String:
-	if when is String:
-		return when
+## when is in seconds since 1970.
+static func when_text(when: float) -> String:
 	var local := int(when) + int(Time.get_time_zone_from_system().bias) * 60
 	var at := Time.get_datetime_dict_from_unix_time(local)
 	const MONTHS := ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]

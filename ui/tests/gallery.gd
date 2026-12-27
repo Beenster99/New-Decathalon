@@ -29,6 +29,14 @@ func _ready() -> void:
 	await _page("options")
 	await _page("help")
 	await _page("credits")
+	if "saved" in _wanted:
+		_net.host_session({"solo": true})
+		_net.start_contest({"rivals": 7, "seed": 4})
+		_net.contest.add_results("100m", [{"id": 1, "mark": 11.0, "status": "ok", "points": 861}])
+		_net._save_contest()
+		_net.leave_session()
+		await _page("saved")
+		_net.forget_contest(_net.saved_contests()[0].file)
 	await _page("join")
 	await _page("check")
 	_screens.page().show_report({"running": false, "verdict": "You can join friends. Hosting may need a change on your router.", "rows": [

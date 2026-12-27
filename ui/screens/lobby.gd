@@ -74,6 +74,8 @@ func _tell(text: String) -> void:
 
 
 func _refresh() -> void:
+	if not is_inside_tree():
+		return                     # closed, and gone at the end of this frame
 	var seats: Array = Net.get_roster()
 	var rows := []
 	for i in Net.MAX_PLAYERS:
