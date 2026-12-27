@@ -1,18 +1,18 @@
 class_name Javelin
 extends ThrowEvent
-## Run up with the two keys, hold Space to draw the arm back while the point rises, and let go before the line.
+## Run up with the two step buttons, hold action to draw the arm back while the point rises, and let go before the line.
 ## Speed gives most of the distance. The throw is measured from the line, so letting go far behind it costs metres.
 
 const START_M := 30.0             ## of run-up
 const TOP_SPEED := 8.4
 const FLATTEST := 14.0
-const LIFT_RATE := 60.0           ## degrees a second while Space is held
+const LIFT_RATE := 60.0           ## degrees a second while action is held
 const BEST_LIFT := 35.0
 const WEAKEST := 14.0             ## metres a second from a standing throw
 const STRONGEST := 28.4
 const HAND := Vector3(0.3, 2.0, -0.45)
 const LENGTH := 2.6
-const ARM_S := 0.11               ## the arm still has this far to come when Space goes up
+const ARM_S := 0.11               ## the arm still has this far to come when action goes up
 
 
 func event_id() -> String:
@@ -79,9 +79,10 @@ func _action_up(who: Thrower, at_s: float) -> void:
 		return
 	var late := clock_s - at_s
 	var left := START_M - who.way + who.drive.speed * late
-	if left <= 0.0:
+	if left <= -who.drive.speed * FREE_LATE_S:
 		_foul(who, "line")
 		return
+	left = maxf(left, 0.02)
 	var side := (1.0 - who.drive.evenness) * 12.0 * (1.0 if who.attempt % 2 else -1.0)
 	_let_go(who, speed_for(who.drive.speed), lift_for(_when(who, at_s)), side, HAND + Vector3(0, 0, left), late)
 
@@ -104,7 +105,7 @@ func _play(who: Thrower, delta: float) -> void:
 		who.way = who.drive.distance
 	who.power = who.drive.speed / TOP_SPEED
 	who.lift = lift_for(who.t) if who.phase == &"go" else 0.0
-	if who.kind != "remote" and who.way >= START_M:
+	if who.kind != "remote" and who.way >= START_M + (who.drive.speed * FREE_LATE_S if who.phase == &"go" else 0.0):
 		_foul(who, "line")
 
 
@@ -175,10 +176,10 @@ func _tell(who: Thrower) -> Dictionary:
 	var runway := {"id": "runway", "value": clampf(who.way / START_M, 0.0, 1.0), "good_from": (START_M - 5.0) / START_M, "good_to": (START_M - 2.5) / START_M, "text": "Line"}
 	match who.phase:
 		&"ready":
-			return {"title": "Javelin" if who.attempt <= 1 else "Attempt %d" % who.attempt, "hint": "Tap Left and Right in turn to run", "meters": [speed, runway]}
+			return {"title": "Javelin" if who.attempt <= 1 else "Attempt %d" % who.attempt, "hint": "Tap {step_left} {step_right} in turn to run", "meters": [speed, runway]}
 		&"build":
-			return {"title": "", "hint": "Hold Space near the line.  Let go before you cross it", "meters": [speed, runway]}
+			return {"title": "", "hint": "Hold {action} near the line.  Let go before you cross it", "meters": [speed, runway]}
 		&"go":
-			return {"title": "", "hint": "Let go!" if who.lift > BEST_LIFT - 7.0 else "", "meters": [
+			return {"title": "", "hint": "Let go!" if who.lift > BEST_LIFT - 12.0 else "", "meters": [
 				{"id": "angle", "value": who.lift / 65.0, "good_from": 30.0 / 65.0, "good_to": 41.0 / 65.0, "text": "Height"}, runway, speed]}
 	return {"title": ""}

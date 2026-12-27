@@ -16,7 +16,9 @@ func _initialize() -> void:
 		args[arg.get_slice("=", 0).trim_prefix("--")] = arg.get_slice("=", 1)
 	root.disable_3d = true
 	root.add_child(_flat)
-	root.add_child(load("res://stadium/stadium.tscn").instantiate())
+	var stadium: Node = load("res://stadium/stadium.tscn").instantiate()
+	root.add_child(stadium)
+	stadium.set_ground(args.get("event", "shot_put"))
 	_hud = load("res://ui/hud.gd").new()
 	root.add_child(_hud)
 	_event = load("res://events/throwing/%s.gd" % args.get("event", "shot_put")).new()

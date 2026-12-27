@@ -4,6 +4,9 @@ extends SportEvent
 ## Each player has the circle to themselves on their own screen. Between their own throws they watch one other athlete.
 ## This node stands in the middle of the circle or on the javelin line. Subclasses give the controls and the movement.
 
+const FREE_LATE_S := 0.045        ## see off_by()
+const FREE_EARLY_S := 0.02
+const WALL_SHARE := 0.36          ## the stadium's wall stands this share of the view's width behind the middle
 const ATTEMPTS := 3
 const START_LIMIT_S := 30.0         ## to start an attempt
 const THROW_LIMIT_S := 14.0         ## and then to let go
@@ -85,6 +88,12 @@ func _flying(who: Thrower, t: float) -> Transform3D:
 ## Metres across the picture before the throw and at the landing, and how far in front of the thrower to look.
 func _close_views() -> Vector3:
 	return Vector3(12.0, 11.0, 1.2)
+
+
+## A press this little after the best moment, or before it, still counts as perfect: pads and screens are a moment late.
+static func off_by(t: float, best: float) -> float:
+	var off := t - best
+	return maxf(off - FREE_LATE_S, 0.0) if off > 0.0 else minf(off + FREE_EARLY_S, 0.0)
 
 
 ## Degrees up if the hand opened now, or -1 when there is nothing to show yet.
@@ -562,6 +571,11 @@ func _view_of(thing: Vector3, through: float) -> Dictionary:
 	# Between the display at the top and the ground line there are about 560 of the 1080 pixels.
 	var needed := (thing.y + 1.2) * FlatView.SCREEN.x / 560.0
 	var base := exp(lerpf(log(close.x), log(close.y), smoothstep(0.0, 1.0, through)))
+	# The far sector line must stay on the grass, up to the right edge in flight and near the middle after landing.
+	var out := maxf(ground.apex.z - thing.z, 0.0)
+	var slope := tan(deg_to_rad(ground.half_angle))
+	var edge := lerpf(0.5, 0.1, smoothstep(0.85, 1.0, through))
+	base = maxf(base, (out * slope + maxf(thing.x, 0.0)) / (WALL_SHARE - edge * slope))
 	var ahead := close.z * (1.0 - smoothstep(0.0, 0.35, through))
 	return {"look_at": to_global(Vector3(thing.x * smoothstep(0.0, 0.6, through), 0, thing.z - ahead)), "width": maxf(base, needed),
 		"anchor": Vector2(lerpf(0.45, 0.5, through), lerpf(0.7, 0.76, smoothstep(0.0, 0.3, through)))}
@@ -587,7 +601,7 @@ func hud(entrant_id: int) -> Dictionary:
 		out.watching = _shown.name
 		out.merge(_result_of(_shown) if _shown.phase == &"down" else {"title": ""})
 		if _mode == &"watch":
-			out.hint = "Press Space for your next throw" if _round < ATTEMPTS else "Press Space to go on"
+			out.hint = "{action} for your next throw" if _round < ATTEMPTS else "{action} to go on"
 		elif _mode == &"waiting":
 			out.hint = "Waiting for the others to finish"
 	return out

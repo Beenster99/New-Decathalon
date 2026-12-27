@@ -1,11 +1,11 @@
 class_name Discus
 extends ThrowEvent
-## Tap the two keys in turn as each foot comes down: five steps, quicker and quicker. Then hold Space to lift the arm and
-## let go as the athlete faces the field. The moment decides the direction, and how long Space was held the height.
+## Tap the two step buttons in turn as each foot comes down: five steps, quicker and quicker. Then hold action to lift the arm and
+## let go as the athlete faces the field. The moment decides the direction, and how long action was held the height.
 
 const STEPS := [0.52, 0.98, 1.38, 1.72, 2.02]      ## seconds after the first tap
 const BEST_AT_S := 2.62
-const TOO_LATE_S := 2.95
+const TOO_LATE_S := 3.0
 const STEP_REACH_S := 0.17                         ## a tap this far out earns nothing
 const TURN_RATE := 150.0                           ## degrees of direction for a second's error
 ## The stadium's cage: half as wide as this at the sides, narrowing to a gate this wide and this far ahead.
@@ -73,7 +73,7 @@ func _tap(who: Thrower, action: StringName, at_s: float) -> void:
 	who.score += worth
 
 
-## way holds when Space went down.
+## way holds when action went down.
 func _action_down(who: Thrower, at_s: float) -> void:
 	if who.phase == &"build" and who.way == 0.0 and _when(who, at_s) > 0.3:
 		who.way = _when(who, at_s)
@@ -83,7 +83,7 @@ func _action_up(who: Thrower, at_s: float) -> void:
 	if who.phase != &"build" or who.way == 0.0:
 		return
 	var t := _when(who, at_s)
-	var side := (t - BEST_AT_S) * -TURN_RATE
+	var side := off_by(t, BEST_AT_S) * -TURN_RATE
 	if meets_net(clampf(side, -80.0, 80.0)):
 		who.why = "cage"
 	_let_go(who, speed_for(who.score / STEPS.size(), t), lift_for(t - who.way), clampf(side, -80.0, 80.0), RELEASE_AT, clock_s - at_s)
@@ -94,7 +94,7 @@ static func lift_for(held_s: float) -> float:
 
 
 static func speed_for(share: float, t: float) -> float:
-	return lerpf(WEAKEST, STRONGEST, clampf(share, 0.0, 1.0)) * (1.0 - 0.25 * clampf(absf(t - BEST_AT_S) / 0.3, 0.0, 1.0))
+	return lerpf(WEAKEST, STRONGEST, clampf(share, 0.0, 1.0)) * (1.0 - 0.25 * clampf(absf(off_by(t, BEST_AT_S)) / 0.3, 0.0, 1.0))
 
 
 static func meets_net(side: float) -> bool:
@@ -214,7 +214,7 @@ func _tell(who: Thrower) -> Dictionary:
 	match who.phase:
 		&"ready":
 			return {"title": "Discus" if who.attempt <= 1 else "Attempt %d" % who.attempt,
-				"hint": "Tap Left and Right in turn, once for each step of the turn", "meters": [power]}
+				"hint": "Tap {step_left} {step_right} in turn, once for each step of the turn", "meters": [power]}
 		&"build":
 			var next := 0
 			while next < STEPS.size() and who.t > STEPS[next] + 0.09:
@@ -226,8 +226,8 @@ func _tell(who: Thrower) -> Dictionary:
 					{"id": "beat", "value": clampf((who.t - from) / full, 0.0, 1.0), "good_from": 0.8 - 0.07 / full, "good_to": minf(0.8 + 0.07 / full, 1.0), "text": "Step"}, power]}
 			var start: float = STEPS[-1]
 			var span := TOO_LATE_S - start
-			return {"title": "", "hint": "Let go as you face the field" if who.way > 0.0 else "Hold Space to lift", "meters": [
-				{"id": "release", "value": clampf((who.t - start) / span, 0.0, 1.0), "good_from": (BEST_AT_S - 0.07 - start) / span,
-				"good_to": (BEST_AT_S + 0.07 - start) / span, "text": "Release"},
+			return {"title": "", "hint": "Let go as you face the field" if who.way > 0.0 else "Hold {action} to lift", "meters": [
+				{"id": "release", "value": clampf((who.t - start) / span, 0.0, 1.0), "good_from": (BEST_AT_S - 0.06 - start) / span,
+				"good_to": (BEST_AT_S + 0.09 - start) / span, "text": "Release"},
 				{"id": "angle", "value": who.lift / 68.0, "good_from": 30.0 / 68.0, "good_to": 42.0 / 68.0, "text": "Height"}, power]}
 	return {"title": ""}

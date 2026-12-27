@@ -18,7 +18,7 @@ static func grow(on: Flat, metres: float, least_px: float) -> float:
 
 static func shot(on: Flat) -> void:
 	var middle := on.at(Vector3.ZERO)
-	var r := on.px(0.066) * grow(on, 0.132, 20.0)
+	var r := on.px(0.066) * grow(on, 0.132, 30.0)
 	on.draw_circle(middle, r + contour(on) * 0.8, FlatStyle.INK)
 	on.draw_circle(middle, r, FlatStyle.shade(BRASS))
 	on.draw_circle(middle + Vector2(r * 0.16, -r * 0.16), r * 0.8, BRASS)
@@ -27,7 +27,7 @@ static func shot(on: Flat) -> void:
 
 ## A disc seen from whatever side it is turned to us.
 static func discus(on: Flat) -> void:
-	var big := grow(on, 0.22, 34.0)
+	var big := grow(on, 0.22, 50.0)
 	_disc(on, 0.11 * big, 0.022 * big, contour(on) * 1.8, FlatStyle.INK)
 	_disc(on, 0.11 * big, 0.022 * big, 0.0, STEEL)
 	_disc(on, 0.085 * big, 0.03 * big, 0.0, FlatStyle.CORAL)
@@ -50,10 +50,10 @@ static func _disc(on: Flat, r: float, thick: float, edge: float, colour: Color) 
 
 ## The point is at -Z and the grip in the middle.
 static func javelin(on: Flat) -> void:
-	var half := Javelin.LENGTH / 2.0 * grow(on, Javelin.LENGTH, 84.0)
+	var half := Javelin.LENGTH / 2.0 * grow(on, Javelin.LENGTH, 124.0)
 	var tail := on.at(Vector3(0, 0, half))
 	var point := on.at(Vector3(0, 0, -half))
-	var thick := maxf(on.px(0.034), 3.5)
+	var thick := maxf(on.px(0.034), 5.0)
 	var line := contour(on)
 	var along := point - tail
 	if along.length() < 2.0:
@@ -73,7 +73,7 @@ static func javelin(on: Flat) -> void:
 static func flag(on: Flat, picture: Texture2D, colour: Color, text: String) -> void:
 	var mine := text != ""
 	var tall := (1.25 if mine else 0.75)
-	tall *= grow(on, tall, 62.0 if mine else 34.0)
+	tall *= grow(on, tall, 84.0 if mine else 46.0)
 	var foot := on.at(Vector3.ZERO)
 	var top := foot - Vector2(0, on.px(tall))
 	var line := contour(on)
