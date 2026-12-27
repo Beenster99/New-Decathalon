@@ -23,7 +23,7 @@ func build() -> void:
 	column.add_child(Look.note("The athletes, stadium and sponsors are invented. The nations and their flags are real.", 0, 28, Look.INK))
 	spring(column)
 	lane(column, "Back", back, 0, 40)
-	keys(column, "Up and Down move through the licences.")
+	keys(column, "{back} back   Up and down move through the licences")
 
 	var right := plate(0.56)
 	right.add_child(Look.label("Licences", 38, "strong"))
@@ -50,7 +50,7 @@ static func _licences() -> String:
 
 
 func _input(event: InputEvent) -> void:
-	var way := Input.get_axis("ui_up", "ui_down") if event.is_action_pressed("ui_up", true) or event.is_action_pressed("ui_down", true) else 0.0
-	if way != 0.0:
-		_scroll.scroll_vertical += int(signf(way) * 120.0)
+	var way := int(event.is_action_pressed("ui_down", true)) - int(event.is_action_pressed("ui_up", true))
+	if way != 0:
+		_scroll.scroll_vertical += way * 120
 		get_viewport().set_input_as_handled()

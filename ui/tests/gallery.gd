@@ -38,6 +38,21 @@ func _ready() -> void:
 		await _page("saved")
 		_net.forget_contest(_net.saved_contests()[0].file)
 	await _page("join")
+	for sheet: Array in [["nation_sheet", "xbox"], ["name_sheet", "playstation"], ["code_sheet", "nintendo"], ["help_xbox", "xbox"], ["help_playstation", "playstation"]]:
+		if _wanted.is_empty() or sheet[0] in _wanted:
+			_screens.show_page("help" if sheet[0].begins_with("help") else "join")
+			Pads.now.kind = sheet[1]
+			match sheet[0]:
+				"nation_sheet":
+					_screens.page().open(NationPicker.new("GBR", func(_i: int) -> void: pass))
+				"name_sheet":
+					_screens.page().open(LetterGrid.for_name("Jo", 16, func(_t: String) -> void: pass))
+				"code_sheet":
+					_screens.page().open(LetterGrid.for_code("ABCDE-23", func(_t: String) -> void: pass))
+				_:
+					_screens.page()._show("high_jump")
+			await _take(sheet[0])
+	Pads.now.kind = "keyboard"
 	await _page("check")
 	_screens.page().show_report({"running": false, "verdict": "You can join friends. Hosting may need a change on your router.", "rows": [
 		{"name": "Game traffic", "state": "good", "text": "Game traffic gets out and answers come back."},
@@ -47,7 +62,7 @@ func _ready() -> void:
 
 	# Eight players, some with awkward names.
 	var seats := []
-	var people := ["Host Player", "Åse Ødegård", "WWWWWWWWWWWWWWWW", "Jo", "Friend Four", "Maximilian Longo", "Z", "Ola"]
+	var people := ["Host Player", "Åke Ødegård", "WWWWWWWWWWWWWWWW", "Jo", "Friend Four", "Maximilian Longo", "Z", "Ola"]
 	for i in 8:
 		seats.append({"id": i + 1, "name": people[i], "lane": i + 1, "country": ["GBR", "SWE", "USA", "KEN", "", "ARG", "JPN", "POL"][i], "is_local": i == 0, "is_host": i == 0, "connected": i != 4, "ready": i % 3 != 1, "ping_ms": 0 if i == 0 else 23 * i})
 	_net._roster = seats.slice(0, 5)
@@ -72,7 +87,7 @@ func _ready() -> void:
 	await _take("race")
 	var hud: CanvasLayer = _screens.hud
 	_game.set_physics_process(false)
-	hud.show_event({"title": "7.42 m", "hint": "Hold Action, and let go in the green", "attempt": 2, "attempts": 3, "height": 2.05, "watching": "Amara Okonjo",
+	hud.show_event({"title": "7.42 m", "hint": "Hold {action}, and let go in the green", "attempt": 2, "attempts": 3, "height": 2.05, "watching": "Tobenna Adikwere",
 		"marks": [{"mark": 7.42, "status": "ok"}, {"mark": 0.0, "status": "foul"}],
 		"meters": [{"id": "speed", "value": 0.82}, {"id": "angle", "value": 0.44, "good_from": 0.4, "good_to": 0.55, "text": "Angle 22°"}]})
 	await _take("field")

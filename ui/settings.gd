@@ -7,8 +7,10 @@ signal changed(key: String, value: Variant)
 const KEYS := {
 	"step_left": [KEY_LEFT, KEY_A], "step_right": [KEY_RIGHT, KEY_D], "action": [KEY_SPACE],
 	"start": [KEY_ENTER, KEY_KP_ENTER], "menu": [KEY_ESCAPE]}
+## Two fingers run on the shoulder buttons, and the thumb is free for the action. The triggers are an action too: see Pads.
 const PAD := {
-	"step_left": JOY_BUTTON_X, "step_right": JOY_BUTTON_B, "action": JOY_BUTTON_A, "start": JOY_BUTTON_START, "menu": JOY_BUTTON_BACK}
+	"step_left": [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_DPAD_LEFT], "step_right": [JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_B], "action": [JOY_BUTTON_A],
+	"start": [JOY_BUTTON_A], "menu": [JOY_BUTTON_START]}
 const FILE := "user://settings.cfg"
 const DEFAULTS := {
 	"multiplayer/player_name": "Player", "multiplayer/host_port": 24652,
@@ -16,6 +18,7 @@ const DEFAULTS := {
 
 	"gameplay/show_ghost": true,          ## your best run beside you in the races
 	"gameplay/light_tapping": false,      ## fewer taps a second for the same speed. Read by the running code.
+	"gameplay/rumble": 7,                 ## how hard the gamepad shakes, 0 to 10
 	"contest/rivals": 7, "contest/difficulty": "normal",
 	"audio/everything": 8, "audio/effects": 8, "audio/crowd": 7, "audio/voices": 8, "audio/music": 6,   ## 0 to 10
 	"video/fullscreen": true, "video/vsync": true}
@@ -31,10 +34,12 @@ func _ready() -> void:
 			var event := InputEventKey.new()
 			event.physical_keycode = key
 			InputMap.action_add_event(action, event)
-		var button := InputEventJoypadButton.new()
-		button.device = -1
-		button.button_index = PAD[action]
-		InputMap.action_add_event(action, button)
+		for index: JoyButton in PAD[action]:
+			var button := InputEventJoypadButton.new()
+			button.device = -1
+			button.button_index = index
+			InputMap.action_add_event(action, button)
+	add_child(Pads.new())
 	load_from(FILE)
 	if _values["multiplayer/country"] not in Flags.codes():
 		_values["multiplayer/country"] = nation_of(OS.get_locale())

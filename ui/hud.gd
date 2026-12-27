@@ -129,13 +129,13 @@ class Face extends Control:
 		if told.get("watching", "") != "":
 			hint = "Watching %s.  %s" % [told.watching, hint]
 		if title != "":
-			var wide := Look.font("display").get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 84).x
+			var wide := Prompts.width(title, 84, "display")
 			Look.sheet(self, Look.slanted(Rect2(middle - wide / 2.0 - 46, 22, wide + 76, 96)), 31)
-			Look.write(self, title, middle - 4, 69, 84, Look.INK, "display", HORIZONTAL_ALIGNMENT_CENTER)
+			Prompts.write(self, title, middle - 4, 69, 84, Look.INK, "display", HORIZONTAL_ALIGNMENT_CENTER)
 		if hint != "":
-			var wide := Look.font("strong").get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
+			var wide := Prompts.width(hint, 30, "strong")
 			Look.sheet(self, Look.slanted(Rect2(middle - wide / 2.0 - 34, 126, wide + 60, 46)), 32, Look.PAPER, 4.0)
-			Look.write(self, hint, middle, 149, 30, Look.INK, "strong", HORIZONTAL_ALIGNMENT_CENTER)
+			Prompts.write(self, hint, middle, 149, 30, Look.INK, "strong", HORIZONTAL_ALIGNMENT_CENTER)
 		var meters: Array = told.get("meters", [])
 		var each := minf(760.0, (size.x - 160.0) / maxf(meters.size(), 1))
 		for i in meters.size():

@@ -14,6 +14,11 @@ func build() -> void:
 		lane(column, "Call this event off", _do.bind("cancel_event"), 0, 36)
 		lane(column, "End the contest for everyone", _do.bind("return_to_lobby"), 0, 36)
 	lane(column, "Leave", screens.leave, 0, 44 if screens.solo else 36)
+	if screens.message != "":
+		gap(column, 24)
+		column.add_child(Look.note(screens.message, 0, 32, Look.BAD))
+	spring(column)
+	keys(column, "{accept} choose   {back} carry on")
 
 
 func _do(what: String) -> void:
