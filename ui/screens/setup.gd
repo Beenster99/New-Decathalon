@@ -28,6 +28,8 @@ func build() -> void:
 	lane(column, "Draw other rivals", func() -> void:
 		screens.plan.seed = Screens.new_seed()
 		_show_field(), 0, 34)
+	if screens.has_saved():
+		lane(column, "Go on with a saved contest", func() -> void: screens.show_page("saved"), 0, 34)
 	lane(column, "Back", back, 0, 34)
 	if screens.message != "":
 		gap(column, 16)
