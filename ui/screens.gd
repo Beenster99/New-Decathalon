@@ -117,6 +117,8 @@ func show_page(page: String) -> void:
 	hud.visible = page == "pause"
 	get_tree().paused = solo and page == "pause"
 	_screen.build()
+	if page != "pause":
+		Audio.music("music_results" if page == "results" else "music_title")
 	message = ""
 	_screen.focus_first()
 
@@ -124,6 +126,7 @@ func show_page(page: String) -> void:
 func close_page() -> void:
 	_drop_page()
 	_name = ""
+	Audio.music("")
 	hud.visible = true
 
 
@@ -208,7 +211,7 @@ func _on_result(_event_id: String, _results: Array) -> void:
 
 func show_results() -> void:
 	hud.close()
-	Audio.close(Net.contest.current_event())
+	Audio.close(Net.contest)
 	show_page("results")
 
 

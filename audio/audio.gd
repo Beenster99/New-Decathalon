@@ -11,7 +11,6 @@ const CUES := {
 	"ui_move": [{"sound": "ui_move", "db": -6.0}], "ui_choose": [{"sound": "ui_choose", "db": -4.0}], "ui_back": [{"sound": "ui_back", "db": -4.0}],
 	"marks": [{"sound": "starter_marks", "bus": "Voices"}], "set": [{"sound": "starter_set", "bus": "Voices"}],
 	"gun": [{"sound": "gun", "db": 0.0}],
-	"false_start": [{"sound": "announcer_false_start", "bus": "Voices"}],
 	"release": [{"sound": "throw", "db": -4.0, "spread": 0.08}],
 	"bar_down": [{"sound": "bar_down"}], "hurdle_down": [{"sound": "hurdle_down", "db": -2.0, "spread": 0.08}],
 	"bell": [{"sound": "bell"}, {"sound": "bell", "delay": 0.28}, {"sound": "bell", "delay": 0.56}, {"sound": "bell", "delay": 0.84}, {"sound": "bell", "delay": 1.12}, {"sound": "bell", "delay": 1.4}]}
@@ -19,22 +18,25 @@ const CUES := {
 const BY_EVENT := {
 	"landing": {"long_jump": "land_sand", "high_jump": "land_mat", "pole_vault": "land_mat", "shot_put": "land_heavy", "discus": "land_heavy", "javelin": "land_stick"},
 	"plant": {"long_jump": "take_off", "high_jump": "step_2", "pole_vault": "plant"}}
-const LOOPS := ["crowd_calm", "crowd_excited", "crowd_clap"]
+const LOOPS := ["crowd_calm", "crowd_excited", "crowd_clap", "rain"]
+const MUSIC := ["music_title", "music_results"]
 const VOICES_AT_ONCE := 24
 const STEP_M := [0.8, 2.2]       ## metres a step covers at a walk and at full speed
 
 var _players: Array[AudioStreamPlayer] = []
 var _loops := {}
 var _sounds := {}
-var _announcer := AudioStreamPlayer.new()
-var _announced := ""
+var speech := Speech.new()
+var _music := {}
+var _tune := ""                ## which music should be heard, or none
+var _rain := 0.0
 var _event: SportEvent
 var _heat := 0.0              ## 0 calm to 1 roaring, falling back towards what the event deserves
 var _rest_heat := 0.0
 var _clapping := 0.0
 var _feet := {}               ## entrant id -> {d, part}
 var _closest_shown := false
-var _deaf := DisplayServer.get_name() == "headless"   ## checks run faster than real time, and sounds would only pile up
+var deaf := DisplayServer.get_name() == "headless"   ## checks run faster than real time, and sounds would only pile up
 
 
 func _ready() -> void:
@@ -51,11 +53,10 @@ func _ready() -> void:
 		var player := AudioStreamPlayer.new()
 		add_child(player)
 		_players.append(player)
-	_announcer.bus = "Voices"
-	add_child(_announcer)
-	for loop_name: String in LOOPS:
+	add_child(speech)
+	for loop_name: String in LOOPS + MUSIC:
 		var player := AudioStreamPlayer.new()
-		player.bus = "Crowd"
+		player.bus = "Music" if loop_name in MUSIC else ("Effects" if loop_name == "rain" else "Crowd")
 		player.volume_db = -80.0
 		var stream := sound(loop_name)
 		if stream != null:
@@ -72,7 +73,7 @@ func _ready() -> void:
 
 ## Sounds still playing when the game closes would be reported as leaks.
 func _exit_tree() -> void:
-	for player: AudioStreamPlayer in _players + _loops.values() + [_announcer]:
+	for player: AudioStreamPlayer in _players + _loops.values() + [speech._mouth]:
 		player.stop()
 		player.stream = null
 	_sounds.clear()
@@ -112,60 +113,59 @@ func cue(cue_name: StringName, data := {}) -> void:
 			play(part.sound, part.get("db", 0.0), part.get("bus", "Effects"), part.get("spread", 0.0), part.get("delay", 0.0))
 		if _event != null and BY_EVENT.get(String(cue_name), {}).has(_event.event_id()):
 			play(BY_EVENT[String(cue_name)][_event.event_id()], 0.0, "Effects", 0.05)
+	if cue_name == &"rain":
+		_rain = clampf(data.get("level", 0.0), 0.0, 1.0)
 	_crowd_hears(cue_name, data)
+	speech.hear(cue_name, data, int(data.get("id", -1)) == Net.local_entrant_id())
 
 
-## An event is set up. The loudspeakers say its name, unless they did so after the last one. In a race the starter
-## speaks at once, so there they stay quiet.
+## An event is set up.
 func open(event: SportEvent) -> void:
 	_event = event
 	_feet = {}
 	_clapping = 0.0
 	_closest_shown = false
 	_rest_heat = 0.12
-	for loop_name: String in _loops:
-		var player: AudioStreamPlayer = _loops[loop_name]
-		if player.stream != null and not player.playing and not _deaf:
-			player.play(randf() * player.stream.get_length())
-	_announcer.stop()
-	if not Scoring.is_race(event.event_id()):
-		_announce(event.event_id())
+	for loop_name: String in LOOPS:
+		_start(loop_name, true)
+	speech.open(event)
 
 
-## The event is over: the crowd settles behind the results, and the loudspeakers name the next event.
-func close(next_event := "") -> void:
+## The event is over: the crowd settles behind the results, and the speakers sum up and name the next event.
+func close(contest: Contest = null) -> void:
 	_event = null
-	if next_event != "":
-		_announce(next_event, 2.5)
 	_clapping = 0.0
 	_rest_heat = 0.05
+	speech.close(contest, Net.local_entrant_id())
+
+
+## Music for the menus. "" fades it out.
+func music(tune: String) -> void:
+	if tune == _tune:
+		return
+	_tune = tune
+	if tune != "":
+		_start(tune, false)
+
+
+func _start(loop_name: String, anywhere: bool) -> void:
+	var player: AudioStreamPlayer = _loops[loop_name]
+	if player.stream != null and not deaf and (not player.playing or not anywhere):
+		player.play(randf() * player.stream.get_length() if anywhere else 0.0)
 
 
 ## Back at the title: the stadium empties slowly.
 func leave() -> void:
 	close()
-	_announcer.stop()
-	_announced = ""
+	speech.clear()
+	_rain = 0.0
 	_rest_heat = 0.0
 	_heat = 0.0
 
 
-func _announce(event_id: String, delay := 0.0) -> void:
-	if event_id == _announced:
-		return
-	_announced = event_id
-	if delay > 0.0:
-		await get_tree().create_timer(delay).timeout
-		if _event != null or _announced != event_id:   # play has gone on
-			return
-	_announcer.stream = sound("announcer_event_" + event_id)
-	if _announcer.stream != null and not _deaf:
-		_announcer.play()
-
-
 func play(sound_name: String, db := 0.0, bus := "Effects", spread := 0.0, delay := 0.0) -> void:
 	var stream := sound(sound_name)
-	if stream == null or _deaf:
+	if stream == null or deaf:
 		return
 	if delay > 0.0:
 		await get_tree().create_timer(delay).timeout
@@ -244,14 +244,18 @@ func _crowd_hears(cue_name: StringName, data: Dictionary) -> void:
 
 func _process(delta: float) -> void:
 	_heat = lerpf(_heat, _rest_heat, 1.0 - exp(-delta * 0.55))
-	if get_tree().paused:
-		_mix("crowd_calm", 0.35, delta)
-		_mix("crowd_excited", 0.0, delta)
-		_mix("crowd_clap", 0.0, delta)
+	var held := get_tree().paused
+	# The crowd and the music make room for whoever is speaking.
+	var room := 0.6 if speech.speaking() else 1.0
+	var murmur := clampf(0.55 + _rest_heat * 2.0, 0.0, 1.0) if _event != null or _rest_heat > 0.0 else 0.3
+	_mix("crowd_calm", 0.35 if held else murmur * room, delta)
+	_mix("crowd_excited", 0.0 if held else _heat * 0.7 * room, delta)
+	_mix("crowd_clap", 0.0 if held else _clapping * 0.5 * room, delta)
+	_mix("rain", _rain * (0.3 if held or _event == null else 0.8), delta)
+	for tune: String in MUSIC:
+		_mix(tune, 0.7 * room if tune == _tune else 0.0, delta * 0.6)
+	if held:
 		return
-	_mix("crowd_calm", clampf(0.55 + _rest_heat * 2.0, 0.0, 1.0) if _event != null or _rest_heat > 0.0 else 0.3, delta)
-	_mix("crowd_excited", _heat * 0.7, delta)
-	_mix("crowd_clap", _clapping * 0.5, delta)
 	if _event != null and is_instance_valid(_event):
 		_hear_feet()
 
@@ -259,7 +263,10 @@ func _process(delta: float) -> void:
 func _mix(loop_name: String, loudness: float, delta: float) -> void:
 	var player: AudioStreamPlayer = _loops[loop_name]
 	var now := db_to_linear(player.volume_db)
-	player.volume_db = linear_to_db(maxf(lerpf(now, loudness, 1.0 - exp(-delta * 4.0)), 0.0001))
+	now = lerpf(now, loudness, 1.0 - exp(-delta * 4.0))
+	player.volume_db = linear_to_db(maxf(now, 0.0001))
+	if loop_name in MUSIC and loudness == 0.0 and now < 0.002 and player.playing:
+		player.stop()
 
 
 ## A footfall each time a runner has covered another step. Works for every event whose state has d and v.

@@ -73,6 +73,7 @@ def finish(name, original, channels, db, loop, start):
 def main():
     wanted = sys.argv[1:]
     table = json.loads((HERE / "sounds.json").read_text())
+    rivals = json.loads((HERE.parent / "athletes" / "rivals.json").read_text())
     OUT.mkdir(parents=True, exist_ok=True)
     book = RAW / "spending.csv"
     known = book.read_text() if book.exists() else "when,name,amount,unit,usd_at_list\n"
@@ -80,9 +81,13 @@ def main():
     jobs = [(n, "sound-generation", {"text": e["text"], "duration_seconds": e["s"], "prompt_influence": 0.6, "loop": e.get("loop", False)},
              2, e.get("db", -14), e.get("loop", False), e["s"], "seconds", e["s"] / 60 * 0.12) for n, e in table["effects"].items()]
     for who, part in table["voices"].items():
-        for line, text in part["lines"].items():
+        lines = dict(part["lines"])
+        for kind, ways in part.get("rivals", {}).items():   # one line for each rival, with the wording taken in turn
+            for i, rival in enumerate(rivals):
+                lines[f"{kind}_{rival['id']}"] = ways[i % len(ways)].format(name=rival["name"], country=table["countries"][rival["country"]])
+        for line, text in lines.items():
             jobs.append((f"{who}_{line}", f"text-to-speech/{VOICES[part['voice']]}", {"text": text, "model_id": "eleven_multilingual_v2",
-                "voice_settings": {"stability": 0.45, "similarity_boost": 0.8, "style": 0.3}}, 1, part["db"], False, len(text), "characters", len(text) / 1000 * 0.08))
+                "voice_settings": {"stability": part.get("stability", 0.45), "similarity_boost": 0.8, "style": part.get("style", 0.3)}}, 1, part["db"], False, len(text), "characters", len(text) / 1000 * 0.08))
     RAW.mkdir(parents=True, exist_ok=True)
     for name, path, body, channels, db, loop, amount, unit, usd in jobs:
         original = RAW / (name + (".pcm" if unit == "seconds" else ".mp3"))
