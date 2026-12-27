@@ -8,8 +8,11 @@ const BEST_AT_S := 2.62
 const TOO_LATE_S := 2.95
 const STEP_REACH_S := 0.17                         ## a tap this far out earns nothing
 const TURN_RATE := 150.0                           ## degrees of direction for a second's error
-const CAGE_ANGLE := 32.0
-const CAGE_REACH := 3.4                            ## metres to the net
+## The stadium's cage: half as wide as this at the sides, narrowing to a gate this wide and this far ahead.
+const CAGE_SIDE := 4.9
+const CAGE_NARROWS := 3.0
+const GATE_SIDE := 3.3
+const GATE_AHEAD := 6.8
 const FLATTEST := 12.0
 const LIFT_RATE := 75.0
 const BEST_HOLD_S := 0.32
@@ -105,7 +108,7 @@ func _action_up(who: Thrower, at_s: float) -> void:
 		return
 	var t := _when(who, at_s)
 	var side := (t - BEST_AT_S) * -TURN_RATE
-	if absf(side) > CAGE_ANGLE:
+	if meets_net(clampf(side, -80.0, 80.0)):
 		who.why = "cage"
 	_let_go(who, speed_for(who.score / STEPS.size(), t), lift_for(t - who.way), clampf(side, -80.0, 80.0), RELEASE_AT, clock_s - at_s)
 
@@ -118,14 +121,18 @@ static func speed_for(share: float, t: float) -> float:
 	return lerpf(WEAKEST, STRONGEST, clampf(share, 0.0, 1.0)) * (1.0 - 0.25 * clampf(absf(t - BEST_AT_S) / 0.3, 0.0, 1.0))
 
 
+static func meets_net(side: float) -> bool:
+	return absf(RELEASE_AT.x + tan(deg_to_rad(side)) * (GATE_AHEAD + RELEASE_AT.z)) > GATE_SIDE
+
+
 ## A throw that is far too early or late meets the net and drops.
 func _work_out_flight(who: Thrower) -> void:
 	super(who)
-	if absf(float(who.throw[2])) <= CAGE_ANGLE:
+	if not meets_net(float(who.throw[2])):
 		return
 	var points: PackedVector3Array = who.flight.points
 	var i := 1
-	while i < points.size() - 1 and Vector2(points[i].x, points[i].z).length() < CAGE_REACH:
+	while i < points.size() - 1 and absf(points[i].x) < lerpf(CAGE_SIDE, GATE_SIDE, clampf(inverse_lerp(-CAGE_NARROWS, -GATE_AHEAD, points[i].z), 0.0, 1.0)):
 		i += 1
 	points.resize(i + 1)
 	var at: Vector3 = points[i]
@@ -215,7 +222,7 @@ func _flying(who: Thrower, t: float) -> Transform3D:
 
 
 func _start_view(_who: Thrower) -> Dictionary:
-	return {"position": Vector3(1.3, 2.3, 6.6), "look_at": Vector3(-0.15, 0.55, -2.0), "fov": 42.0}
+	return {"position": Vector3(0.95, 2.1, 4.55), "look_at": Vector3(-0.1, 0.75, -1.5), "fov": 58.0}
 
 
 func _tell(who: Thrower) -> Dictionary:

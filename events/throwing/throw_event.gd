@@ -482,10 +482,10 @@ func _draw_trail(flight: Dictionary, t: float) -> void:
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for i in range(first, last + 1):
 		var share := float(i - first) / (last - first)
-		var wide := Vector3(0.05 * share, 0, 0)
-		mesh.surface_set_color(Color(1.0, 0.9, 0.6, 0.55 * share))
+		var wide := Vector3((0.05 + 0.0009 * absf(flight.land.z)) * share, 0, 0)
+		mesh.surface_set_color(Color(1.0, 0.42, 0.08, 0.9 * share))
 		mesh.surface_add_vertex(flight.points[i] - wide)
-		mesh.surface_set_color(Color(1.0, 0.9, 0.6, 0.55 * share))
+		mesh.surface_set_color(Color(1.0, 0.42, 0.08, 0.9 * share))
 		mesh.surface_add_vertex(flight.points[i] + wide)
 	mesh.surface_end()
 
