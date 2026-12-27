@@ -21,6 +21,7 @@ var energy := 1.0
 var held_until := 0.0           ## after a false start
 var dip_at := INF
 var done := false
+var stopped_at := INF           ## when they had pulled up after the finish
 var mark := 0.0
 var status := ""
 

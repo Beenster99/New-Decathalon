@@ -91,8 +91,9 @@ func _move(t: float) -> void:
 		# Over the line: ease off and fade away.
 		var after: float = t - b[0]
 		_runner.done = true
-		_runner.speed = b[2] * exp(-after / RivalPace.COAST_S)
-		_runner.distance = b[1] + b[2] * RivalPace.COAST_S * (1.0 - exp(-after / RivalPace.COAST_S))
+		var coasted := RivalPace.coasted(b[2], after)
+		_runner.speed = coasted.y
+		_runner.distance = b[1] + coasted.x
 		_runner.figure.visible = after < 1.5
 	else:
 		var share := clampf((t - a[0]) / maxf(b[0] - a[0], 0.001), 0.0, 1.0)
