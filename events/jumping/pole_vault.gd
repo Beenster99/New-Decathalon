@@ -155,10 +155,10 @@ func flight_drawn(j: Jumper, t: float) -> void:
 	# The upper hand is the right one.
 	var hand_now := transform.affine_inverse() * j.figure.hand_position(&"r")
 	if t < 0.0:
-		var run := clampf(j.drive.distance / ideal_toe(j), 0.0, 1.0)
-		var lift := lerpf(1.05, 0.08, smoothstep(0.1, 0.95, run))
+		# Both hands carry it: the line through them is the line of the pole.
+		var carried := transform.affine_inverse() * j.figure.hand_position(&"l") - hand_now
 		var ready := smoothstep(ideal_toe(j) - 1.8, ideal_toe(j), j.drive.distance)
-		var tip := hand_now + Vector3(0, sin(lift), -cos(lift)) * 4.6
+		var tip := hand_now + (carried.normalized() if carried.z < -0.1 else Vector3.FORWARD) * 4.6
 		_pole.draw(tip.lerp(FOOT, ready), hand_now, 1.0)
 		return
 	var f := j.flight
