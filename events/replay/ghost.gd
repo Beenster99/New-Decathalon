@@ -106,12 +106,12 @@ func _move(t: float) -> void:
 	event._draw(_runner, 0.0)
 
 
-static func _fade(node: Node) -> void:
-	if node is GeometryInstance3D:
-		node.transparency = 0.62
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for child in node.get_children():
-		_fade(child)
+## Its flat picture is see-through, and drawn behind the player's own.
+static func _fade(figure: Node3D) -> void:
+	for child in figure.find_children("*", "Node2D", true, false):
+		(child as CanvasItem).modulate = Color(1, 1, 1, 0.38)
+		if child is Flat:
+			child.layer_shift -= 6
 
 
 func _path() -> String:

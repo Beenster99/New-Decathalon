@@ -49,10 +49,10 @@ func test_every_event_replays() -> String:
 		var furthest := 0.0
 		var mark: float = replay.clip.mark
 		while replay.playing and frames < 3000:
-			var view := replay.camera()
+			var view := replay.view()
 			cuts += 1 if view.cut else 0
-			if not (view.position as Vector3).is_finite() or view.position.distance_to(view.look_at) < 0.5 or view.position.y < 0.3:
-				return "%s: the camera is at %s looking at %s" % [id, view.position, view.look_at]
+			if not (view.look_at as Vector3).is_finite() or view.width < 8.0 or view.width > 110.0:
+				return "%s: the view is %s" % [id, view]
 			var at := replay._at
 			var i := seen.bsearch_custom([at], func(a: Array, b: Array) -> bool: return a[0] < b[0])
 			if i < seen.size():
@@ -62,8 +62,8 @@ func test_every_event_replays() -> String:
 		var best: Dictionary = event.results().filter(func(r: Dictionary) -> bool: return r.id == 1)[0]
 		var back := figure.global_position.distance_to(after) < 0.001
 		event.queue_free()
-		print("  replay of %s: %.1f s, at most %.2f m off, %d views" % [id, frames / 60.0, furthest, cuts])
-		if frames < 200 or frames > 1100 or furthest > 0.4 or not back or absf(best.mark - mark) > 0.011:
+		print("  replay of %s: %.1f s, at most %.2f m off, %d cuts" % [id, frames / 60.0, furthest, cuts])
+		if cuts != 1 or frames < 200 or frames > 1100 or furthest > 0.4 or not back or absf(best.mark - mark) > 0.011:
 			return "%s: %d frames, %.2f m off, put back %s, shows %.2f and the best was %.2f" % [id, frames, furthest, back, mark, best.mark]
 	return ""
 
