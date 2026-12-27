@@ -8,7 +8,7 @@ var _shots := {
 	"title": ["100m", &"morning", 0, 0, {"look_at": Vector3(0, 0, -88), "anchor": Vector2(0.5, 0.82)}],
 	"finish": ["100m", &"morning", 0, 0, {"look_at": Vector3(0, 0, -99), "anchor": Vector2(0.42, 0.72)}],
 	"hurdles": ["110m_hurdles", &"morning", 0.4, 0, {"look_at": Vector3(0, 0, 10), "anchor": Vector2(0.42, 0.72)}],
-	"stagger": ["400m", &"dusk", 0, 0, {"look_at": T.on_lane(1, 385) * Vector3(4.27, 0, 0), "anchor": Vector2(0.42, 0.72), "course": &"track"}],
+	"lap_start": ["400m", &"dusk", 0, 0, {"look_at": T.on_track(4.88, 400).origin, "anchor": Vector2(0.42, 0.72), "course": &"track"}],
 	"night": ["1500m", &"night", 0, 0, {"look_at": T.on_track(4.88, 296).origin, "anchor": Vector2(0.42, 0.72), "course": &"track"}],
 	"long_jump": ["long_jump", &"day", 0, 0, {"look_at": T.LONG_JUMP * Vector3(0, 1, -4)}],
 	"high_jump": ["high_jump", &"golden", 0, 0, {"look_at": T.HIGH_JUMP * Vector3(0, 1, 1)}],
