@@ -203,7 +203,7 @@ func advice(j: Jumper) -> String:
 # --- Screen ---
 
 func how_to() -> String:
-	return "Run, hold the action key at the box to plant, let go to swing up, then press again at the top"
+	return "Tap {step_left} and {step_right} to run, hold {action} at the box to plant, let go to swing up, then press again at the top"
 
 
 func run_meters(j: Jumper) -> Array:

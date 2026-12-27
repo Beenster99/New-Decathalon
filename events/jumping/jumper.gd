@@ -13,6 +13,7 @@ var pivot := Node3D.new()        ## what the event moves; the figure below it ke
 var figure: Athlete
 var stand := 0.95                ## the hips above the ground when standing
 var seat := Vector3.ZERO         ## where this athlete waits
+var seated := true              ## in the picture while waiting
 var drive := RunDrive.new()
 var phase := Phase.REST
 var phase_at := 0.0              ## event clock when the phase began

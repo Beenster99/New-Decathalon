@@ -130,12 +130,12 @@ func _paint_bar(on: Flat, side: float) -> void:
 	on.draw_polyline(points, FlatStyle.INK, on.px(SHOWN + FlatStyle.CONTOUR_M * 1.6), true)
 	on.draw_circle(points[-1], on.px(SHOWN / 2.0 + FlatStyle.CONTOUR_M * 0.8), FlatStyle.INK, true, -1.0, true)
 	for i in BANDS:
-		on.draw_line(points[i], points[i + 1], FlatStyle.CORAL if i % 2 == 0 else FlatStyle.LINE, on.px(SHOWN), true)
+		on.draw_line(points[i], points[i + 1], FlatStyle.SUN if i % 2 == 0 else FlatStyle.LINE, on.px(SHOWN), true)
 
 
 ## The height on a small board on the ground, on the far side of the run-up.
 func _paint_plate(on: Flat) -> void:
-	var foot := on.at(Vector3(-half_width - 1.2, 0, 1.7))
+	var foot := on.at(Vector3(-half_width - 1.2, 0, 2.4))
 	var w := on.px(0.44)
 	var h := on.px(0.23)
 	var middle := foot - Vector2(0, on.px(0.42))

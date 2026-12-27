@@ -12,6 +12,7 @@ const START_LIMIT_S := 30.0
 const RUN_LIMIT_S := 25.0
 const RESULT_S := 2.2
 const WATCH_LIMIT_S := 14.0
+const SEATS := 4               ## as many wait in the picture, and the player when somebody else jumps
 const RIVAL_ROLL_IN_S := 2.0    ## a rival is first seen this long before the take-off
 
 var jumpers := {}               ## entrant id -> Jumper
@@ -71,7 +72,11 @@ func setup(for_entrants: Array, options := {}) -> void:
 	var known := {}
 	for rival: Dictionary in Rivals.all():
 		known[rival.id] = rival
-	var count := 0
+	# Players take the front seats, rivals the ones behind them.
+	var players := 0
+	var others := 0
+	for entrant: Dictionary in entrants:
+		others += 1 if entrant.get("kind", "local") == "remote" else 0
 	for entrant: Dictionary in entrants:
 		var j := Jumper.new()
 		j.id = entrant.id
@@ -92,8 +97,15 @@ func setup(for_entrants: Array, options := {}) -> void:
 			shown = j
 			j.seat = _seat(0)
 		else:
-			count += 1
-			j.seat = _seat(count)
+			var place: int
+			if j.kind == "rival":
+				others += 1
+				place = others
+			else:
+				players += 1
+				place = players
+			j.seat = _seat(place)
+			j.seated = place <= SEATS
 		jumpers[j.id] = j
 		_sit(j)
 	if focus != null:
@@ -246,7 +258,7 @@ func _advance_jumper(j: Jumper, delta: float) -> void:
 
 func missed_take_off(j: Jumper) -> void:
 	j.ran_through = true
-	end_attempt(j, j.height, FOUL, "no_jump", "No jump", "Press and hold the action key before the line")
+	end_attempt(j, j.height, FOUL, "no_jump", "No jump", "Press and hold {action} before the line")
 
 
 ## For a mark along the way, such as the high jump's turn.
@@ -480,10 +492,12 @@ static func _look(from: Dictionary) -> Dictionary:
 
 ## Two rows on the far side of the runway, facing it.
 func _seat(index: int) -> Vector3:
-	return Vector3(-4.1 - 1.2 * (index % 2), 0, 3.0 + 0.75 * index)
+	return Vector3(-2.5 - 0.8 * (index % 2), 0, 6.0 + 0.75 * index)
 
 
+## Only a few wait in the picture, so that the eye stays on the jumper.
 func _sit(j: Jumper) -> void:
+	j.pivot.visible = j.seated
 	j.pivot.transform = Transform3D(Basis(Vector3.UP, -PI / 2.0), j.seat)
 	j.figure.pose(&"stand", 0.0, 0.0)
 
@@ -493,6 +507,7 @@ func hips_transform(j: Jumper, basis_now: Basis, hips: Vector3) -> Transform3D:
 
 
 func _place(j: Jumper) -> void:
+	j.pivot.visible = true
 	if not j.flight.is_empty() and j.phase in [Jumper.Phase.PLANT, Jumper.Phase.AIR, Jumper.Phase.DOWN]:
 		var t := _flight_time(j, clock_s)
 		var now := body(j.flight, minf(t, j.flight.end))
@@ -570,7 +585,7 @@ func hud(entrant_id: int) -> Dictionary:
 		out.title = shown.told.get("title", "")
 		if out.title == "":
 			out.title = "%s  %s" % [shown.called, shown.country]
-		out.hint = "Press the action key to go on" if j.phase == Jumper.Phase.REST else ""
+		out.hint = "{action} to go on" if j.phase == Jumper.Phase.REST else ""
 		return out
 	if not j.told.is_empty():
 		out.merge(j.told)

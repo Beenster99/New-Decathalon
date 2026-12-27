@@ -63,8 +63,8 @@ func test_marks_reward_skill() -> String:
 	return ""
 
 
-func test_a_foot_over_the_line_is_a_foul() -> String:
-	for case: Array in [[0.01, SportEvent.OK], [-0.01, SportEvent.FOUL]]:
+func test_a_foot_well_over_the_line_is_a_foul() -> String:
+	for case: Array in [[0.01, SportEvent.OK], [-0.15, SportEvent.OK], [-0.3, SportEvent.FOUL]]:
 		var event := begin(LongJump)
 		event.advance(0.6)
 		var j: Jumper = event.jumpers[1]

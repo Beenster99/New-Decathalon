@@ -10,9 +10,9 @@ func _initialize() -> void:
 	root.disable_3d = true
 	var view := FlatView.new()
 	root.add_child(view)
-	root.add_child(load("res://stadium/stadium.tscn").instantiate())
-	if OS.has_environment("GROUND"):   # a script that draws something in place of the stadium's ground
-		root.add_child(load(OS.get_environment("GROUND")).new())
+	var stadium: Node = load("res://stadium/stadium.tscn").instantiate()
+	root.add_child(stadium)
+	stadium.set_ground(args[0])
 	var event: JumpEvent = load("res://events/jumping/%s.gd" % args[0]).new()
 	root.add_child(event)
 	var entrants := [{"id": 1, "name": "Player", "lane": 1, "kind": "local"}]

@@ -57,7 +57,7 @@ func _paint_spot(on: Flat) -> void:
 
 
 func _seat(index: int) -> Vector3:
-	return Vector3(-4.2 - 1.0 * (index % 2), 0, 3.4 + 0.75 * index)
+	return Vector3(-3.6 - 1.1 * (index % 2), 0, 4.2 + 0.75 * index)
 
 
 # --- The run ---
@@ -217,7 +217,7 @@ func auto_run(j: Jumper) -> void:
 # --- Screen ---
 
 func how_to() -> String:
-	return "Run, press the action key at the yellow line to curve, hold it to take off, then press again to arch"
+	return "Tap {step_left} and {step_right} to run, press {action} at the yellow line to curve, hold it to take off, then press again to arch"
 
 
 func run_meters(j: Jumper) -> Array:
