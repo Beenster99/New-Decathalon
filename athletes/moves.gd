@@ -72,8 +72,9 @@ const CLIPS := {
 		[0.4, {"back": -34, "l_hip": 118, "l_knee": 60, "r_hip": 112, "r_knee": 70, "l_wide": 70, "r_wide": 70}],
 		[1.0, {"back": 0, "head": -8, "l_hip": 6, "l_knee": 10, "r_hip": 34, "r_knee": 62, "l_out": 12, "r_out": 8, "l_foot": -24, "r_foot": -10, "l_arm": 4, "r_arm": 8, "l_wide": 58, "r_wide": 52, "l_elbow": 20, "r_elbow": 26, "joy": 0.3}]],
 	&"pv_plant": [
-		[0.0, {"y": 0.96, "pitch": -6, "back": -2, "l_hip": -6, "l_knee": 18, "r_hip": 40, "r_knee": 80, "l_foot": -10, "r_arm": -18, "r_elbow": 82, "r_wide": 16, "l_arm": 38, "l_elbow": 92, "l_wide": -14, "l_grip": 1, "r_grip": 1, "effort": 0.5}],
-		[0.45, {"pitch": -2, "l_hip": 34, "l_knee": 24, "l_foot": 4, "r_hip": -16, "r_knee": 26, "r_foot": -24, "r_arm": 70, "r_elbow": 128, "r_wide": 24, "l_arm": 92, "l_elbow": 66, "l_wide": -4}],
+		[0.0, {"y": 0.96, "pitch": -6, "back": -2, "l_hip": -6, "l_knee": 18, "r_hip": 40, "r_knee": 80, "l_foot": -10, "r_arm": -36, "r_elbow": 86, "r_wide": 16, "l_arm": 46, "l_elbow": 10, "l_wide": -8, "l_roll": 21, "l_grip": 1, "r_grip": 1, "effort": 0.5}],
+		[0.45, {"pitch": -2, "l_hip": 34, "l_knee": 24, "l_foot": 4, "r_hip": -16, "r_knee": 26, "r_foot": -24, "r_arm": 62, "r_elbow": 132, "r_wide": 24, "l_arm": 97, "l_elbow": 6, "l_wide": -21, "l_roll": -10}],
+		[0.72, {"r_arm": 126, "r_elbow": 84, "r_wide": 6, "l_arm": 110, "l_elbow": 22, "l_wide": -22, "l_roll": -12}],
 		[1.0, {"y": 1.03, "pitch": 4, "back": 8, "head": 14, "l_hip": -20, "l_knee": 4, "l_foot": -40, "l_toes": 22, "r_hip": 74, "r_knee": 86, "r_foot": 0, "r_arm": 161, "r_elbow": 31, "r_wide": -11, "l_arm": 84, "l_elbow": 91, "l_wide": -7, "l_roll": -35, "effort": 0.9}]],
 	&"pv_swing": [
 		[0.0, {"pitch": 4, "back": 20, "head": 8, "l_hip": -34, "l_knee": 10, "l_foot": -36, "r_hip": 50, "r_knee": 70, "r_foot": -14, "r_arm": 177, "r_elbow": 2, "r_wide": -9, "r_roll": 13, "l_arm": 91, "l_elbow": 101, "l_wide": -6, "l_roll": -39, "l_grip": 1, "r_grip": 1, "effort": 0.9}],

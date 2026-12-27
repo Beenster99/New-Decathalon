@@ -11,6 +11,7 @@ const HEIGHT_M := 1.83
 const SHADOW := Color(0.114, 0.141, 0.2, 0.22)
 
 var look := {}
+var ground := 0.0               ## height of what lies under them, such as a mat's top, for the shadow of a body in the air or lying down
 var rig: AthleteRig
 var figure: AthleteFigure
 var _picture: Flat
@@ -243,10 +244,11 @@ func _paint(on: Flat) -> void:
 ## A soft-edged patch would be a gradient, so the shadow is one flat oval that shrinks as the body rises.
 func _paint_shadow(on: Flat) -> void:
 	var middle := global_transform * rig.hips_place
-	var up := clampf(1.0 - (middle.y - 0.6) / 4.5, 0.25, 1.0) if _angles[AthleteRig.GROUND] <= 0.0 else 1.0
-	# Whoever stands has the ground at their feet, on a podium too. In the air it is wherever the ground is.
-	var ground := global_position.y if _angles[AthleteRig.GROUND] > 0.0 else 0.0
-	var spot := on.at(global_transform.affine_inverse() * Vector3(middle.x, ground, middle.z))
+	var up := clampf(1.0 - (middle.y - ground - 0.6) / 4.5, 0.25, 1.0) if _angles[AthleteRig.GROUND] <= 0.0 else 1.0
+	# Whoever stands has the ground at their feet, on a podium too. In the air it is what the event says.
+	var on_feet := _angles[AthleteRig.GROUND] > 0.0
+	var below := global_position.y if on_feet else ground
+	var spot := on.at(global_transform.affine_inverse() * Vector3(middle.x, below, middle.z))
 	on.draw_set_transform(spot, 0.0, Vector2(1.0, 0.2))
 	on.draw_circle(Vector2.ZERO, on.px(0.42) * up, SHADOW)
 	on.draw_set_transform(Vector2.ZERO)
