@@ -35,7 +35,7 @@ func build() -> void:
 		gap(column, 16)
 		column.add_child(Look.note(screens.message, 0, 28, Look.BAD))
 	spring(column)
-	keys(column, "Up and Down choose.  Left and Right change.  A letter jumps to a nation.")
+	keys(column, "{accept} choose   {back} back")
 
 	var side := plate(0.6)
 	side.add_child(Look.label("Your rivals", 38, "strong"))

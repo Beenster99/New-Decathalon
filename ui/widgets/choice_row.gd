@@ -3,6 +3,7 @@ extends Control
 ## A setting in its lane: a name, and a value that Left and Right change. With pips it shows an amount as filled marks.
 
 signal picked(index: int)
+signal asked                    ## the main button on a long list, which opens a sheet with all of it
 
 var title := ""
 var choices: Array = []
@@ -55,7 +56,10 @@ func _gui_input(event: InputEvent) -> void:
 		pick(index + 1)
 		accept_event()
 	elif event.is_action_pressed("ui_accept") and not pips:
-		pick(index + 1)
+		if flags.is_empty():
+			pick(index + 1)
+		else:
+			asked.emit()
 		accept_event()
 	elif event is InputEventKey and event.pressed and not flags.is_empty() and event.unicode > 32:
 		_go_to_letter(char(event.unicode).to_upper())

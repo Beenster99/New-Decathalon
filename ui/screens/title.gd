@@ -18,7 +18,12 @@ func build() -> void:
 	lane(column, "Credits", func() -> void: screens.show_page("credits"), 6)
 	lane(column, "Quit", func() -> void: get_tree().quit(), 7)
 	spring(column)
-	keys(column, "Version %s" % ProjectSettings.get_setting("application/config/version", ""))
+	var foot := HBoxContainer.new()
+	column.add_child(foot)
+	var prompt := PromptLine.new("{accept} choose")
+	prompt.size_flags_horizontal = SIZE_EXPAND_FILL
+	foot.add_child(prompt)
+	foot.add_child(Look.label("Version %s" % ProjectSettings.get_setting("application/config/version", ""), 24, "text", Look.QUIET))
 
 
 func _set_up(alone: bool) -> void:

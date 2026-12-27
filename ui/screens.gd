@@ -4,6 +4,7 @@ extends CanvasLayer
 ## The game calls open_title() at the start and event_opened() for each event, and gives keys to the event only while
 ## playing() is true. Everything else happens here, through Net.
 
+const SETTLE_S := 0.8                  ## after an event, before a page takes a button
 const FOLDER := "res://ui/screens/"
 
 var hud := Hud.new()
@@ -14,6 +15,7 @@ var message := ""              ## shown once by the next screen that opens
 var podium: Ceremony           ## while the best three are being cheered
 var _jog: Jog                  ## behind the menus
 var _root := Control.new()
+var _toast := Toast.new()
 var _screen: Page
 var _name := ""
 var _event: SportEvent
@@ -46,6 +48,9 @@ func _ready() -> void:
 	Net.contest_changed.connect(func() -> void:
 		if Net.contest == null and not solo and not Net.is_host() and _name in ["results", "ceremony"]:
 			show_page("lobby"))
+	Pads.now.connection.connect(_pad_changed)
+	_toast.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_toast)
 	Net.join_failed.connect(func(reason: String) -> void:
 		# Also says that the host has closed the game.
 		if _name != "join":
@@ -156,15 +161,24 @@ func show_page(page: String) -> void:
 	_root.add_child(_screen)
 	var over_event := page in ["pause", "help"] and event_is_on()
 	hud.visible = page == "pause"
+	Pads.now.in_menus = true
 	get_tree().paused = solo and over_event
 	if page not in ["ceremony", "results"]:
 		_close_podium()
 	_screen.build()
+	_screen.join_ends()
 	_set_jog()
 	if not over_event:
 		Audio.music({"results": "music_results", "ceremony": "music_podium"}.get(page, "music_title"))
 	message = ""
-	_screen.focus_first()
+	if page in ["results", "ceremony"]:
+		# The player may still be hammering the buttons, and must not press on by accident.
+		var opened := _screen
+		get_tree().create_timer(SETTLE_S).timeout.connect(func() -> void:
+			if _screen == opened:
+				_screen.focus_first())
+	else:
+		_screen.focus_first()
 
 
 func close_page() -> void:
@@ -173,6 +187,15 @@ func close_page() -> void:
 	_set_jog()
 	Audio.music("")
 	hud.visible = true
+	Pads.now.in_menus = false
+
+
+## A gamepad came or went. Alone, the event waits when it is lost.
+func _pad_changed(text: String, lost: bool) -> void:
+	_toast.say(text)
+	if lost and playing():
+		message = text + ("." if solo else ". The event goes on.")
+		show_page("pause")
 
 
 func page_name() -> String:
@@ -198,7 +221,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("menu") and Net.get_state() in ["in_event", "loading"]:
 			show_page("pause")
 			get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("menu") or event.is_action_pressed("ui_cancel"):
+	elif event.is_action_pressed("ui_cancel") or event.is_action_pressed("menu") and (_name == "pause" or not event is InputEventJoypadButton):
 		Audio.cue(&"ui_back")
 		_screen.back()
 		get_viewport().set_input_as_handled()
@@ -308,3 +331,29 @@ static func names_from(entrants: Array) -> Dictionary:
 			players += 1
 		out[int(entrant.id)] = {"name": entrant.name, "country": entrant.get("country", ""), "kit": kit, "mine": entrant.kind == "local"}
 	return out
+
+
+## A line at the top right that goes away by itself.
+class Toast extends Control:
+	var _text := ""
+	var _left_s := 0.0
+
+	func _init() -> void:
+		mouse_filter = MOUSE_FILTER_IGNORE
+
+	func say(text: String) -> void:
+		_text = text
+		_left_s = 4.0
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		if _left_s > 0.0:
+			_left_s -= delta
+			modulate.a = clampf(_left_s * 3.0, 0.0, 1.0)
+
+	func _draw() -> void:
+		if _text == "":
+			return
+		var wide := Look.font("strong").get_string_size(_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x
+		Look.sheet(self, Look.slanted(Rect2(size.x - wide - 100, 24, wide + 130, 56)), 61, Look.SUN)
+		Look.write(self, _text, size.x - wide - 40, 52, 32, Look.INK, "strong")

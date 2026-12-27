@@ -21,6 +21,28 @@ func focus_first() -> void:
 		_first.grab_focus()
 
 
+## Opens a sheet over this page. The page gets the focus back when it closes.
+func open(overlay: Overlay) -> void:
+	add_child(overlay)
+
+
+## With a gamepad, the main button on a line of text opens the grid of letters.
+func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_A:
+		var field := get_viewport().gui_get_focus_owner() as LineEdit
+		if field != null and field.has_meta("write"):
+			get_viewport().set_input_as_handled()
+			(field.get_meta("write") as Callable).call()
+
+
+## Up from the first line leads to the last one, and down from the last to the first.
+func join_ends() -> void:
+	var stops := find_children("*", "Control", true, false).filter(func(c: Control) -> bool: return c.focus_mode == FOCUS_ALL and not c is ScrollContainer and not c is Label)
+	if stops.size() > 1:
+		stops[0].focus_neighbor_top = stops[0].get_path_to(stops[-1])
+		stops[-1].focus_neighbor_bottom = stops[-1].get_path_to(stops[0])
+
+
 ## A panel at the left, share of the screen wide, with a slanted right edge. Returns the column to fill.
 func panel(share := 0.44) -> VBoxContainer:
 	var shade := SlantPanel.new()
@@ -127,9 +149,16 @@ func entry(column: Container, title: String, value: String, most: int, do: Calla
 
 func name_entry(column: Container) -> void:
 	var known: String = Settings.get_value("multiplayer/player_name")
-	entry(column, "Your name", "" if known == "Player" else known, 16, func(text: String) -> void:
+	var field := entry(column, "Your name", "" if known == "Player" else known, 16, func(text: String) -> void:
 		var clean := text.strip_edges()
-		Settings.set_value("multiplayer/player_name", clean if clean != "" else "Player")).placeholder_text = "Player"
+		Settings.set_value("multiplayer/player_name", clean if clean != "" else "Player"))
+	field.placeholder_text = "Player"
+	field.set_meta("write", func() -> void: open(LetterGrid.for_name(field.text, 16, write_in.bind(field))))
+
+
+func write_in(text: String, field: LineEdit) -> void:
+	field.text = text
+	field.text_changed.emit(text)
 
 
 ## Which nation this player runs for.
@@ -138,8 +167,9 @@ func nation_entry(column: Container) -> void:
 	var row := choice(column, "Your nation", codes.map(Flags.name_of), maxi(codes.find(Settings.get_value("multiplayer/country")), 0), func(i: int) -> void:
 		Settings.set_value("multiplayer/country", codes[i]))
 	row.flags = codes
+	row.asked.connect(func() -> void: open(NationPicker.new(codes[row.index], row.pick)))
 
 
-## The line at the foot that says which keys do what.
+## The line at the foot that says which buttons do what.
 func keys(column: Container, text: String) -> void:
-	column.add_child(Look.label(text, 24, "text", Look.QUIET))
+	column.add_child(PromptLine.new(text))

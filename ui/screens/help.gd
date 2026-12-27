@@ -1,9 +1,9 @@
 extends Page
-## How each event is played: the events at the left, and the chosen one's steps at the right with the keys to press.
+## How each event is played: the events at the left, and the chosen one's steps at the right with the buttons to press.
 
-## event -> [[key, what to do], ...] and a last line of advice. Keys: "run" for the two running keys, "press", "hold", "let_go".
+## event -> [[key, what to do], ...] and a last line of advice. Buttons: "run" for the two running buttons, "press", "hold", "let_go".
 const STEPS := {
-	"100m": [["run", "Tap the two keys in turn. An even rhythm is a fast one."], ["press", "Dip at the line."],
+	"100m": [["run", "Tap the two buttons in turn. An even rhythm is a fast one."], ["press", "Dip at the line."],
 		"Wait for the gun. Tapping before it holds you back at the start."],
 	"long_jump": [["run", "Run up. The meter shows when you reach the board."], ["hold", "Hold at the white board. The longer you hold, the steeper you rise."], ["let_go", "Let go to take off."],
 		["press", "Press just before you land to throw your heels forward."], "A foot over the board is a foul. You have three jumps, and the best one counts."],
@@ -40,6 +40,8 @@ func build() -> void:
 			_first = button
 	gap(column, 14)
 	lane(column, "Back", back, 0, 36)
+	spring(column)
+	keys(column, "{back} back")
 	var right := plate(0.5)
 	_sheet.size_flags_vertical = SIZE_EXPAND_FILL
 	right.add_child(_sheet)
@@ -59,6 +61,9 @@ func back() -> void:
 class Steps extends Control:
 	var event_id := "100m"
 
+	func _ready() -> void:
+		Pads.now.changed.connect(queue_redraw)
+
 	func _draw() -> void:
 		Look.write(self, Look.event_name(event_id), 12, 44, 64, Look.INK, "display")
 		var y := 116.0
@@ -71,8 +76,11 @@ class Steps extends Control:
 			y += 124.0
 		draw_line(Vector2(0, y), Vector2(size.x, y), Look.LINE, 2.0)
 		_words(steps[-1], 12, y + 54, 30, Look.QUIET)
-		Look.write(self, "The running keys are Left and Right, or A and D. Action is Space.", 12, size.y - 58, 28, Look.INK)
-		Look.write(self, "On a gamepad: X and B to run, A for action. Esc, or Back on the gamepad, opens the menu.", 12, size.y - 22, 28, Look.INK)
+		var also := ["You can also run with A and D.", "A gamepad is better for this game."]
+		if Prompts.kind() != "keyboard":
+			also = ["You can also run with the D-pad's left and {back}, and use either trigger for {action}.", "{menu} opens the menu during an event."]
+		Prompts.write(self, also[0], 12, size.y - 66, 28, Look.INK)
+		Prompts.write(self, also[1], 12, size.y - 24, 28, Look.INK)
 
 	## Text in lines, around the given middle.
 	func _words(text: String, left: float, middle: float, px: int, colour: Color) -> void:
@@ -83,22 +91,9 @@ class Steps extends Control:
 
 	func _keys(what: String, at: Vector2) -> void:
 		if what == "run":
-			_cap(Rect2(at.x, at.y - 32, 64, 60), "", -1.0)
-			_cap(Rect2(at.x + 84, at.y - 32, 64, 60), "", 1.0)
+			var used := Prompts.button(self, "step_left", at.x, at.y, 62)
+			Prompts.button(self, "step_right", at.x + used + 16, at.y, 62)
 			return
-		var down := what == "hold"
-		_cap(Rect2(at.x, at.y - 44, 220, 52), "Space", 0.0, down)
-		Look.write(self, {"press": "press", "hold": "hold down", "let_go": "let go"}[what], at.x + 110, at.y + 38, 26, Look.CORAL, "strong", HORIZONTAL_ALIGNMENT_CENTER)
-
-	func _cap(rect: Rect2, text: String, arrow: float, down := false) -> void:
-		var top := rect
-		if down:
-			top.position.y += 7
-		else:
-			Look.inked(self, Look.squared(Rect2(rect.position + Vector2(0, 8), rect.size)), FlatStyle.shade(Look.PAPER), int(rect.position.x))
-		Look.inked(self, Look.squared(top), Look.SUN if down else Color.WHITE, int(rect.position.x))
-		var middle := top.get_center()
-		if arrow == 0.0:
-			Look.write(self, text, middle.x, middle.y, 30, Look.INK, "strong", HORIZONTAL_ALIGNMENT_CENTER)
-		else:
-			draw_colored_polygon(PackedVector2Array([middle + Vector2(arrow * 14, 0), middle + Vector2(-arrow * 9, -14), middle + Vector2(-arrow * 9, 14)]), Look.INK)
+		var wide := Prompts.button_width("action", 62)
+		Prompts.button(self, "action", at.x + 56 - wide / 2.0 if wide < 112 else at.x, at.y - 12, 62, what == "hold")
+		Look.write(self, {"press": "press", "hold": "hold down", "let_go": "let go"}[what], at.x + maxf(wide, 112) / 2.0, at.y + 40, 26, Look.CORAL, "strong", HORIZONTAL_ALIGNMENT_CENTER)
