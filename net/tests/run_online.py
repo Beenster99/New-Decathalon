@@ -299,6 +299,7 @@ def test_real_events(s):
     game = (ROOT / "core/game.gd").read_text()
     order = ["100m", "long_jump", "shot_put", "high_jump", "400m", "110m_hurdles", "discus", "pole_vault", "javelin", "1500m"]
     events = [e for e in order if (ROOT / game.split(f'"{e}": "res://')[1].split('"')[0]).exists()]
+    if os.environ.get("EVENTS"): events = os.environ["EVENTS"].split(",")   # to share them between several runs
     players = gather(s, 3, delay=0.05, jitter=0.04, loss=0.05)
     for p in players: p.order(do="play", fake=False)
     players[0].call("start_contest", {"rivals": 5, "seed": 3, "events": events})
