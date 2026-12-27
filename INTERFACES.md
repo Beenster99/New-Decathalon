@@ -95,6 +95,10 @@ A picture of a move must come from `progress`, never from a clock of its own, so
 
 Races: a false start holds the runner for 0.7 s after the gun. Whoever is still running at the limit gets `dnf`: 30 s, 100 s for the 400 m, 40 s for the hurdles, 480 s for the 1500 m. The 1500 m clock runs at twice real time, so checks on elapsed time must use `event.race_clock()`. `hud()` also gives `place`, `field`, `standing [{id, name, lane, gap}]`, and in the 1500 m `laps` and `kick_ready`. Meter ids: `speed`, `energy`, `jump`, `power`, `release`.
 
+## Stadium
+
+One stadium is built at the start and kept for the whole contest. It is in group `stadium`. `show_on_screen(title, rows)` writes up to eight short rows on the big screen, `crowd.excite(level, seconds)` and `crowd.start_wave()` move the crowd, which also reacts by itself to moments passed to `Audio.cue()`.
+
 ## Contest
 
 `Contest` in `core/contest.gd` holds the whole competition: players, rivals, the next event, results and `standings()`. `to_data()` and `from_data()` are what the host saves after each event and sends to a returning player. `Net.contest` is the one under way, the same on every computer: the host calls `Net.start_contest(options)`, then `Net.start_event()` for each event in turn, and results are already in it when `result_received` fires. An event only ever sees `field_for(event)` and `options_for(event)`.
