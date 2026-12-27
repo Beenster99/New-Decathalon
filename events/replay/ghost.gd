@@ -1,6 +1,6 @@
 class_name Ghost
 extends Node
-## The player's own best race, run again beside them as a pale figure. It takes no part: no lane, no result, no place.
+## The player's own best race, run again beside them as a see-through outline. It takes no part: no lane, no result, no place.
 ## Runs are kept on this computer only, one for each race.
 ##
 ##   Ghost.attach(event, Net.local_entrant_id())     # does nothing for field events
@@ -51,8 +51,7 @@ func _ready() -> void:
 	_runner.out_m = mine.out_m
 	_runner.figure = load("res://athletes/athlete.tscn").instantiate()
 	event.add_child(_runner.figure)
-	_runner.figure.set_look({"skin": Color(0.75, 0.88, 1.0), "kit": Color(0.55, 0.78, 1.0), "trim": Color(1, 1, 1)})
-	_fade(_runner.figure)
+	GhostLook.put_on(_runner.figure, func() -> float: return absf(_runner.distance - mine.distance))
 	event._draw(_runner, 0.0)
 
 
@@ -104,14 +103,6 @@ func _move(t: float) -> void:
 	_runner.air_m = b[5]
 	_runner.dip_at = b[6]
 	event._draw(_runner, 0.0)
-
-
-## Its flat picture is see-through, and drawn behind the player's own.
-static func _fade(figure: Node3D) -> void:
-	for child in figure.find_children("*", "Node2D", true, false):
-		(child as CanvasItem).modulate = Color(1, 1, 1, 0.38)
-		if child is Flat:
-			child.layer_shift -= 6
 
 
 func _path() -> String:
