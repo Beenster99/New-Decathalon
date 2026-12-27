@@ -5,7 +5,6 @@ extends RefCounted
 
 const BEST_RATE := 8.5          ## steps a second that give full drive
 const TOP_SPEED := 11.7         ## metres a second at full drive
-const KINDNESS := 0.75          ## below 1, slower tapping loses less than its share of speed
 const BUILD_S := 1.25           ## how slowly speed follows drive
 const COAST_S := 2.2
 const FORGET_S := 0.3           ## no step for this long and the drive fades; longer where fewer steps are asked for
@@ -17,6 +16,7 @@ var distance := 0.0
 var drive := 0.0                ## 0 to 1
 var evenness := 1.0             ## 0 to 1
 var top_speed := TOP_SPEED
+var kindness := 1.0             ## below 1, slower tapping loses less than its share of speed
 var best_rate := BEST_RATE      ## longer races ask for fewer steps
 var _last_foot := &""
 var _last_at := -INF
@@ -31,7 +31,7 @@ func _init() -> void:
 func set_best_rate(steps_a_second: float) -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	var settings := tree.root.get_node_or_null(^"Settings") if tree != null else null
-	var light: bool = settings != null and settings.get_value("controls/light_tapping") == true
+	var light: bool = settings != null and settings.get_value("gameplay/light_tapping") == true
 	best_rate = steps_a_second * (LIGHT_TAPPING if light else 1.0)
 
 
@@ -51,7 +51,7 @@ func step(foot: StringName, at_s: float) -> void:
 		var unevenness := clampf(absf(gap - _gap) / _gap, 0.0, 1.0)
 		evenness = lerpf(evenness, 1.0 - unevenness, 0.25)
 	_gap = gap if _gap == 0.0 else lerpf(_gap, gap, 0.35)
-	var wanted := pow(clampf(1.0 / maxf(_gap, 0.001) / best_rate, 0.0, 1.0), KINDNESS) * (0.8 + 0.2 * evenness)
+	var wanted := pow(clampf(1.0 / maxf(_gap, 0.001) / best_rate, 0.0, 1.0), kindness) * (0.8 + 0.2 * evenness)
 	drive = lerpf(drive, wanted, 0.45)
 
 

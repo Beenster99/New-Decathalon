@@ -4,6 +4,7 @@ extends SportEvent
 ## Each race sets its numbers in _init and adds its own twist in the functions marked "for a race to change".
 
 const FASTEST_REACTION_S := 0.1
+const KINDNESS := 0.75          ## so that ordinary fingers still make a race of it
 const HELD_S := 0.7             ## a false start costs this long at the gun, not the whole race
 const SETTLING_S := 1.0         ## taps earlier than this before the gun are ignored
 const SMOOTHING := 8.0
@@ -353,6 +354,7 @@ func _add_runner(entrant: Dictionary, difficulty: String) -> void:
 	runner.kind = str(entrant.get("kind", "local"))
 	runner.lane = int(entrant.lane)
 	runner.drive.set_best_rate(best_rate)
+	runner.drive.kindness = KINDNESS
 	runner.figure = load("res://athletes/athlete.tscn").instantiate()
 	add_child(runner.figure)
 	var look := entrant.duplicate()

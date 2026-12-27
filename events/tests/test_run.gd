@@ -54,11 +54,11 @@ func test_same_foot_does_not_run() -> String:
 
 
 func test_lighter_tapping_asks_for_less() -> String:
-	var was: Variant = Engine.get_main_loop().root.get_node("Settings").get_value("controls/light_tapping")
+	var was: Variant = Engine.get_main_loop().root.get_node("Settings").get_value("gameplay/light_tapping")
 	var settings: Node = Engine.get_main_loop().root.get_node("Settings")
-	settings.set_value("controls/light_tapping", true)
+	settings.set_value("gameplay/light_tapping", true)
 	var light: float = race(5.6).mark
-	settings.set_value("controls/light_tapping", was)
+	settings.set_value("gameplay/light_tapping", was)
 	return "" if absf(light - race(8.6).mark) < 0.25 else "light tapping gives %.2f" % light
 
 
