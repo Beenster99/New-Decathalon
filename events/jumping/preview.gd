@@ -21,9 +21,9 @@ func _initialize() -> void:
 	for index in range(4, args.size()):
 		var bits := args[index].split("/")
 		var phase: int = Jumper.Phase[bits[1]]
-		var limit := event.clock_s + 300.0
+		var limit := event.clock_s + 120.0
 		var last := ""
-		while event.clock_s < limit:
+		while event.clock_s < limit and event.results().is_empty():
 			var j := event.shown
 			var right: bool = j != event.focus if bits[0] == "0" else j == event.focus and j.attempt == int(bits[0])
 			if right and j.phase == phase and event.clock_s - j.phase_at >= float(bits[2]):
@@ -34,14 +34,14 @@ func _initialize() -> void:
 			if j.phase in [Jumper.Phase.AIR, Jumper.Phase.DOWN]:
 				event.autoplay(1, float(args[2]))
 				event.advance(1.0 / 120.0)
-				RenderingServer.render_loop_enabled = false
+				RenderingServer.render_loop_enabled = false   # needs --fixed-fps
 				await process_frame
 		RenderingServer.render_loop_enabled = true
 		var view := event.camera()
 		camera.transform = Transform3D(Basis(), view.position).looking_at(view.look_at)
 		camera.fov = view.fov
 		hud.show_event(event.hud(1))
-		for i in 3:
+		for i in 2:
 			await process_frame
 		await RenderingServer.frame_post_draw
 		last = args[1].path_join("%02d_%s.png" % [index - 3, args[index].replace("/", "_")])

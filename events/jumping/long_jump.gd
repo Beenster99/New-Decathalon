@@ -32,6 +32,12 @@ func second_moment() -> StringName: return &"reach"
 func second_ideal(j: Jumper) -> float: return j.flight.end - REACH_BEFORE
 
 
+## Far from the board a press does nothing, so that a slip costs no attempt.
+func _action_on_run(j: Jumper, at_s: float) -> void:
+	if run_length() - j.drive.distance < 5.0:
+		_plant(j, at_s)
+
+
 func launch(j: Jumper) -> Dictionary:
 	var angle := START_ANGLE + ANGLE_RATE * j.hold
 	var out := {"z": run_length() - j.toe_d, "a": angle, "u": (FREE_SPEED + KEPT_SPEED * j.plant_speed) * (1.0 - STEEP_COST * angle * angle), "q": 0.0, "k": 1.0}
@@ -69,9 +75,9 @@ func landed(flight: Dictionary, s: float, last: Dictionary) -> Dictionary:
 
 
 func next_attempt(j: Jumper) -> bool:
-	if j.attempt >= ATTEMPTS:
+	if j.marks.size() >= ATTEMPTS:
 		return false
-	j.attempt += 1
+	j.attempt = j.marks.size() + 1
 	j.enter(Jumper.Phase.READY, clock_s)
 	_dent.visible = false
 	return true
@@ -89,6 +95,10 @@ func touch_down(j: Jumper) -> void:
 	else:
 		var shown_mark := Scoring.mark_text(event_id(), Scoring.rounded(event_id(), mark))
 		end_attempt(j, mark, OK, "", shown_mark, "Took off %d cm behind the line, at %d degrees" % [roundi(j.flight.z * 100.0), roundi(rad_to_deg(j.flight.a))])
+	_move_lines()
+
+
+func attempt_applied(_j: Jumper) -> void:
 	_move_lines()
 
 
