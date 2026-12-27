@@ -85,6 +85,8 @@ func _light() -> void:
 
 func _on_event_starting(id: String, options: Dictionary) -> void:
 	set_ground(id)
+	if Net.contest != null:
+		backdrop.show_nations(Net.contest.entrants().map(func(entrant: Dictionary) -> String: return str(entrant.get("country", ""))))
 	set_time(Daylight.EVENT_TIMES.get(id, &"day"))
 	var sky := Weather.pick(int(options.get("seed", 0)), id)
 	set_weather(sky[0], sky[1])

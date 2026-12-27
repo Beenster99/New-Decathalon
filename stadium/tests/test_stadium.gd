@@ -3,9 +3,11 @@ extends RefCounted
 
 func test_flags_are_loaded() -> String:
 	var backdrop := Backdrop.new()
-	var flags: int = backdrop._flags.size()
+	var usual: int = backdrop._flags.size()
+	backdrop.show_nations(["KEN", "NEP", "KEN", "", "???"])
+	var chosen: int = backdrop._flags.size()
 	backdrop.free()
-	return "" if flags >= 20 else "Only %d flags" % flags
+	return "" if usual >= 15 and chosen == 2 else "%d flags usually, %d of 2 chosen" % [usual, chosen]
 
 
 func test_strips_repeat() -> String:

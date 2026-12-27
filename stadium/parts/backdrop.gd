@@ -5,7 +5,7 @@ extends Node2D
 
 const PLACES := "res://stadium/textures/places.json"
 const STANDS := 0.72            ## the size of the stands' strips at the usual view
-const FLAG := Vector2(84, 56)
+const FLAG := Vector2(98, 56)   ## the most room for one; each keeps its own true proportions
 const STAIRS := 320.0           ## the middle of the first stairs; between two stairs is a block, 640 wide
 const BLOCK := 640.0
 
@@ -44,10 +44,7 @@ func _init() -> void:
 	_places = JSON.parse_string(FileAccess.get_file_as_string(PLACES))
 	for strip: String in _places.strips:
 		_strips[strip] = load("res://stadium/textures/%s.png" % strip)
-	# The nations' flags are shared with the athletes: whatever is in that folder flies here.
-	for file in ResourceLoader.list_directory("res://athletes/flags"):
-		if file.ends_with(".png"):
-			_flags.append(load("res://athletes/flags/" + file))
+	show_nations([])
 	_halo.gradient = Gradient.new()
 	_halo.gradient.colors = [Color(1, 0.97, 0.84, 0.62), Color(1, 0.97, 0.84, 0.16), Color(1, 0.97, 0.84, 0.0)]
 	_halo.gradient.offsets = [0.0, 0.35, 1.0]
@@ -59,6 +56,19 @@ func _init() -> void:
 	var add := CanvasItemMaterial.new()
 	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	_glow.material = add
+
+
+## Whose flags fly: these three-letter codes first, as often as each other, or the rivals' nations when there are none.
+func show_nations(codes: Array) -> void:
+	_flags.clear()
+	if codes.is_empty():
+		codes = JSON.parse_string(FileAccess.get_file_as_string("res://athletes/rivals.json")).map(func(row: Dictionary) -> String: return row.country)
+	var seen := {}
+	for code: String in codes:
+		var flag := Flags.of(code)
+		if flag != null and not seen.has(code):
+			seen[code] = true
+			_flags.append(flag)
 
 
 ## share: how much of the hour's tint falls on this layer.
@@ -232,7 +242,8 @@ func _flag(on: Node2D, foot: Vector2, i: int, size: float) -> void:
 	var one := size * _scale
 	var top := foot + Vector2(4, -100) * one
 	on.draw_line(foot, top, FlatStyle.INK, 5.0 * one)
-	var texture := _flags[(i * 7) % _flags.size()]
+	var texture := _flags[i % _flags.size()]
+	var cloth := texture.get_size() * minf(FLAG.x / texture.get_width(), FLAG.y / texture.get_height())
 	var points := PackedVector2Array()
 	var uvs := PackedVector2Array()
 	var colours := PackedColorArray()
@@ -240,8 +251,8 @@ func _flag(on: Node2D, foot: Vector2, i: int, size: float) -> void:
 	for k in PARTS + 1:
 		var out := k / float(PARTS)
 		var beat := _clock * 5.0 - out * 5.2 + i * 1.7
-		var at := top + Vector2(out * FLAG.x, 3.0 + sin(beat) * 6.0 * out + out * out * 5.0) * one
-		points.append_array([at, at + Vector2(0, FLAG.y * one)])
+		var at := top + Vector2(out * cloth.x, 3.0 + sin(beat) * 6.0 * out + out * out * 5.0) * one
+		points.append_array([at, at + Vector2(0, cloth.y * one)])
 		uvs.append_array([Vector2(out, 0), Vector2(out, 1)])
 		var tone := Color(0.86, 0.87, 0.92) if cos(beat) > 0.35 else Color(1, 1, 1)
 		colours.append_array([tone, tone])
