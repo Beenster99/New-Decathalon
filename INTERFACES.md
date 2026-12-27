@@ -35,7 +35,7 @@ tools/shot.sh out.png 6 --auto   # a real picture; needs: apt-get install -y mes
 
 | Path | Thread | What others rely on |
 | --- | --- | --- |
-| `project.godot`, `core/`, `tools/`, this file | lead | `SportEvent`, `Scoring`, `Rivals`, `Heats`, `game.tscn` |
+| `project.godot`, `core/`, `tools/`, this file | lead | `SportEvent`, `Scoring`, `Rivals`, `Heats`, `Contest`, `game.tscn` |
 | `net/`, autoload `Net` | online | Signals and members in `net/net_session.gd` |
 | `events/running/` | running | `RunDrive`, used by every run-up; computer rivals |
 | `events/jumping/` | jumping | |
@@ -64,12 +64,12 @@ Every event extends `SportEvent` in `core/sport_event.gd`. Its file name is alre
 4. `advance(delta)` runs one fixed step.
 5. `entrant_state` and `apply_entrant_state` carry an athlete to and from other computers.
 6. `hud(entrant)` says what the screen should show, so that no screen needs to know the event. Screens and sound draw it in one style.
-7. `autoplay(entrant)` plays the event decently without a person. `tools/check.sh` runs every event this way and wants 400 to 1300 points.
+7. `autoplay(entrant, skill)` plays the event decently without a person. `tools/check.sh` runs every event this way and wants 400 to 1300 points.
 8. `record(entrant, mark, status)` once each. The base class rounds, gives points and emits `finished`.
 
-Field events: each player has the pit or circle to themselves on their own screen, all at the same moment. Others' marks arrive while you play, and between your attempts you watch one rival's or player's attempt. Three attempts, or heights for the high jump and pole vault, with a time limit to start each, so that nobody holds up the others.
+Field events: each player has the pit or circle to themselves on their own screen, all at the same moment. Others' marks arrive while you play, and between your attempts you watch one rival's or player's attempt. Three attempts. In the high jump and pole vault each player chooses the next height from one shared list and is out after three failures in a row. Every attempt must start within 30 seconds, so that nobody holds up the others.
 
-`moment(name, data)` tells cameras, sound and commentary what happened. In use: `gun`, `false_start {id}`, `finish {id, mark}`. Agreed for later: `marks`, `set`, `attempt_start {id, attempt}`, `take_off {id}`, `landing {id, mark, shown}`, `release {id}`, `foul {id, why, shown}` (`shown` is false when that attempt is not the one on screen), `clearance {id, height}`, `bar_down {id}`, `hurdle_down {id}`, `lead_change {id}`. Add new names here.
+`moment(name, data)` tells cameras, sound and commentary what happened. In use: `gun`, `false_start {id}`, `finish {id, mark}`. Agreed for later: `marks`, `set`, `attempt_start {id, attempt}`, `take_off {id}`, `landing {id, mark, shown}`, `release {id}`, `foul {id, why, shown}` (`shown` is false when that attempt is not the one on screen), `plant {id}`, `arch {id}`, `raise {id, height}`, `clearance {id, height}`, `bar_down {id}`, `hurdle_down {id}`, `lead_change {id}`. Add new names here.
 
 Moves for `Athlete.pose`: `stand`, `set`, `run`. Add new names here.
 
@@ -90,6 +90,10 @@ A picture of a move must come from `progress`, never from a clock of its own, so
 - `Rivals.mark()` in `core/` gives the mark a rival is good for. The event plays it out so that the athlete visibly runs, jumps or throws that mark, with its own small tactics on the way. It is the same on every computer; the host's list is official.
 - `Heats.plan()` splits races in lanes into heats of eight, with all players in the first. Other heats are shown as results, and may be watched. The 1500 m is one race for all, up to 28 athletes, which is the hardest moment for speed: use simpler models at a distance.
 - In field events rivals take attempts alongside the players and their marks arrive as they are made.
+
+## Contest
+
+`Contest` in `core/contest.gd` holds the whole competition: players, rivals, the next event, results and `standings()`. `to_data()` and `from_data()` are what the host saves after each event and sends to a returning player. An event only ever sees `field_for(event)` and `options_for(event)`.
 
 ## Flow
 

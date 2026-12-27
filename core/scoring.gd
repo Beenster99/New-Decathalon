@@ -43,3 +43,16 @@ static func mark_text(event_id: String, mark: float) -> String:
 	if mark < 60.0:
 		return "%.2f s" % mark
 	return "%d:%05.2f" % [int(mark / 60.0), fmod(mark, 60.0)]
+
+
+## Results in order, best first. Those without a mark come last.
+static func ranked(event_id: String, results: Array) -> Array:
+	var out := results.duplicate()
+	var race := is_race(event_id)
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if (a.status == "ok") != (b.status == "ok"):
+			return a.status == "ok"
+		if a.mark == b.mark:
+			return a.id < b.id
+		return a.mark < b.mark if race else a.mark > b.mark)
+	return out

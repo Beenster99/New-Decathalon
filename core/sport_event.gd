@@ -14,7 +14,7 @@ const OK := "ok"
 const FOUL := "foul"
 const DID_NOT_FINISH := "dnf"
 
-var entrants: Array = []      ## [{id, name, lane, kind}], kind is "local", "remote" or "rival"
+var entrants: Array = []      ## [{id, name, lane, kind, country}], kind is "local", "remote" or "rival". A rival also has "rival", its row of rivals.json
 var clock_s := 0.0            ## Event time. For races 0 is the gun, and it is negative before it.
 var _results := {}
 
@@ -24,7 +24,7 @@ func event_id() -> String:
 	return ""
 
 
-## Called once, before the event is shown. options may hold seed, attempts and difficulty.
+## Called once, before the event is shown. options hold seed and difficulty.
 func setup(for_entrants: Array, _options := {}) -> void:
 	entrants = for_entrants
 
@@ -61,14 +61,15 @@ func apply_entrant_state(_entrant_id: int, _state: Dictionary, _at_s: float) -> 
 
 
 ## What the screen should tell this entrant now, read every frame. Every key may be left out:
-## {title, hint, attempt, attempts, marks: [{mark, status}], meters: [{id, value, good_from, good_to, text}]}
+## {title, hint, attempt, attempts, marks: [{mark, status}], meters: [{id, value, good_from, good_to, text}], height, watching}
+## height is the bar now in metres. watching names the athlete on show when it isn't this one.
 ## title is the one large line. A meter's value and its good range run from 0 to 1. "speed" and "power" are usual ids.
 func hud(_entrant_id: int) -> Dictionary:
 	return {}
 
 
-## For checks without a person: called before each step, it presses this entrant's keys well enough for a decent mark.
-func autoplay(_entrant_id: int) -> void:
+## For checks without a person: called before each step, it presses this entrant's keys. skill runs from 0 to 1.
+func autoplay(_entrant_id: int, _skill := 0.7) -> void:
 	pass
 
 
@@ -79,13 +80,7 @@ func camera() -> Dictionary:
 
 ## Best first: [{id, mark, status, points}]. mark is seconds in races, metres in field events.
 func results() -> Array:
-	var out: Array = _results.values()
-	var race := Scoring.is_race(event_id())
-	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		if (a.status == OK) != (b.status == OK):
-			return a.status == OK
-		return a.mark < b.mark if race else a.mark > b.mark)
-	return out
+	return Scoring.ranked(event_id(), _results.values())
 
 
 ## Subclasses and the online thread report final marks here, so that points are worked out in one place.

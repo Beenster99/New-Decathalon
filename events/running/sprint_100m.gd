@@ -79,11 +79,11 @@ func hud(entrant_id: int) -> Dictionary:
 	return {"title": "%.1f" % clock_s, "meters": [{"id": "speed", "value": _runners[entrant_id].drive.speed / RunDrive.TOP_SPEED}]}
 
 
-func autoplay(entrant_id: int) -> void:
+func autoplay(entrant_id: int, skill := 0.7) -> void:
 	while clock_s >= _auto_next:
 		press(entrant_id, &"step_left" if _auto_steps % 2 == 0 else &"step_right", _auto_next)
 		_auto_steps += 1
-		_auto_next += 1.0 / 7.5
+		_auto_next += 1.0 / lerpf(5.0, 8.5, skill)
 
 
 func camera() -> Dictionary:
