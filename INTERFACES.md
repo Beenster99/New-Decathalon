@@ -56,16 +56,20 @@ Autoload order: Settings, Net, Audio.
 
 ## Events
 
-Every event extends `SportEvent` in `core/sport_event.gd`, and is added to `EVENTS` in `core/game.gd` by the lead. Everything else works with that class and never asks which event is running.
+Every event extends `SportEvent` in `core/sport_event.gd`. Its file name is already listed in `EVENTS` in `core/game.gd`, and it can be played as soon as the file exists: `-- --event=shot_put`. Everything else works with that class and never asks which event is running.
 
 1. `setup(entrants, options)` places the athletes.
 2. `start_at(clock)` sets the event clock. In races 0 is the gun.
 3. `press` and `release` bring the local player's keys with the exact time they went down. Use that time, not the time of the step.
 4. `advance(delta)` runs one fixed step.
 5. `entrant_state` and `apply_entrant_state` carry an athlete to and from other computers.
-6. `record(entrant, mark, status)` once each. The base class rounds, gives points and emits `finished`.
+6. `hud(entrant)` says what the screen should show, so that no screen needs to know the event. Screens and sound draw it in one style.
+7. `autoplay(entrant)` plays the event decently without a person. `tools/check.sh` runs every event this way and wants 400 to 1300 points.
+8. `record(entrant, mark, status)` once each. The base class rounds, gives points and emits `finished`.
 
-`moment(name, data)` tells cameras, sound and commentary what happened. In use: `gun`, `false_start {id}`, `finish {id, mark}`. Agreed for later: `marks`, `set`, `take_off {id}`, `landing {id, mark}`, `release {id}`, `foul {id, why}`, `clearance {id, height}`, `bar_down {id}`, `hurdle_down {id}`, `lead_change {id}`. Add new names here.
+Field events: each player has the pit or circle to themselves on their own screen, all at the same moment. Others' marks arrive while you play, and between your attempts you watch one rival's or player's attempt. Three attempts, or heights for the high jump and pole vault, with a time limit to start each, so that nobody holds up the others.
+
+`moment(name, data)` tells cameras, sound and commentary what happened. In use: `gun`, `false_start {id}`, `finish {id, mark}`. Agreed for later: `marks`, `set`, `attempt_start {id, attempt}`, `take_off {id}`, `landing {id, mark, shown}`, `release {id}`, `foul {id, why, shown}` (`shown` is false when that attempt is not the one on screen), `clearance {id, height}`, `bar_down {id}`, `hurdle_down {id}`, `lead_change {id}`. Add new names here.
 
 Moves for `Athlete.pose`: `stand`, `set`, `run`. Add new names here.
 

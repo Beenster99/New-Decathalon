@@ -27,7 +27,8 @@ func _ready() -> void:
 	_bar.offset_right = 320
 	_bar.offset_top = -100
 	_bar.offset_bottom = -64
-	_bar.max_value = RunDrive.TOP_SPEED
+	_bar.max_value = 1.0
+	_bar.step = 0.001
 	_bar.show_percentage = false
 	_bar.visible = false
 	frame.add_child(_bar)
@@ -38,6 +39,10 @@ func say(big: String, small := "") -> void:
 	_small.text = small
 
 
-func show_speed(speed: float, shown := true) -> void:
-	_bar.visible = shown
-	_bar.value = speed
+## Draws SportEvent.hud(). This stand-in shows the title, the hint and the first meter.
+func show_event(told: Dictionary) -> void:
+	say(told.get("title", ""), told.get("hint", ""))
+	var meters: Array = told.get("meters", [])
+	_bar.visible = not meters.is_empty()
+	if _bar.visible:
+		_bar.value = meters[0].value

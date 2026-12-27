@@ -1,9 +1,16 @@
 extends Node3D
 ## The main scene: opens the stadium, runs an event from start to result, and starts it again.
-## Arguments after "--": --smoke (runs one race by itself, prints a line and quits), --auto (the same, but stays open),
+## Arguments after "--": --event=<id> (100m unless given), --smoke (plays it by itself, prints a line and quits),
+## --auto (the same, but stays open),
 ## --shot=<file> --after=<seconds> (saves a picture and quits).
 
-const EVENTS := {"100m": "res://events/running/sprint_100m.gd"}
+## Where each event is, or will be. An event can be played as soon as its file exists.
+const EVENTS := {
+	"100m": "res://events/running/sprint_100m.gd", "long_jump": "res://events/jumping/long_jump.gd",
+	"shot_put": "res://events/throwing/shot_put.gd", "high_jump": "res://events/jumping/high_jump.gd",
+	"400m": "res://events/running/run_400m.gd", "110m_hurdles": "res://events/running/hurdles_110m.gd",
+	"discus": "res://events/throwing/discus.gd", "pole_vault": "res://events/jumping/pole_vault.gd",
+	"javelin": "res://events/throwing/javelin.gd", "1500m": "res://events/running/run_1500m.gd"}
 
 var _hud := Hud.new()
 var _camera := Camera3D.new()
@@ -12,8 +19,7 @@ var _running := false
 var _tick_at_usec := 0
 var _auto := false
 var _smoke := false
-var _auto_next := 0.18
-var _auto_left := true
+var _chosen := "100m"
 
 
 func _ready() -> void:
@@ -28,16 +34,22 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		_smoke = _smoke or arg == "--smoke"
 		_auto = _auto or arg in ["--auto", "--smoke"]
-		if arg.begins_with("--shot="):
+		if arg.begins_with("--event="):
+			_chosen = arg.get_slice("=", 1)
+		elif arg.begins_with("--shot="):
 			shot = arg.get_slice("=", 1)
 		elif arg.begins_with("--after="):
 			after = float(arg.get_slice("=", 1))
+	if not ResourceLoader.exists(EVENTS.get(_chosen, "")):
+		print("SMOKE BAD there is no event ", _chosen)
+		get_tree().quit(1)
+		return
 	Net.host_session({"solo": true})
 	if _auto:
-		Net.start_event("100m")
+		Net.start_event(_chosen)
 	else:
-		_load_event("100m", {}, false)
-		_hud.say(str(ProjectSettings.get_setting("application/config/name")), "First build, version %s.  Press Enter to run 100 metres" % _version())
+		_load_event(_chosen, {}, false)
+		_hud.say(str(ProjectSettings.get_setting("application/config/name")), "First build, version %s.  Press Enter to start" % _version())
 	if shot != "":
 		_take_shot(shot, after)
 
@@ -72,20 +84,12 @@ func _begin(event_clock_s: float) -> void:
 func _physics_process(delta: float) -> void:
 	if not _running:
 		return
-	if _auto and Net.get_state() == "in_event" and _event.clock_s >= _auto_next:
-		_event.press(Net.local_entrant_id(), &"step_left" if _auto_left else &"step_right", _auto_next)
-		_auto_left = not _auto_left
-		_auto_next += 1.0 / 7.5
+	if _auto and Net.get_state() == "in_event":
+		_event.autoplay(Net.local_entrant_id())
 	_event.advance(delta)
 	_tick_at_usec = Time.get_ticks_usec()
 	if Net.get_state() == "in_event":
-		if _event.clock_s < -1.6:
-			_hud.say("On your marks", "Tap Left and Right in turn. An even rhythm is a fast one")
-		elif _event.clock_s < 0.0:
-			_hud.say("Set")
-		else:
-			_hud.say("%.1f" % _event.clock_s)
-		_hud.show_speed(_event.call("speed_of", Net.local_entrant_id()) if _event.has_method("speed_of") else 0.0, _event.clock_s > 0.0)
+		_hud.show_event(_event.hud(Net.local_entrant_id()))
 
 
 func _process(delta: float) -> void:
@@ -104,7 +108,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_echo():
 		return
 	if event.is_action_pressed("start") and Net.get_state() == "lobby":
-		Net.start_event("100m")
+		Net.start_event(_chosen)
 	elif event.is_action_pressed("menu"):
 		get_tree().quit()
 	elif _running and not _auto:
@@ -124,14 +128,14 @@ func _on_moment(moment_name: StringName, data: Dictionary) -> void:
 
 func _show_results(event_id: String, results: Array) -> void:
 	var mine: Dictionary = results.filter(func(r: Dictionary) -> bool: return r.id == Net.local_entrant_id())[0]
-	_hud.show_speed(0.0, false)
+	_hud.show_event({})
 	if mine.status == SportEvent.OK:
-		_hud.say(Scoring.mark_text(event_id, mine.mark), "%d points.  Press Enter to run again" % mine.points)
+		_hud.say(Scoring.mark_text(event_id, mine.mark), "%d points.  Press Enter to go again" % mine.points)
 	else:
-		_hud.say("False start", "Wait for the time to start.  Press Enter to try again")
+		_hud.say("No mark", "Press Enter to try again")
 	if _smoke:
-		var good: bool = mine.status == SportEvent.OK and mine.mark > 9.0 and mine.mark < 13.0
-		print("SMOKE %s 100m %.2f s, %d points" % ["OK" if good else "BAD", mine.mark, mine.points])
+		var good: bool = mine.status == SportEvent.OK and mine.points > 400 and mine.points < 1300
+		print("SMOKE %s %s %s, %d points" % ["OK" if good else "BAD", event_id, Scoring.mark_text(event_id, mine.mark), mine.points])
 		get_tree().quit(0 if good else 1)
 
 

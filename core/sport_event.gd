@@ -60,6 +60,18 @@ func apply_entrant_state(_entrant_id: int, _state: Dictionary, _at_s: float) -> 
 	pass
 
 
+## What the screen should tell this entrant now, read every frame. Every key may be left out:
+## {title, hint, attempt, attempts, marks: [{mark, status}], meters: [{id, value, good_from, good_to, text}]}
+## title is the one large line. A meter's value and its good range run from 0 to 1. "speed" and "power" are usual ids.
+func hud(_entrant_id: int) -> Dictionary:
+	return {}
+
+
+## For checks without a person: called before each step, it presses this entrant's keys well enough for a decent mark.
+func autoplay(_entrant_id: int) -> void:
+	pass
+
+
 ## Where the camera belongs now: {position, look_at, fov}.
 func camera() -> Dictionary:
 	return {"position": Vector3(0, 2, 5), "look_at": Vector3.ZERO, "fov": 50.0}

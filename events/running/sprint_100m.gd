@@ -7,6 +7,8 @@ const FASTEST_REACTION_S := 0.1
 
 var _runners := {}         # entrant id -> {drive, figure, done, false_start}
 var _gun_fired := false
+var _auto_next := 0.18
+var _auto_steps := 0
 
 
 func event_id() -> String:
@@ -69,8 +71,19 @@ func entrant_state(entrant_id: int) -> Dictionary:
 	return {"d": drive.distance, "v": drive.speed}
 
 
-func speed_of(entrant_id: int) -> float:
-	return _runners[entrant_id].drive.speed
+func hud(entrant_id: int) -> Dictionary:
+	if clock_s < -1.6:
+		return {"title": "On your marks", "hint": "Tap Left and Right in turn. An even rhythm is a fast one"}
+	if clock_s < 0.0:
+		return {"title": "Set"}
+	return {"title": "%.1f" % clock_s, "meters": [{"id": "speed", "value": _runners[entrant_id].drive.speed / RunDrive.TOP_SPEED}]}
+
+
+func autoplay(entrant_id: int) -> void:
+	while clock_s >= _auto_next:
+		press(entrant_id, &"step_left" if _auto_steps % 2 == 0 else &"step_right", _auto_next)
+		_auto_steps += 1
+		_auto_next += 1.0 / 7.5
 
 
 func camera() -> Dictionary:
