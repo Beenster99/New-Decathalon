@@ -5,19 +5,34 @@ extends RefCounted
 
 const BEST_RATE := 8.5          ## steps a second that give full drive
 const TOP_SPEED := 11.7         ## metres a second at full drive
+const KINDNESS := 0.75          ## below 1, slower tapping loses less than its share of speed
 const BUILD_S := 1.25           ## how slowly speed follows drive
 const COAST_S := 2.2
-const FORGET_S := 0.3           ## no step for this long and the drive fades
+const FORGET_S := 0.3           ## no step for this long and the drive fades; longer where fewer steps are asked for
 const STUMBLE := 0.75           ## the drive left after the same foot twice
+const LIGHT_TAPPING := 0.65     ## the option for easier hands: full drive for this share of the taps
 
 var speed := 0.0
 var distance := 0.0
 var drive := 0.0                ## 0 to 1
 var evenness := 1.0             ## 0 to 1
 var top_speed := TOP_SPEED
+var best_rate := BEST_RATE      ## longer races ask for fewer steps
 var _last_foot := &""
 var _last_at := -INF
 var _gap := 0.0
+
+
+func _init() -> void:
+	set_best_rate(BEST_RATE)
+
+
+## The rate that gives full drive, less if the player has chosen lighter tapping.
+func set_best_rate(steps_a_second: float) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var settings := tree.root.get_node_or_null(^"Settings") if tree != null else null
+	var light: bool = settings != null and settings.get_value("controls/light_tapping") == true
+	best_rate = steps_a_second * (LIGHT_TAPPING if light else 1.0)
 
 
 func step(foot: StringName, at_s: float) -> void:
@@ -36,12 +51,12 @@ func step(foot: StringName, at_s: float) -> void:
 		var unevenness := clampf(absf(gap - _gap) / _gap, 0.0, 1.0)
 		evenness = lerpf(evenness, 1.0 - unevenness, 0.25)
 	_gap = gap if _gap == 0.0 else lerpf(_gap, gap, 0.35)
-	var wanted := clampf(1.0 / maxf(_gap, 0.001) / BEST_RATE, 0.0, 1.0) * (0.8 + 0.2 * evenness)
+	var wanted := pow(clampf(1.0 / maxf(_gap, 0.001) / best_rate, 0.0, 1.0), KINDNESS) * (0.8 + 0.2 * evenness)
 	drive = lerpf(drive, wanted, 0.45)
 
 
 func advance(delta: float, now_s: float) -> void:
-	if now_s - _last_at > FORGET_S:
+	if now_s - _last_at > FORGET_S * BEST_RATE / best_rate:
 		drive = move_toward(drive, 0.0, delta * 1.5)
 	var target := top_speed * drive
 	speed += (target - speed) * (1.0 - exp(-delta / (BUILD_S if target > speed else COAST_S)))
