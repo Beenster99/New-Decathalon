@@ -180,7 +180,7 @@ void fragment() {
 		dark = 0.0;
 	} else if (kind >= 10) {
 		if (kind == 10) {
-			dark = edge(length(spot - middle * 0.24 - vec2(0.05, 0.0)) - 0.59);
+			dark = edge(-spot.x * middle.x / 0.62 - 0.22);
 		}
 	} else {
 		float f = clamp(spot.y, -1.0, 1.0);
@@ -203,6 +203,8 @@ void fragment() {
 					out_colour = over(flag, out_colour);
 				}
 			}
+		} else if (kind == 5) {                    // the head's shadow on the throat, in place of a line along the jaw
+			dark = max(dark, edge(spot.x - 4.42 + 0.26 * round_at.y));
 		} else if (kind == 4) {                    // shoe: a pale sole and a flash of colour
 			float down = -round_at.y;
 			out_colour = mix(out_colour, paint(7), edge(0.17 - abs(spot.x - floor(spot.x / 3.0) * 3.0 - 0.62 - round_at.y * 0.35)));

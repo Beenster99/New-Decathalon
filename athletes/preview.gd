@@ -37,7 +37,7 @@ func _picture(given: PackedStringArray) -> void:
 	var across := ceili(float(things.size()) / lines)
 	for i in things.size():
 		var one := Athlete.new()
-		var look: Dictionary = rows.get(things[i][0], {"figure": "f" if things[i][0] == "f" else "m"}).duplicate()
+		var look: Dictionary = rows.get(things[i][0], {}).duplicate()
 		look.merge(JSON.parse_string(args.look), true)
 		one.set_look(look)
 		add_child(one)
