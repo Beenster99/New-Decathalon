@@ -69,7 +69,7 @@ Every event extends `SportEvent` in `core/sport_event.gd`. Its file name is alre
 
 Field events: each player has the pit or circle to themselves on their own screen, all at the same moment. Others' marks arrive while you play, and between your attempts you watch one rival's or player's attempt. Three attempts. In the high jump and pole vault each player chooses the next height from one shared list and is out after three failures in a row. Every attempt must start within 30 seconds, so that nobody holds up the others.
 
-`moment(name, data)` tells cameras, sound and commentary what happened. In use: `gun`, `false_start {id}`, `finish {id, mark}`. Agreed for later: `marks`, `set`, `attempt_start {id, attempt}`, `take_off {id}`, `landing {id, mark, shown}`, `release {id}`, `foul {id, why, shown}` (`shown` is false when that attempt is not the one on screen), `plant {id}`, `arch {id}`, `raise {id, height}`, `clearance {id, height}`, `bar_down {id}`, `hurdle_down {id}`, `lead_change {id}`. Add new names here.
+`moment(name, data)` tells cameras, sound and commentary what happened. In use: `gun`, `false_start {id}`, `finish {id, mark}`. Agreed for later: `marks`, `set`, `attempt_start {id, attempt}`, `take_off {id}`, `landing {id, mark, shown}`, `release {id}`, `foul {id, why, shown}` (`shown` is false when that attempt is not the one on screen), `plant {id}`, `arch {id}`, `reach {id}`, `raise {id, height}`, `clearance {id, height}`, `bar_down {id}`, `hurdle_down {id}`, `lead_change {id}`. Add new names here.
 
 Moves for `Athlete.pose`: `stand`, `set`, `run`. Add new names here.
 
