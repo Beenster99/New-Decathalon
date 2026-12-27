@@ -135,7 +135,7 @@ func _paint_bar(on: Flat, side: float) -> void:
 
 ## The height on a small board on the ground, on the far side of the run-up.
 func _paint_plate(on: Flat) -> void:
-	var foot := on.at(Vector3(-half_width - 1.2, 0, 1.7))
+	var foot := on.at(Vector3(-half_width - 1.2, 0, 2.4))
 	var w := on.px(0.44)
 	var h := on.px(0.23)
 	var middle := foot - Vector2(0, on.px(0.42))

@@ -57,7 +57,7 @@ func _paint_spot(on: Flat) -> void:
 
 
 func _seat(index: int) -> Vector3:
-	return Vector3(-4.2 - 1.0 * (index % 2), 0, 3.4 + 0.75 * index)
+	return Vector3(-3.6 - 1.1 * (index % 2), 0, 4.2 + 0.75 * index)
 
 
 # --- The run ---
