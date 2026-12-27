@@ -123,6 +123,8 @@ func obey(order: Dictionary) -> void:
 			plays = order.get("plays", plays)
 			load_s = order.get("load_s", load_s)
 			fake = order.get("fake", fake)
+		"saved":
+			say({"saved": net.saved_contests()})
 		"claim":  # a mark nobody ran
 			net.send_mark(order.mark, "ok")
 		"setting":

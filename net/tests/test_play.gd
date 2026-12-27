@@ -77,3 +77,38 @@ func test_possible_marks() -> String:
 		if not MarkCheck.is_possible(event_id, best, "ok", 10000.0):
 			return "an excellent %s is refused" % event_id
 	return ""
+
+
+func test_saved_contests() -> String:
+	var before := ContestStore.folder
+	ContestStore.folder = "user://test_contests"
+	var out := _try_store()
+	for file in DirAccess.get_files_at(ContestStore.folder):
+		DirAccess.remove_absolute(ContestStore.folder.path_join(file))
+	DirAccess.remove_absolute(ContestStore.folder)
+	ContestStore.folder = before
+	return out
+
+
+func _try_store() -> String:
+	var contest := Contest.create([{"id": 1, "name": "A", "kind": "local"}], 3, 9)
+	contest.add_results("100m", [{"id": 1, "mark": 10.5, "status": "ok", "points": 975}])
+	var name_of := ContestStore.new_name()
+	if not ContestStore.save(name_of, {"contest": contest.to_data(), "places": {"x": 1}}):
+		return "could not save"
+	var kept := ContestStore.open(name_of)
+	if kept.is_empty() or Contest.from_data(kept.contest).standings()[0].id != contest.standings()[0].id or kept.places != {"x": 1}:
+		return "came back as %s" % kept
+	var whole := FileAccess.get_file_as_bytes(ContestStore._path(name_of))
+	for size: int in [0, 3, 40, whole.size() - 1]:   # a file cut short
+		var file := FileAccess.open(ContestStore._path(name_of), FileAccess.WRITE)
+		file.store_buffer(whole.slice(0, size))
+		file.close()
+		if not ContestStore.open(name_of).is_empty() or not ContestStore.list().is_empty():
+			return "%d bytes were taken for a contest" % size
+	for bad: String in ["", "../settings", "0123456789abcdeg"]:
+		if ContestStore.save(bad, {}) or not ContestStore.open(bad).is_empty():
+			return "accepted the name %s" % bad
+	for i in ContestStore.KEEP + 3:
+		ContestStore.save(ContestStore.new_name(), {"contest": contest.to_data(), "places": {}})
+	return "" if ContestStore.list().size() == ContestStore.KEEP else "keeps %d" % ContestStore.list().size()

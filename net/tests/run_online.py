@@ -382,6 +382,36 @@ def test_dropout(s):
     m = a.mark(); h.proc.kill(); a.state("reconnecting", 30, m)
 
 
+def test_another_day(s):
+    """The host's computer stops in the middle of an event, and the contest goes on from its save with the same code. Then
+    everyone goes home, and next day two of the three play it to the end, the places and points still theirs."""
+    players = gather(s, 3, delay=0.02); h, a, b = players
+    marks = begin(players, rivals=4, events=["100m", "long_jump", "shot_put"]); first = same_results(players, marks)
+    code = s.code; marks = [p.mark() for p in players]
+    h.call("start_event"); a.state("in_event", 20, marks[1])
+    crash(s, h); a.state("reconnecting", 30, marks[1]); m = [p.mark() for p in players]
+    h = s.player("Ann"); h.order(do="saved"); saved = h.wait(lambda m: "saved" in m)["saved"]
+    assert len(saved) == 1 and saved[0]["events_done"] == 1 and saved[0]["next_event"] == "long_jump" and saved[0]["players"] == ["Ann", "Bob", "Cat"], saved
+    h.call("host_session", {"resume": saved[0]["file"]})
+    assert h.wait(lambda m: m.get("state") == "lobby")["code"] == code
+    for p, x in zip((a, b), m[1:]): p.state("lobby", 90, x)
+    players = [h, a, b]; h.until(lambda r: len(r["roster"]) == 3)
+    marks = [p.mark() for p in players]; h.call("start_event"); same_results(players, marks)
+    m = a.mark(); h.call("leave_session"); said = a.wait(lambda m: "failed" in m, 20, m)["failed"]
+    assert "saved on their computer" in said and code in said, said
+    crash(s, h); crash(s, a); crash(s, b)
+    h = s.player("Ann"); h.order(do="saved"); saved = h.wait(lambda m: "saved" in m)["saved"]; assert saved[0]["events_done"] == 2, saved
+    h.call("host_session", {"resume": saved[0]["file"]}); h.state("lobby"); time.sleep(1)
+    b = s.player("Cat"); b.call("join_session", code); b.state("lobby")
+    r = b.report(); assert r["id"] == 3 and set(r["contest"]["done"]) == {"100m", "long_jump"}, r
+    players = [h, b]; marks = [p.mark() for p in players]
+    h.order(do="play", fake=False); b.order(do="play", fake=False)
+    h.call("start_event"); done = same_results(players, marks, 200)
+    assert 2 not in done and done[1]["status"] == done[3]["status"] == "ok", done
+    assert {x["id"]: x for x in b.report()["contest"]["done"]["100m"]} == {k: v for k, v in first.items()}
+    h.order(do="saved"); assert h.wait(lambda m: "saved" in m, 20, marks[0])["saved"] == [], "a finished contest is still offered"
+
+
 def test_gone_for_good(s):
     """Somebody leaves in the middle of a race, and another stands still. The race still ends, and the contest goes on without the first."""
     players = gather(s, 4, delay=0.02)
