@@ -16,6 +16,7 @@ var body: MeshInstance3D
 var _model: Node3D
 var _model_name := ""
 var _picture: Flat
+var _has_tail := false
 var _materials := {}
 var _move := &""
 var _phase := 0.0
@@ -40,6 +41,8 @@ static func has_move(move: StringName) -> bool:
 ## pattern, country, name, number}. Colours may be "#rrggbb" or Color. Missing keys keep a sensible value; unknown ones are ignored.
 func set_look(new_look: Dictionary) -> void:
 	look = new_look.duplicate()
+	if not look.has("kit"):      # a player runs in the colours of the nation they picked
+		look.merge(Flags.colours(str(look.get("country", ""))), true)
 	var wanted: String = look.get("model", "")
 	if wanted == "" and int(look.get("id", 0)) > 100:
 		wanted = "rival_%d" % int(look.id)
@@ -47,6 +50,8 @@ func set_look(new_look: Dictionary) -> void:
 		wanted = "player_f" if look.get("figure", "m") == "f" else "player_m"
 	if wanted != _model_name:
 		_load_model(wanted)
+	rig.set_style(int(look.get("id", 0)))
+	_has_tail = look.get("hair", "") in ["braids", "tied", "plait", "ponytail"] or _model_name == "player_f"
 	_dress()
 
 
@@ -141,6 +146,12 @@ func pose(move: StringName, progress: float, speed: float) -> void:
 		AthleteMoves.whirl(move, progress, _angles)
 	else:
 		AthleteMoves.sample(move, progress, _angles)
+		if move == &"stand":      # breathing, and weight shifting from foot to foot
+			var t := now / 1000.0 + get_instance_id() % 100
+			_angles[AthleteRig.BACK] += 0.9 * sin(t * 1.7)
+			_angles[AthleteRig.ROLL] += 1.6 * sin(t * 0.43)
+			_angles[AthleteRig.SIDE] -= 1.8 * sin(t * 0.43)
+			_angles[AthleteRig.LOOK] += 14.0 * sin(t * 0.31) * sin(t * 0.17)
 	rig.solve(_angles)
 	var share := (now - _changed_ms) / 1000.0 / BLEND_S
 	if share < 1.0:
@@ -149,6 +160,8 @@ func pose(move: StringName, progress: float, speed: float) -> void:
 			rig.rotations[i] = _was[i].slerp(rig.rotations[i], t)
 		rig.hips_place = _was_hips.lerp(rig.hips_place, t)
 	rig.show(_angles[AthleteRig.L_GRIP], _angles[AthleteRig.R_GRIP])
+	if _has_tail:
+		rig.hang_tail(speed if move in RUNS or move in OVER_RUN else 0.0, _phase)
 	_show_face(now)
 
 
@@ -160,13 +173,13 @@ func settle() -> void:
 func _run(progress: float, speed: float, move: StringName) -> void:
 	var gone := progress - _run_at
 	if absf(gone) > 4.0 or gone < -0.5:      # placed somewhere else: any step will do, but the same one everywhere
-		_phase = fposmod(progress / RunCycle.stride(speed), 1.0)
+		_phase = fposmod(progress / (RunCycle.stride(speed) * rig.stride_style), 1.0)
 	else:
-		_phase = fposmod(_phase + gone / RunCycle.stride(speed), 1.0)
+		_phase = fposmod(_phase + gone / (RunCycle.stride(speed) * rig.stride_style), 1.0)
 	_run_at = progress
 	# Speed gained in a short distance means a hard push, and a body that leans into it.
 	var push := speed * speed / (2.0 * maxf(progress, 0.35))
-	var lean := 3.0 + clampf((push - 0.6) * 6.5, 0.0, 40.0) * clampf(speed / 1.5, 0.0, 1.0)
+	var lean := 3.0 + rig.lean_style + clampf((push - 0.6) * 6.5, 0.0, 40.0) * clampf(speed / 1.5, 0.0, 1.0)
 	_fill_run(speed, lean, 1.0 if move == &"tired_run" else 0.0)
 	match move:
 		&"pv_run":       # right hand by the hip, left hand in front of the ribs, both on the pole

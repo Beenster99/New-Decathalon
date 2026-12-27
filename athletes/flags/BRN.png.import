@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d3el4kjjwpgnw"
-path="res://.godot/imported/NGA.png-6afe206ee9686f8c1b049e631090ffff.ctex"
+uid="uid://ccqokag0fft0i"
+path="res://.godot/imported/BRN.png-8903fdf980cf657ed7652e8f512003ff.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://athletes/flags/NGA.png"
-dest_files=["res://.godot/imported/NGA.png-6afe206ee9686f8c1b049e631090ffff.ctex"]
+source_file="res://athletes/flags/BRN.png"
+dest_files=["res://.godot/imported/BRN.png-8903fdf980cf657ed7652e8f512003ff.ctex"]
 
 [params]
 

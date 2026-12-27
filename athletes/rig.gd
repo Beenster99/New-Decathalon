@@ -37,6 +37,12 @@ var shin_length := 0.42
 var ankle_height := 0.09
 var ball_from_ankle := Vector3(0, -0.07, -0.13)
 var hip_at := [Vector3(), Vector3()]     # from the hips, left and right
+## How this athlete runs, a little unlike anyone else: stride, arm swing, elbows out, elbows bent, lean.
+var stride_style := 1.0
+var arm_style := 1.0
+var wide_style := 0.0
+var elbow_style := 0.0
+var lean_style := 0.0
 var _bones := {}
 var _rest := {}                   # bone name -> its place in the model
 var _frames := {}                 # limb bone name -> inverse of its frame at rest
@@ -195,10 +201,28 @@ func grip(k: int) -> Transform3D:
 	return Transform3D(Basis(frame.y * side, -frame.z, -frame.x * side * -1.0).orthonormalized(), hand.origin - frame.y * length * 0.92 - frame.x * side * 0.028)
 
 
+func set_style(id: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("style %d" % id)
+	stride_style = rng.randf_range(0.96, 1.05)
+	arm_style = rng.randf_range(0.85, 1.12)
+	wide_style = rng.randf_range(-4.0, 7.0)
+	elbow_style = rng.randf_range(-9.0, 9.0)
+	lean_style = rng.randf_range(-1.5, 2.5)
+
+
+## Lets tied hair hang and trail: it falls straight, blows back with speed and sways with the step.
+func hang_tail(speed: float, phase: float) -> void:
+	var head := skeleton.get_bone_global_pose(_bones.head).basis
+	var fall := atan2(-head.y.z, head.y.y)
+	var back := clampf(fall, -0.15, 1.3) + clampf(speed * 0.045, 0.0, 0.5) + 0.1 * sin(TAU * phase * 2.0) * clampf(speed / 6.0, 0.0, 1.0)
+	set_tail(0.2 * sin(TAU * phase) * clampf(speed / 6.0, 0.0, 1.0), -back)
+
+
 func place(bone: String) -> Vector3:
 	return skeleton.get_bone_global_pose(_bones[bone]).origin
 
 
 func set_tail(swing: float, lag: float) -> void:
 	for i in 3:
-		skeleton.set_bone_pose_rotation(_bones["tail%d" % (i + 1)], Quaternion.from_euler(Vector3(lag * (0.5 + 0.35 * i), 0.0, swing * (0.6 + 0.4 * i))))
+		skeleton.set_bone_pose_rotation(_bones["tail%d" % (i + 1)], Quaternion.from_euler(Vector3(lag * (0.5 - 0.15 * i), 0.0, swing * (0.6 + 0.4 * i))))

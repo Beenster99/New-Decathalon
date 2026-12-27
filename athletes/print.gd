@@ -40,15 +40,16 @@ static func _draw(key: String, country: String, number: String, name: String, in
 	var font := FontVariation.new()
 	font.base_font = load("res://athletes/look/Oswald.ttf")
 	font.variation_opentype = {"wght": 650}
-	var flag := "res://athletes/flags/%s.png" % country
+	var flag := Flags.of(country)
 	if country != "":
 		_write(view, font, country, Rect2(150, 40, 362, 190), 150, ink, 16)
-		if ResourceLoader.exists(flag):
+		if flag != null:
 			var picture := TextureRect.new()
-			picture.texture = load(flag)
+			picture.texture = flag
 			picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			picture.position = Vector2(12, 88)
-			picture.size = Vector2(150, 100)
+			picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			picture.position = Vector2(6, 88)
+			picture.size = Vector2(156, 100)
 			view.add_child(picture)
 	if number != "":
 		var paper := ColorRect.new()
