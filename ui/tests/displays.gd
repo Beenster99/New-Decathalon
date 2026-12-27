@@ -17,6 +17,7 @@ func _ready() -> void:
 	var game: Node = load("res://core/game.tscn").instantiate()
 	get_tree().root.add_child(game)
 	var screens: Screens = game._screens
+	Pads.now.kind = "xbox"
 	for id: String in wanted:
 		screens.plan = {"rivals": 7, "difficulty": "normal", "seed": 7, "events": [id]}
 		screens.solo = true

@@ -133,9 +133,15 @@ class Face extends Control:
 			Look.sheet(self, Look.slanted(Rect2(middle - wide / 2.0 - 46, 22, wide + 76, 96)), 31)
 			Prompts.write(self, title, middle - 4, 69, 84, Look.INK, "display", HORIZONTAL_ALIGNMENT_CENTER)
 		if hint != "":
-			var wide := Prompts.width(hint, 30, "strong")
+			# A long one moves to the right of the table, and gets smaller if it must.
+			var px := 30
+			while Prompts.width(hint, px, "strong") > size.x - 530.0 and px > 20:
+				px -= 1
+			var wide := Prompts.width(hint, px, "strong")
+			middle = maxf(middle, 446.0 + wide / 2.0)
 			Look.sheet(self, Look.slanted(Rect2(middle - wide / 2.0 - 34, 126, wide + 60, 46)), 32, Look.PAPER, 4.0)
-			Prompts.write(self, hint, middle, 149, 30, Look.INK, "strong", HORIZONTAL_ALIGNMENT_CENTER)
+			Prompts.write(self, hint, middle, 149, px, Look.INK, "strong", HORIZONTAL_ALIGNMENT_CENTER)
+		middle = size.x / 2.0
 		var meters: Array = told.get("meters", [])
 		var each := minf(760.0, (size.x - 160.0) / maxf(meters.size(), 1))
 		for i in meters.size():
