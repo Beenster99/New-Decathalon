@@ -12,6 +12,7 @@ extends Node
 signal ended
 
 const SAMPLE_S := 1.0 / 30.0
+const TRIM_TURNS := 30
 const REMEMBER_S := 16.0        ## long enough for a javelin's run, flight and landing
 const AFTER_S := 1.3            ## goes on this long after the end of the attempt
 const BEFORE_RACE_S := 2.6
@@ -31,7 +32,7 @@ var _focus := Track.new()       # and the implement, if there is one
 var _figure: Node3D
 var _now := 0.0
 var _next_sample := 0.0
-var _next_trim := 0.0
+var _trim_turn := 0
 var _acted_at := -INF           # the last take-off or release
 var _waiting := {}              # an attempt that has ended, until AFTER_S has passed
 var _at := 0.0
@@ -158,13 +159,15 @@ func record() -> void:
 	if not _waiting.is_empty() and _now >= _waiting.end + AFTER_S:
 		_keep(_waiting)
 		_waiting = {}
-	if _now >= _next_trim:
-		_next_trim = _now + 1.0
-		for node: Variant in _tracks.keys():
-			if is_instance_valid(node):
-				_tracks[node].forget_before(_now - REMEMBER_S)
-			else:
-				_tracks.erase(node)
+	# A few at a time, so that no single step has to do all of it.
+	var nodes := _tracks.keys()
+	for i in range(_trim_turn, nodes.size(), TRIM_TURNS):
+		if is_instance_valid(nodes[i]):
+			_tracks[nodes[i]].forget_before(_now - REMEMBER_S)
+		else:
+			_tracks.erase(nodes[i])
+	_trim_turn = (_trim_turn + 1) % TRIM_TURNS
+	if _trim_turn == 0:
 		_spots.forget_before(_now - REMEMBER_S)
 		_focus.forget_before(_now - REMEMBER_S)
 
