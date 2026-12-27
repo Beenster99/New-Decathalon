@@ -93,8 +93,8 @@ A picture of a move must come from `progress`, never from a clock of its own, so
 
 ## Contest
 
-`Contest` in `core/contest.gd` holds the whole competition: players, rivals, the next event, results and `standings()`. `to_data()` and `from_data()` are what the host saves after each event and sends to a returning player. An event only ever sees `field_for(event)` and `options_for(event)`.
+`Contest` in `core/contest.gd` holds the whole competition: players, rivals, the next event, results and `standings()`. `to_data()` and `from_data()` are what the host saves after each event and sends to a returning player. `Net.contest` is the one under way, the same on every computer: the host calls `Net.start_contest(options)`, then `Net.start_event()` for each event in turn, and results are already in it when `result_received` fires. An event only ever sees `field_for(event)` and `options_for(event)`.
 
 ## Flow
 
-`Net.host_session` or `join_session`; host calls `Net.start_event(id)`; every computer gets `event_starting`, loads, and calls `Net.report_loaded()`; `event_clock_set` starts the clock everywhere; each sends `send_result`; the host's list arrives as `result_received`.
+`Net.host_session` or `join_session`; host calls `Net.start_contest(options)` and `Net.start_event()`; every computer gets `event_starting`, loads, and calls `Net.report_loaded()`; `event_clock_set` starts the clock everywhere; each sends `send_result`; the host's list arrives as `result_received`.

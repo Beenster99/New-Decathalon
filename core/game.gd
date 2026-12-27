@@ -1,6 +1,6 @@
 extends Node3D
 ## The main scene: opens the stadium, runs an event from start to result, and starts it again.
-## Arguments after "--": --event=<id> (100m unless given), --smoke (plays it by itself, prints a line and quits),
+## Arguments after "--": --event=<id> (100m unless given), --rivals=<0 to 20>, --smoke (plays it by itself, prints a line and quits),
 ## --auto (the same, but stays open),
 ## --shot=<file> --after=<seconds> (saves a picture and quits).
 
@@ -20,6 +20,7 @@ var _tick_at_usec := 0
 var _auto := false
 var _smoke := false
 var _chosen := "100m"
+var _rivals := 0
 
 
 func _ready() -> void:
@@ -36,6 +37,8 @@ func _ready() -> void:
 		_auto = _auto or arg in ["--auto", "--smoke"]
 		if arg.begins_with("--event="):
 			_chosen = arg.get_slice("=", 1)
+		elif arg.begins_with("--rivals="):
+			_rivals = int(arg.get_slice("=", 1))
 		elif arg.begins_with("--shot="):
 			shot = arg.get_slice("=", 1)
 		elif arg.begins_with("--after="):
@@ -45,6 +48,7 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	Net.host_session({"solo": true})
+	Net.start_contest({"rivals": _rivals, "seed": 1, "events": [_chosen]})
 	if _auto:
 		Net.start_event(_chosen)
 	else:
@@ -64,9 +68,7 @@ func _load_event(event_id: String, options: Dictionary, then_report := true) -> 
 	_running = false
 	_event = load(EVENTS[event_id]).new()
 	add_child(_event)
-	var entrants := []
-	for seat: Dictionary in Net.get_roster():
-		entrants.append({"id": seat.id, "name": seat.name, "lane": seat.lane, "kind": "local" if seat.is_local else "remote"})
+	var entrants: Array = Net.contest.field_for(event_id)
 	_event.setup(entrants, options)
 	_event.moment.connect(_on_moment)
 	_event.finished.connect(func(results: Array) -> void: Net.send_result(event_id, results))
