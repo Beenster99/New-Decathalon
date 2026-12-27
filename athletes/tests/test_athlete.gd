@@ -64,7 +64,7 @@ func test_feet_do_not_slide() -> String:
 					else:
 						held[k] = INF
 			if OS.has_environment("SLIDES"):
-				print("%.2f %.1f worst so far %.3f" % [model, speed, worst])
+				print("%.2f %.1f worst so far %.3f" % [height, speed, worst])
 		one.free()
 	print("  feet slide at most %.1f cm (%s)" % [worst * 100.0, where])
 	return "" if worst < 0.03 else "a foot slides %.0f cm: %s" % [worst * 100.0, where]
