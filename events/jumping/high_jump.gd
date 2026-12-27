@@ -22,6 +22,7 @@ const NEED := Vector2(0.15, -0.07)   ## how far the hips must be above the bar: 
 
 func event_id() -> String: return "high_jump"
 func venue_transform() -> Transform3D: return TrackPlan.HIGH_JUMP
+func ground_under(at: Vector3) -> float: return TrackPlan.HIGH_JUMP_MAT_TOP if TrackPlan.HIGH_JUMP_MAT.has_point(Vector2(at.x, at.z)) else 0.0
 func top_speed() -> float: return 8.6
 func run_length() -> float: return 20.0
 func hold_ideal() -> float: return 0.2
