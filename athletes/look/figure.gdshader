@@ -149,13 +149,16 @@ vec3 torso(vec2 round_at) {
 		}
 		if (at.y > 0.01 && at.y < 0.99 && at.x > 0.0 && at.x < 1.0) {
 			out_colour = over(textureLod(print_map, at, clamp(log2(512.0 / (0.3 * real_metre)), 0.0, 5.0)), out_colour);
+			if (u < 1.96 && (at.y > 0.975 || abs(at.x - 0.5) > 0.485)) {      // the number is a sheet of paper with an edge
+				out_colour = paint(0);
+			}
 		}
 	}
 	// Bare skin: above the neckline, inside the arm holes, and below a short top.
 	float neck = c > 0.0 ? 2.93 - 0.5 * c * c : 2.93 - (cut == 1 ? 0.1 : 0.25) * c * c;
 	float skin = u - neck;
 	if (cut != 3) {
-		float hole = cut == 1 && c < 0.0 ? 0.42 : 0.7;
+		float hole = cut == 1 ? mix(0.42, 0.7, smoothstep(-0.5, 0.3, c)) : 0.7;
 		skin = max(skin, min(s - mix(1.05, hole, smoothstep(2.1, 2.7, u)), u - 2.1));
 	}
 	if (cut == 2) {
@@ -177,7 +180,7 @@ void fragment() {
 		dark = 0.0;
 	} else if (kind >= 10) {
 		if (kind == 10) {
-			dark = edge(length(spot - middle * 0.2 - vec2(0.02, 0.0)) - 0.485);
+			dark = edge(length(spot - middle * 0.24 - vec2(0.05, 0.0)) - 0.59);
 		}
 	} else {
 		float f = clamp(spot.y, -1.0, 1.0);
@@ -193,7 +196,11 @@ void fragment() {
 				out_colour = mix(out_colour, paint(3), edge(0.16 - abs(round_at.y + 0.72)));
 				vec2 at = vec2(0.5 + round_at.y * (spot.x < 11.0 ? -1.0 : 1.0) * 0.088 / (0.08 * flag_wide), (along - 0.14) * 0.46 / 0.08);
 				if (has_print > 0.5 && at.x > 0.0 && at.x < 1.0 && at.y > 0.0 && at.y < 1.0) {
-					out_colour = over(textureLod(flag_map, at, clamp(log2(144.0 / (0.08 * real_metre)), 0.0, 5.0)), out_colour);
+					vec4 flag = textureLod(flag_map, at, clamp(log2(144.0 / (0.08 * real_metre)), 0.0, 5.0));
+					if (abs(at.x - 0.5) > 0.47 || abs(at.y - 0.5) > 0.455) {      // stitched round, so that white shows on white
+						flag.rgb = mix(flag.rgb, paint(0), 0.7);
+					}
+					out_colour = over(flag, out_colour);
 				}
 			}
 		} else if (kind == 4) {                    // shoe: a pale sole and a flash of colour
