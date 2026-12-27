@@ -40,7 +40,7 @@ func _action_on_run(j: Jumper, at_s: float) -> void:
 
 func launch(j: Jumper) -> Dictionary:
 	var angle := START_ANGLE + ANGLE_RATE * j.hold
-	var out := {"z": run_length() - j.toe_d, "a": angle, "u": (FREE_SPEED + KEPT_SPEED * j.plant_speed) * (1.0 - STEEP_COST * angle * angle), "q": 0.0, "k": 1.0}
+	var out := {"z": run_length() - j.toe_d, "a": angle, "u": (FREE_SPEED + KEPT_SPEED * j.plant_speed) * (1.0 - STEEP_COST * angle * angle), "q": 0.0, "k": 1.0, "stand": j.stand}
 	out.end = air_time(out)
 	if j.second >= 0.0:
 		out.q = clampf(1.0 - absf(j.second - (out.end - REACH_BEFORE)) / 0.3, 0.0, 1.0)
@@ -65,13 +65,13 @@ func body(flight: Dictionary, t: float) -> Dictionary:
 
 
 func landed(flight: Dictionary, s: float, last: Dictionary) -> Dictionary:
-	# The hips slide on towards the heels, sit, and rise.
+	# The move keeps the feet on the ground from here on, so the figure comes down to stand on the sand. The hips slide on
+	# towards the heels, sit, and rise.
 	var reach := lerpf(REACH.x, REACH.y, flight.q)
 	var hips: Vector3 = last.hips
 	hips.z -= reach * smoothstep(0.0, 0.35, s)
-	var up := smoothstep(0.7, 1.6, s)
-	hips.y = lerpf(HIPS_DOWN - 0.12 * smoothstep(0.0, 0.3, s), HIP_M, up)
-	return {"hips": hips, "basis": Basis(Vector3.RIGHT, -0.13 * (1.0 - up)), "move": &"lj_land", "progress": clampf(s / 1.6, 0.0, 1.0)}
+	hips.y = lerpf(hips.y, flight.stand, smoothstep(0.0, 0.14, s))
+	return {"hips": hips, "basis": (last.basis as Basis).slerp(Basis.IDENTITY, smoothstep(0.0, 0.14, s)), "move": &"lj_land", "progress": clampf(s / 1.6, 0.0, 1.0)}
 
 
 func next_attempt(j: Jumper) -> bool:

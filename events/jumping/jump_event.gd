@@ -10,9 +10,8 @@ extends SportEvent
 const PACE := 0.7
 const START_LIMIT_S := 30.0
 const RUN_LIMIT_S := 25.0
-const RESULT_S := 2.6
+const RESULT_S := 2.2
 const WATCH_LIMIT_S := 14.0
-const HIP_M := 0.95             ## the hips above an athlete's origin, before the figure's own scale
 const RIVAL_ROLL_IN_S := 2.6    ## a rival is first seen this long before the take-off
 
 var jumpers := {}               ## entrant id -> Jumper
@@ -86,6 +85,7 @@ func setup(for_entrants: Array, options := {}) -> void:
 		add_child(j.pivot)
 		if not look.is_empty():
 			j.figure.set_look(look)
+		j.stand = j.figure.rig.stand_height
 		if j.kind == "local" and focus == null:
 			focus = j
 			shown = j
@@ -239,7 +239,7 @@ func _advance_jumper(j: Jumper, delta: float) -> void:
 				j.drive.distance += j.drive.speed * delta
 			if here > RESULT_S and j.kind == "local":
 				j.enter(Jumper.Phase.REST, clock_s)
-				if j != focus or not _start_watching():
+				if j != focus or not watch_now(j) or not _start_watching():
 					_next(j)
 
 
@@ -281,6 +281,11 @@ func _tell(j: Jumper, line: Dictionary, why: String) -> void:
 
 
 # --- Watching others ---
+
+## Whether the player watches somebody else after this attempt.
+func watch_now(_j: Jumper) -> bool:
+	return true
+
 
 func _start_watching() -> bool:
 	settle_rivals(false)
@@ -478,7 +483,7 @@ func _sit(j: Jumper) -> void:
 
 
 func hips_transform(j: Jumper, basis_now: Basis, hips: Vector3) -> Transform3D:
-	return Transform3D(basis_now, hips - basis_now * Vector3(0, HIP_M * j.figure.scale.y, 0))
+	return Transform3D(basis_now, hips - basis_now * Vector3(0, j.stand, 0))
 
 
 func _place(j: Jumper) -> void:

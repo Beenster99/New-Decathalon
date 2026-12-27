@@ -28,14 +28,13 @@ func venue_transform() -> Transform3D: return TrackPlan.POLE_VAULT
 func top_speed() -> float: return 10.3
 func run_length() -> float: return 40.0
 func ideal_toe(_j: Jumper) -> float: return run_length() - TOE_Z
-func run_move() -> StringName: return &"run"   # pv_run once the athletes have it
+func run_move() -> StringName: return &"pv_run"
 func too_late(j: Jumper) -> bool: return j.drive.distance > run_length() - TOE_LATEST
 func hold_ideal() -> float: return 0.4
 func hold_most() -> float: return 0.75
 func second_moment() -> StringName: return &"push"
 func second_ideal(_j: Jumper) -> float: return SWING_S
 func opening() -> float: return 2.8
-func big_step() -> float: return 0.4
 func lift_range() -> Vector2: return Vector2(1.3, 7.0)
 
 
@@ -153,17 +152,19 @@ func landed(_f: Dictionary, s: float, last: Dictionary) -> Dictionary:
 ## The pole follows the hands, then falls back down the runway.
 func flight_drawn(j: Jumper, t: float) -> void:
 	_pole.visible = true
+	# The upper hand is the right one.
+	var hand_now := transform.affine_inverse() * j.figure.hand_position(&"r")
 	if t < 0.0:
-		var hips := j.pivot.position + Vector3(0.3, 1.0, 0.25)
 		var run := clampf(j.drive.distance / ideal_toe(j), 0.0, 1.0)
 		var lift := lerpf(1.05, 0.08, smoothstep(0.1, 0.95, run))
 		var ready := smoothstep(ideal_toe(j) - 1.8, ideal_toe(j), j.drive.distance)
-		var tip := hips + Vector3(0, sin(lift), -cos(lift)) * 4.6
-		_pole.draw(tip.lerp(FOOT, ready), hips.lerp(j.pivot.position + Vector3(0, HAND_UP, 0), ready), 1.0)
+		var tip := hand_now + Vector3(0, sin(lift), -cos(lift)) * 4.6
+		_pole.draw(tip.lerp(FOOT, ready), hand_now, 1.0)
 		return
 	var f := j.flight
 	if t <= f.off:
-		_pole.draw(FOOT, _on_pole(f, t).hand, f.length)
+		# It takes a moment for the push to bow it.
+		_pole.draw(FOOT, hand_now, lerpf(minf(f.length, hand_now.distance_to(FOOT)), f.length, smoothstep(0.0, 0.3, t)))
 		return
 	var hand: Vector3 = _on_pole(f, f.off).hand - FOOT
 	var angle := maxf(atan2(hand.y, hand.z) - 0.9 * pow(t - f.off, 2.0), 0.06)

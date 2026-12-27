@@ -11,6 +11,7 @@ var kind := "local"
 var rival := {}
 var pivot := Node3D.new()        ## what the event moves; the figure below it keeps its own scale
 var figure: Athlete
+var stand := 0.95                ## the hips above the ground when standing
 var seat := Vector3.ZERO         ## where this athlete waits
 var drive := RunDrive.new()
 var phase := Phase.REST

@@ -4,6 +4,7 @@ extends JumpEvent
 ## A failure is written down with the height it was made at, so that a returning player can carry on from the card.
 
 const MISSES := 3
+const BOLD := 0.65             ## how much of the room to spare goes into the next height offered
 const NO_CROSSING := 99.0
 
 var bar: JumpBar
@@ -20,7 +21,6 @@ func lift_key() -> String: return "up"
 func lift_range() -> Vector2: return Vector2.ZERO
 ## Sets an ideal run-up and take-off for a rival.
 func rival_run(_j: Jumper) -> void: pass
-func big_step() -> float: return 0.1
 func advice(_j: Jumper) -> String: return ""
 
 
@@ -76,7 +76,7 @@ func next_attempt(j: Jumper) -> bool:
 		j.enter(Jumper.Phase.READY, clock_s)
 	else:
 		# Whoever clears by a long way is offered a bigger step. Left goes back down.
-		j.height = rung_above(j.best() + big_step() * clampf(j.easily / big_step() - 0.5, 0.0, 1.0)) if j.best() > 0.0 else opening()
+		j.height = maxf(rung_above(j.best()), rung_at(j.best() + BOLD * j.easily)) if j.best() > 0.0 else opening()
 		j.enter(Jumper.Phase.CHOOSE, clock_s)
 	if j == shown:
 		bar.set_up(j.height, true)
@@ -94,6 +94,11 @@ func choose(j: Jumper, action: StringName) -> void:
 			moment.emit(&"raise", {"id": j.id, "height": j.height})
 	if j == shown:
 		bar.set_up(j.height)
+
+
+## After a miss the same height comes again at once, which keeps the contest moving.
+func watch_now(j: Jumper) -> bool:
+	return j.marks.is_empty() or j.marks[-1].status == OK or misses_of(j) >= MISSES
 
 
 # --- The bar decides ---

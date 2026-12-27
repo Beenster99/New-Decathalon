@@ -65,6 +65,8 @@ static func whole(script: GDScript, lowest: float, highest: float) -> String:
 		print("  %s: skill %.1f made %s in %d tries, %.0f s; best %.2f" % [script.get_global_name(), skill, mine.get("mark"), out.marks.size(), out.clock, out.results[0].mark])
 		if out.results.size() != 21:
 			return "%d results" % out.results.size()
+		if skill > 0.5 and out.clock > 105.0:
+			return "a contest takes %.0f s" % out.clock
 		if mine.mark < last - 0.001:
 			return "more skill did not help"
 		last = mine.mark
