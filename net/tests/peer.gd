@@ -104,6 +104,7 @@ func _physics_process(delta: float) -> bool:
 
 
 func say(what: Dictionary) -> void:
+	what["at"] = snappedf(Time.get_ticks_msec() / 1000.0, 0.1)
 	var path := dir.path_join(me + ".out")
 	var file := FileAccess.open(path, FileAccess.READ_WRITE if FileAccess.file_exists(path) else FileAccess.WRITE)
 	file.seek_end()

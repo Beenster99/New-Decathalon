@@ -437,7 +437,7 @@ def test_whole_game(s):
     ui(h, "screens", "next_event")
     c.until(lambda r: r["playing"] and r["state"] == "in_event", 30)
     done = same_results([h, a, c], marks, 200); assert all(done[i]["status"] == "ok" for i in (1, 2, 3)), done
-    for p in (h, a, c): page(p, "results", 90)
+    for p in (h, a, c): page(p, "ceremony", 90); ui(p, "page", "back"); page(p, "results")
     ui(h, "page", "_to_lobby")
     for p in (h, a, c): page(p, "lobby")
     ui(h, "screens", "leave")

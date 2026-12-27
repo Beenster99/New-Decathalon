@@ -48,6 +48,7 @@ const LOAD_LIMIT_S := 60.0
 const AUTH_LIMIT_S := 10.0
 const SILENCE_S := 20.0           ## the introduction service may be quiet this long before the host hears of it
 const RENEW_WAY_S := 10800.0
+const FREE_KNOCKS := 3            ## a dropout is mostly over soon, and the host must hear of our new port
 const KNOCK_AGAIN_MS := 60000
 const ASK_LIMIT_S := 60.0
 const RETURN_LIMIT_S := 25.0      ## how long finished players wait for somebody who dropped out
@@ -122,6 +123,7 @@ var _connected := false
 var _welcomed := false            # the host knows us. Before that, quick messages could overtake the handshake
 var _last_route := {}
 var _knocked_at := -1000000
+var _knocks := 0                  # since the link was lost
 var _knocked_for := 0.0           # the host's introduction that the last knock answered
 var _progress_quiet := false      # the steps of calling again would hide what matters more
 var _time_samples: Array = []     # [round trip, host clock minus ours] in microseconds
@@ -1093,8 +1095,9 @@ func _find_and_connect(epoch: int) -> String:
 		# The service takes a limited number of messages a day from each home, so a long wait for the host knocks sparingly.
 		# Nobody waits for the knock to be taken: with an open port the host can be reached without it.
 		var news: float = inbox.offer.get("t", 0.0)
-		if _state != "reconnecting" or news != _knocked_for or Time.get_ticks_msec() - _knocked_at > KNOCK_AGAIN_MS:
+		if _state != "reconnecting" or _knocks < FREE_KNOCKS or news != _knocked_for or Time.get_ticks_msec() - _knocked_at > KNOCK_AGAIN_MS:
 			_knocked_at = Time.get_ticks_msec()
+			_knocks += 1
 			_knocked_for = news
 			introducer.send({"type": "knock", "ver": _version(), "t": Time.get_unix_time_from_system(), "c": mine})
 		_progress("Calling the host")
@@ -1212,6 +1215,7 @@ func _on_server_lost() -> void:
 	if _hosting or _state in ["offline", "joining", "reconnecting"]:
 		return
 	_epoch += 1
+	_knocks = 0
 	_shut_peer(false)
 	_progress_quiet = false
 	_set_state("reconnecting")  # an event goes on meanwhile: this computer runs its own athlete
