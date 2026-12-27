@@ -62,9 +62,12 @@ static func whole(script: GDScript, lowest: float, highest: float) -> String:
 	for skill: float in [0.3, 0.7, 1.0]:
 		var out: Dictionary = Shared.play(script, skill, 20)
 		var mine: Dictionary = out.results.filter(func(r: Dictionary) -> bool: return r.id == 1)[0] if not out.results.is_empty() else {}
-		print("  %s: skill %.1f made %s in %d tries, %.0f s; best %.2f" % [script.get_global_name(), skill, mine.get("mark"), out.marks.size(), out.clock, out.results[0].mark])
+		var card := " ".join(out.marks.map(func(m: Dictionary) -> String: return "%.2f%s" % [m.mark, "o" if m.status == SportEvent.OK else "x"]))
+		print("  %s: skill %.1f made %s in %d tries, %.0f s; best %.2f; %s" % [script.get_global_name(), skill, mine.get("mark"), out.marks.size(), out.clock, out.results[0].mark, card])
 		if out.results.size() != 21:
 			return "%d results" % out.results.size()
+		if skill > 0.5 and out.clock > 100.0:
+			return "a contest takes %.0f s" % out.clock
 		if mine.mark < last - 0.001:
 			return "more skill did not help"
 		last = mine.mark

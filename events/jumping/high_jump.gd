@@ -33,9 +33,9 @@ func lift_range() -> Vector2: return Vector2(1.5, 6.5)
 
 func heights() -> Array:
 	var out := []
-	for cm in range(125, 190, 5):
+	for cm in range(125, 200, 5):
 		out.append(cm / 100.0)
-	for cm in range(190, 251, 3):
+	for cm in range(200, 251, 3):
 		out.append(cm / 100.0)
 	return out
 

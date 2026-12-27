@@ -37,9 +37,15 @@ func _initialize() -> void:
 				RenderingServer.render_loop_enabled = false   # needs --fixed-fps
 				await process_frame
 		RenderingServer.render_loop_enabled = true
+		for j: Jumper in event.jumpers.values():
+			j.figure.settle()
+		event._place(event.shown)
 		var view := event.camera()
 		camera.transform = Transform3D(Basis(), view.position).looking_at(view.look_at)
 		camera.fov = view.fov
+		if OS.has_environment("CLOSE"):   # a nearer look at the body
+			camera.look_at(event.shown.pivot.transform * Vector3(0, 0.95, 0) + event.position)
+			camera.fov = float(OS.get_environment("CLOSE"))
 		hud.show_event(event.hud(1))
 		for i in 2:
 			await process_frame
