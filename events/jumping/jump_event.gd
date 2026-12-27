@@ -12,7 +12,7 @@ const START_LIMIT_S := 30.0
 const RUN_LIMIT_S := 25.0
 const RESULT_S := 2.2
 const WATCH_LIMIT_S := 14.0
-const RIVAL_ROLL_IN_S := 2.6    ## a rival is first seen this long before the take-off
+const RIVAL_ROLL_IN_S := 2.0    ## a rival is first seen this long before the take-off
 
 var jumpers := {}               ## entrant id -> Jumper
 var focus: Jumper               ## the local player, or null
@@ -22,6 +22,7 @@ var difficulty := "normal"
 var _begun := false
 var _watch_at := 0.0
 var _watched := {}
+var _watch_count := 0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -302,6 +303,7 @@ func _show(pick: Jumper) -> void:
 		_sit(shown)
 	shown = pick
 	_watched[pick.id] = int(_watched.get(pick.id, 0)) + 1
+	_watch_count += 1
 	_watch_at = clock_s
 	watching_begins(pick)
 	if pick.kind == "rival":

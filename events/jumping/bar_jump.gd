@@ -4,7 +4,8 @@ extends JumpEvent
 ## A failure is written down with the height it was made at, so that a returning player can carry on from the card.
 
 const MISSES := 3
-const BOLD := 0.65             ## how much of the room to spare goes into the next height offered
+const BOLD := 0.8              ## how much of the room to spare goes into the next height offered
+const MOST_WATCHED := 2        ## turns of others shown in one contest, so that it does not drag
 const NO_CROSSING := 99.0
 
 var bar: JumpBar
@@ -98,6 +99,8 @@ func choose(j: Jumper, action: StringName) -> void:
 
 ## After a miss the same height comes again at once, which keeps the contest moving.
 func watch_now(j: Jumper) -> bool:
+	if _watch_count >= MOST_WATCHED:
+		return false
 	return j.marks.is_empty() or j.marks[-1].status == OK or misses_of(j) >= MISSES
 
 
