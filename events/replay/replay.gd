@@ -1,13 +1,13 @@
 class_name Replay
 extends Node
-## Remembers what an event looked like and shows the player's best moment again from another camera.
+## Remembers what an event looked like and shows the player's best moment again side-on, closer and slowed down.
 ##
 ## It works with any SportEvent, because it knows nothing about sport: it notes where every moving part of the event was,
 ## thirty times a second, for the last few seconds. When the player's attempt ends the clip is kept if it is their best.
 ## play() then puts the parts back where they were, frame by frame. The event may go on underneath without harm.
 ##
 ##   var replay := Replay.attach(event, Net.local_entrant_id())
-##   if replay.play(): while replay.playing, use replay.camera() and replay.hud(); replay.ended says when it is over.
+##   if replay.play(): while replay.playing, use replay.view() and replay.hud(); replay.ended says when it is over.
 
 signal ended
 
@@ -17,6 +17,8 @@ const REMEMBER_S := 16.0        ## long enough for a javelin's run, flight and l
 const AFTER_S := 1.3            ## goes on this long after the end of the attempt
 const BEFORE_RACE_S := 2.6
 const BEFORE_ACTION_S := 1.5
+const RACE_WIDTH := 10.5        ## metres across the picture
+const FIELD_WIDTH := 10.0
 const SLOW := 0.35
 const SLOW_BEFORE_S := 0.45
 const SLOW_AFTER_S := 0.4
@@ -36,15 +38,14 @@ var _trim_turn := 0
 var _acted_at := -INF           # the last take-off or release
 var _waiting := {}              # an attempt that has ended, until AFTER_S has passed
 var _at := 0.0
-var _shot := -1
-var _cut := false
+var _first := true              # the first frame of the replay
 var _before := {}               # how things stood when the replay began
 
 
 ## What one part did. Only changes are kept.
 class Track:
 	var times := PackedFloat32Array()
-	var places: Array = []      # Transform3D, or for a skeleton an array of them
+	var places: Array = []      # Transform3D, or for an athlete an array: where they are, then their shape
 	var shown := PackedByteArray()
 	var checked_at := 0.0
 
@@ -95,8 +96,8 @@ class Track:
 		if places[i] is Transform3D:
 			return Replay.between(places[i], places[i + 1], share)
 		var out := []
-		for bone in places[i].size():
-			out.append(Replay.between(places[i][bone], places[i + 1][bone], share))
+		for part in mini(places[i].size(), places[i + 1].size()):
+			out.append(Replay.between(places[i][part], places[i + 1][part], share))
 		return out
 
 
@@ -144,13 +145,7 @@ func record() -> void:
 		if not is_instance_valid(node):
 			continue
 		var track: Track = _tracks[node]
-		if node is Skeleton3D:
-			var bones := []
-			for i in node.get_bone_count():
-				bones.append(node.get_bone_pose(i))
-			track.note(_now, bones, node.visible)
-		else:
-			track.note(_now, node.transform, node.visible)
+		track.note(_now, _place_of(node), node.visible)
 	if _figure != null:
 		_spots.note(_now, _figure.global_transform, true)
 	var thrown := _implement()
@@ -184,8 +179,8 @@ func _know(node: Node) -> void:
 
 
 func _know_one(node: Node) -> void:
-	# Bones carry their attachments along, and shapes follow their body.
-	if node is Node3D and not (node is BoneAttachment3D or node is CollisionShape3D or node.has_meta(&"not_in_replay")):
+	# Shapes follow their body.
+	if node is Node3D and not (node is CollisionShape3D or node.has_meta(&"not_in_replay")):
 		_tracks[node] = Track.new()
 
 
@@ -238,7 +233,8 @@ func play() -> bool:
 			node.visible = false
 	playing = true
 	_at = clip.from
-	_shot = -1
+	_first = true
+	_live_only(false)
 	step(0.0)
 	return true
 
@@ -266,6 +262,7 @@ func stop() -> void:
 	if not playing:
 		return
 	playing = false
+	_live_only(true)
 	for node: Variant in _before:
 		if is_instance_valid(node):
 			_put(node, _before[node][0])
@@ -283,46 +280,32 @@ func _pace(t: float) -> float:
 	return 1.0
 
 
-## Until the replay has its own side-on view it shows the event's.
+## Side-on and closer than play: the athlete, then whatever they threw until it comes down.
+## cut is true on the first frame, so that nothing sweeps across the stadium.
 func view() -> Dictionary:
-	return event.view()
-
-
-## {position, look_at, fov, cut}. cut is true when the view jumps, so that nothing sweeps across the stadium.
-func camera() -> Dictionary:
+	var out := event.view().duplicate()
 	var spot: Vector3 = clip.spots.at(_at).origin
-	var end: float = clip.keys[-1]
-	var shot := 0
-	var out := {}
+	var look := spot
+	var width := FIELD_WIDTH
+	out.anchor = Vector2(0.45, 0.74)
 	if Scoring.is_race(event.event_id()):
-		# Low on the infield, far enough past the line to see by the posts of the arch.
-		var line: Transform3D = clip.spots.at(end)
-		var ahead := -line.basis.z.normalized()
-		var left := Vector3.UP.cross(ahead)
-		var out_m := maxf(TrackPlan.from_middle(line.origin) - TrackPlan.BEND_RADIUS, 0.0) + 1.5
-		out = {"position": line.origin + ahead * 6.5 + left * out_m + Vector3(0, 1.25, 0), "look_at": spot + Vector3(0, 0.95, 0), "fov": 46.0}
-	elif not clip.focus.times.is_empty() and _at > clip.keys[0] + 0.55 and clip.keys.size() > 1:
-		# Waiting where the throw comes down.
-		shot = 1
-		var from: Vector3 = clip.focus.at(clip.keys[0]).origin
-		var land: Vector3 = clip.focus.at(end - SAMPLE_S * 2.0).origin
-		var along := Vector3(land.x - from.x, 0, land.z - from.z).normalized()
-		var reach := from.distance_to(land)
-		var thing: Vector3 = clip.focus.at(minf(_at, end - SAMPLE_S * 2.0)).origin
-		out = {"position": Vector3(land.x, 0, land.z) + along * (4.0 + reach * 0.05) + along.cross(Vector3.UP) * 2.6 + Vector3(0, 1.3, 0),
-			"look_at": Vector3(thing.x, maxf(thing.y, 0.4), thing.z), "fov": 44.0}
+		width = RACE_WIDTH
+		out.anchor = Vector2(0.42, 0.74)
+	elif event.has_method(&"_view_of") and clip.keys.size() > 1 and not clip.focus.times.is_empty():
+		# A throw knows best how to follow its flight. Before the release it is given the thrower. It counts from its own circle.
+		var through := clampf(inverse_lerp(clip.keys[0], clip.keys[-1], _at), 0.0, 1.0)
+		var thing: Vector3 = clip.focus.at(minf(_at, clip.keys[-1] - SAMPLE_S * 2.0)).origin
+		var flight: Dictionary = event.call(&"_view_of", event.to_local(spot.lerp(thing, smoothstep(0.0, 0.25, through))), through)
+		look = flight.look_at
+		width = flight.width
+		out.anchor = flight.anchor
 	else:
-		# Beside the take-off or the throw. Every field event goes towards -Z.
-		var acted: Vector3 = clip.spots.at(clip.keys[0]).origin
-		var over: Vector3 = clip.spots.at(end).origin
-		var highest := 0.0
-		for place: Transform3D in clip.spots.places:
-			highest = maxf(highest, place.origin.y)
-		var middle := Vector3((acted.x + over.x) / 2.0, 0, lerpf(acted.z, over.z, 0.7))
-		var wide := 3.8 + maxf(highest - 0.8, 0.0) * 0.9
-		out = {"position": middle + Vector3(wide, 1.5, -1.6), "look_at": spot + Vector3(0, 1.0, 0), "fov": 52.0}
-	out.cut = shot != _shot
-	_shot = shot
+		# High jumps need a wider picture, so that the bar and the ground are both on it.
+		width = maxf(width, (look.y + 2.4) / 0.36)
+	out.look_at = Vector3(look.x, 0.0, look.z)
+	out.width = width
+	out.cut = _first
+	_first = false
 	return out
 
 
@@ -332,21 +315,23 @@ func hud() -> Dictionary:
 
 # --- Small things ---
 
+## Notes about the race as it is now have no place in a replay.
+func _live_only(shown: bool) -> void:
+	for child in event.get_children():
+		if child.is_in_group(&"not_in_replay"):
+			child.visible = shown
+
+
 static func _place_of(node: Node3D) -> Variant:
-	if node is Skeleton3D:
-		var out := []
-		for i in node.get_bone_count():
-			out.append(node.get_bone_pose(i))
-		return out
-	return node.transform
+	return [node.transform] + node.call(&"shape") if node.has_method(&"shape") else node.transform
 
 
 static func _put(node: Node3D, place: Variant) -> void:
-	if node is Skeleton3D:
-		for i in place.size():
-			node.set_bone_pose(i, place[i])
-	else:
+	if place is Transform3D:
 		node.transform = place
+	else:
+		node.transform = place[0]
+		node.call(&"show_shape", place.slice(1))
 
 
 func _implement() -> Node3D:

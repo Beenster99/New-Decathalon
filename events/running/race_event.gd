@@ -1,10 +1,12 @@
 class_name RaceEvent
 extends SportEvent
-## What the four races share: heats, the start, rivals, players elsewhere, the finish, the camera and the screen.
+## What the four races share: heats, the start, rivals, players elsewhere, the finish, the view and the screen.
 ## Each race sets its numbers in _init and adds its own twist in the functions marked "for a race to change".
 
 const FASTEST_REACTION_S := 0.1
 const KINDNESS := 0.75          ## so that ordinary fingers still make a race of it
+const USUAL_WIDTH := 17.5       ## metres across the picture
+const START_WIDTH := 14.0
 const HELD_S := 0.7             ## a false start costs this long at the gun, not the whole race
 const SETTLING_S := 1.0         ## taps earlier than this before the gun are ignored
 const SMOOTHING := 8.0
@@ -22,6 +24,8 @@ var steady_speed := 0.0         ## the speed that just empties the store over th
 var drain_power := 3.0
 var tired_speed := 0.6          ## the share of top speed left with nothing in the store
 var auto_rate := 7.5            ## autoplay's steps a second
+var most_width := 24.0         ## as far as the picture widens to keep the leader on it
+var middle_m := TrackPlan.LANES * TrackPlan.LANE_WIDTH / 2.0   ## this far out from the inside edge is the middle of the picture
 var how_to := "Tap Left and Right in turn. An even rhythm is a fast one"
 
 var _runners := {}              # entrant id -> RaceRunner
@@ -34,7 +38,9 @@ var _seed := 0
 var _auto_next := 0.18
 var _auto_steps := 0
 var _blocks: Array[Node3D] = []
-var _ring: MeshInstance3D
+var _ring: Node3D
+var _wide := USUAL_WIDTH
+var _over_at := INF             # when the runner on view finished
 
 
 func setup(for_entrants: Array, options := {}) -> void:
@@ -47,6 +53,7 @@ func setup(for_entrants: Array, options := {}) -> void:
 	for entrant: Dictionary in entrants:
 		_add_runner(entrant, difficulty)
 	_build()
+	add_child(RaceNotes.new(self))
 	for runner in _running_order:
 		_draw(runner, 0.0)
 
@@ -104,6 +111,7 @@ func advance(delta: float) -> void:
 			if not runner.done and runner.kind != "remote":
 				_finish(runner, 0.0, DID_NOT_FINISH)
 	_watch_leader()
+	_choose_width(delta)
 	if clock_s > 6.0:   # carried away before anyone comes round again
 		for blocks in _blocks:
 			blocks.queue_free()
@@ -181,10 +189,16 @@ func _at_rest(runner: RaceRunner) -> Array:
 
 
 func _in_lane(lane: int, distance: float) -> Transform3D:
+	return _on_course((lane - 0.5) * TrackPlan.LANE_WIDTH, distance)
+
+
+## So many metres out from the inside edge and along the race. On the picture both kinds of course are one straight line,
+## and level runners are level on it: the 400 m needs no staggered start, because nobody can see a bend.
+func _on_course(out_m: float, distance: float) -> Transform3D:
 	var to_finish := length_m - distance
-	if chute and to_finish > 0.0:
-		return Transform3D(Basis.IDENTITY, Vector3(TrackPlan.lane_x(lane), 0, TrackPlan.FINISH_Z + to_finish))
-	return TrackPlan.on_lane(lane, to_finish)
+	if chute:
+		return Transform3D(Basis.IDENTITY, Vector3(TrackPlan.lane_x(1) + out_m - TrackPlan.LANE_WIDTH / 2.0, 0, TrackPlan.FINISH_Z + to_finish))
+	return TrackPlan.on_track(out_m, to_finish)
 
 
 # --- Running ---
@@ -248,6 +262,8 @@ func _check_finish(runner: RaceRunner, before: float, delta: float) -> void:
 func _finish(runner: RaceRunner, mark: float, status: String) -> void:
 	runner.done = true
 	runner.mark = mark
+	if runner == _watched():
+		_over_at = clock_s
 	runner.status = status
 	attempt_ended.emit(runner.id, {"mark": Scoring.rounded(event_id(), mark), "status": status, "attempt": 1})
 	if status == OK:
@@ -328,14 +344,28 @@ func standing() -> Array:
 	return out
 
 
-## The runner a little left of the middle, so that there is more to see ahead. Never far past the finish.
+## From the side, with the player left of the middle, because what matters is ahead. Close on the line-up before the gun,
+## then wide enough for the leader as long as that keeps everyone big enough.
 func view() -> Dictionary:
 	var runner := _watched()
 	if runner == null:
 		return super()
-	var place := _in_lane(1, minf(runner.distance, length_m + 3.0)) if chute else TrackPlan.on_track(0.0, length_m - minf(runner.distance, length_m + 3.0))
-	return {"look_at": place * Vector3(TrackPlan.LANES * TrackPlan.LANE_WIDTH / 2.0, 0, 0), "width": 17.5,
-		"anchor": Vector2(0.42, 0.72), "course": &"straight" if chute else &"track"}
+	var opening := smoothstep(-3.0, 0.0, clock_s)
+	var after := smoothstep(0.3, 2.5, clock_s - _over_at) if _over_at < INF else 0.0
+	return {"look_at": _on_course(middle_m, runner.distance).origin,
+		"width": lerpf(lerpf(START_WIDTH, _wide, opening), START_WIDTH + 1.0, after),
+		"anchor": Vector2(lerpf(0.5, 0.36, opening * (1.0 - after)), 0.75), "course": &"straight" if chute else &"track"}
+
+
+## The width drifts, so that the picture never jumps when somebody takes the lead.
+func _choose_width(delta: float) -> void:
+	var me := _watched()
+	if me == null or clock_s < 0.0:
+		return
+	var gap := 0.0
+	for runner in _running_order:
+		gap = maxf(gap, runner.distance - me.distance)
+	_wide = lerpf(_wide, clampf((gap + 2.5) / 0.6, USUAL_WIDTH, most_width), 1.0 - exp(-delta * 0.9))
 
 
 ## Taps at about auto_rate, and dips on the line.
@@ -371,19 +401,11 @@ func _add_runner(entrant: Dictionary, difficulty: String) -> void:
 		if look.get(key) is String:
 			look[key] = Color(look[key])
 	runner.figure.set_look(look)
+	runner.kit = look.kit if look.get("kit") is Color else FlatStyle.CORAL
 	if runner.kind == "local":
-		_ring = MeshInstance3D.new()
-		var mesh := TorusMesh.new()
-		mesh.inner_radius = 0.42
-		mesh.outer_radius = 0.5
-		_ring.mesh = mesh
-		_ring.scale.y = 0.12
-		var paint := StandardMaterial3D.new()
-		paint.albedo_color = Color(1.0, 0.85, 0.25)
-		paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_ring.material_override = paint
-		_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_ring = Node3D.new()
 		add_child(_ring)
+		Flat.of(_ring, RaceArt.ring, -16)
 	_runners[runner.id] = runner
 	_running_order.append(runner)
 
@@ -395,7 +417,7 @@ func _draw(runner: RaceRunner, _delta: float) -> void:
 	runner.figure.transform = place
 	runner.figure.pose(pose[0], pose[1], runner.speed)
 	if runner.kind == "local" and _ring != null:
-		_ring.position = Vector3(place.origin.x, 0.02, place.origin.z)
+		_ring.position = Vector3(place.origin.x, 0.0, place.origin.z)
 
 
 ## A move the athlete can do, or the other one until it can.
@@ -443,32 +465,9 @@ func _clock_text() -> String:
 
 ## Starting blocks in every lane that is used.
 func _build_blocks() -> void:
-	var metal := _paint(Color(0.55, 0.57, 0.6))
-	var pads := _paint(Color(0.86, 0.28, 0.12))
 	for runner in _running_order:
 		var blocks := Node3D.new()
 		blocks.transform = _place_of(runner) * Transform3D(Basis(), Vector3(0, 0, 0.55))
 		add_child(blocks)
 		_blocks.append(blocks)
-		_box(blocks, Vector3(0.07, 0.04, 0.95), Vector3(0, 0.02, 0.1), metal)
-		for side: float in [-1.0, 1.0]:
-			var pad := _box(blocks, Vector3(0.13, 0.2, 0.05), Vector3(side * 0.12, 0.1, 0.05 + 0.18 * side), pads)
-			pad.rotation.x = -0.75
-
-
-static func _box(parent: Node3D, size: Vector3, at: Vector3, material: Material) -> MeshInstance3D:
-	var out := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	out.mesh = mesh
-	out.material_override = material
-	out.position = at
-	parent.add_child(out)
-	return out
-
-
-static func _paint(colour: Color) -> StandardMaterial3D:
-	var out := StandardMaterial3D.new()
-	out.albedo_color = colour
-	out.roughness = 0.6
-	return out
+		Flat.of(blocks, RaceArt.blocks, -8)

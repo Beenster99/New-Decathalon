@@ -13,7 +13,7 @@ const CLEARS := 0.26            ## within this the hurdle stays up
 const RISE_M := 0.35
 
 var _hurdles := {}              # lane -> [RigidBody3D]
-var _strip: MeshInstance3D
+var _strip: Node3D
 var _clumsy := {}               # rival id -> hurdles they will hit, one bit each
 
 
@@ -41,7 +41,6 @@ static func flight_m(speed: float) -> float:
 
 func _build() -> void:
 	_build_blocks()
-	var mesh := _hurdle_mesh()
 	for lane in range(1, TrackPlan.LANES + 1):
 		var row := []
 		for i in COUNT:
@@ -51,9 +50,6 @@ func _build() -> void:
 			body.mass = 10.0
 			body.freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
 			body.freeze = true
-			var look := MeshInstance3D.new()
-			look.mesh = mesh
-			body.add_child(look)
 			for part: Array in [[Vector3(1.18, 0.07, 0.03), Vector3(0, HEIGHT_M - 0.035, 0)],
 					[Vector3(0.04, 1.0, 0.04), Vector3(-0.55, 0.5, 0)], [Vector3(0.04, 1.0, 0.04), Vector3(0.55, 0.5, 0)],
 					[Vector3(1.18, 0.04, 0.7), Vector3(0, 0.03, 0.33)]]:
@@ -65,13 +61,14 @@ func _build() -> void:
 				body.add_child(shape)
 			body.transform = _in_lane(lane, hurdle_m(i))
 			add_child(body)
+			RaceArt.hurdle(body, HEIGHT_M)
 			row.append(body)
 		_hurdles[lane] = row
 	for runner in _running_order:
 		if runner.kind == "local":
-			_strip = _box(self, Vector3(1.0, 0.012, 0.8), Vector3.ZERO, _paint(Color(1.0, 0.8, 0.2)))
-			_strip.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			_strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_strip = Node3D.new()
+			add_child(_strip)
+			Flat.of(_strip, func(on: Flat) -> void: RaceArt.strip(on, CLEAN * flight_m(maxf(runner.speed, 7.0))), -18)
 		elif runner.kind == "rival":
 			var rng := RandomNumberGenerator.new()
 			rng.seed = hash("%d/%d/hits" % [_seed, runner.id])
@@ -80,28 +77,6 @@ func _build() -> void:
 				if rng.randf() < 0.08:
 					bits |= 1 << i
 			_clumsy[runner.id] = bits
-
-
-## A board across two posts, with feet that reach back towards the runners.
-static func _hurdle_mesh() -> ArrayMesh:
-	var out := ArrayMesh.new()
-	var paints := [_paint(Color(0.95, 0.95, 0.93)), _paint(Color(0.1, 0.13, 0.22))]
-	var parts := [
-		[[Vector3(1.18, 0.07, 0.025), Vector3(0, HEIGHT_M - 0.035, 0)]],
-		[[Vector3(0.035, 1.0, 0.035), Vector3(-0.55, 0.5, 0.02)], [Vector3(0.035, 1.0, 0.035), Vector3(0.55, 0.5, 0.02)],
-			[Vector3(0.05, 0.05, 0.7), Vector3(-0.55, 0.025, 0.34)], [Vector3(0.05, 0.05, 0.7), Vector3(0.55, 0.025, 0.34)],
-			[Vector3(0.24, 0.075, 0.03), Vector3(-0.3, HEIGHT_M - 0.035, -0.001)],
-			[Vector3(0.24, 0.075, 0.03), Vector3(0.3, HEIGHT_M - 0.035, -0.001)]]]
-	for i in 2:
-		var tool := SurfaceTool.new()
-		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for part: Array in parts[i]:
-			var box := BoxMesh.new()
-			box.size = part[0]
-			tool.append_from(box, 0, Transform3D(Basis(), part[1]))
-		tool.commit(out)
-		out.surface_set_material(i, paints[i])
-	return out
 
 
 func _action(runner: RaceRunner, at_s: float) -> void:
@@ -211,7 +186,6 @@ func _draw(runner: RaceRunner, delta: float) -> void:
 	if _strip.visible:
 		var flight := flight_m(maxf(runner.speed, 7.0))
 		_strip.transform = _in_lane(runner.lane, hurdle_m(runner.next_hurdle) - BEST_AT * flight)
-		_strip.position.y = 0.012
 
 
 func autoplay(entrant_id: int, skill := 0.7) -> void:

@@ -12,6 +12,7 @@ var name := ""
 var kind := "local"
 var lane := 1
 var figure: Athlete
+var kit := Color.WHITE
 var drive := RunDrive.new()     ## the local player's only
 var pace: RivalPace             ## a rival's only
 
