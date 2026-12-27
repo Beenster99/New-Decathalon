@@ -1,0 +1,201 @@
+class_name Screens
+extends CanvasLayer
+## Every screen around the sport: title, set-up, joining, lobby, options, results and the pause, plus the Hud.
+## The game calls open_title() at the start and event_opened() for each event, and gives keys to the event only while
+## playing() is true. Everything else happens here, through Net.
+
+const FOLDER := "res://ui/screens/"
+const TITLE_VIEW := {"position": Vector3(7.5, 1.5, 6.0), "look_at": Vector3(-1.5, 3.2, -42.0), "fov": 52.0}
+
+var hud := Hud.new()
+var plan := {}                 ## what the host has chosen: {rivals, difficulty, seed, events}
+var names := {}                ## entrant id -> {name, country, kit, mine}
+var solo := true
+var message := ""              ## shown once by the next screen that opens
+var _root := Control.new()
+var _screen: Page
+var _name := ""
+var _event: SportEvent
+var _leaving := false
+
+
+func _init() -> void:
+	layer = 10
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
+func _ready() -> void:
+	add_child(hud)
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.theme = Look.theme()
+	add_child(_root)
+	plan = {"rivals": Settings.get_value("contest/rivals"), "difficulty": Settings.get_value("contest/difficulty"), "seed": new_seed(), "events": []}
+	Net.state_changed.connect(_on_state)
+	Net.result_received.connect(_on_result)
+	if Net.has_signal("event_cancelled"):
+		Net.connect("event_cancelled", _on_cancelled)
+	Net.join_failed.connect(func(reason: String) -> void:
+		# Also says that the host has closed the game.
+		if _name != "join":
+			message = reason)
+
+
+static func new_seed() -> int:
+	return randi() & 0x7fffffff
+
+
+# ---------------------------------------------------------------- What the game calls
+
+func open_title() -> void:
+	show_page("title")
+
+
+## An event is set up and about to start.
+func event_opened(event: SportEvent, entrants: Array) -> void:
+	_event = event
+	names = names_from(entrants)
+	if Net.contest != null:
+		names.merge(names_from(Net.contest.entrants()))
+	close_page()
+	hud.open(event, names, _event_heading(event.event_id()))
+
+
+func playing() -> bool:
+	return _screen == null and Net.get_state() == "in_event"
+
+
+## Where the camera should be while no event is on show, or {} to leave it to the event.
+func view() -> Dictionary:
+	if _name in ["", "results", "standings", "pause"] or _event != null:
+		return {}
+	var out := TITLE_VIEW.duplicate()
+	# A slow drift, so that the stadium behind the menu is alive.
+	out.position += Vector3(sin(Time.get_ticks_msec() / 9000.0) * 1.2, 0, 0)
+	return out
+
+
+# ---------------------------------------------------------------- Pages
+
+func show_page(page: String) -> void:
+	_drop_page()
+	_name = page
+	_screen = load(FOLDER + page + ".gd").new()
+	_screen.screens = self
+	_screen.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.add_child(_screen)
+	hud.visible = page == "pause"
+	get_tree().paused = solo and page == "pause"
+	_screen.build()
+	message = ""
+	_screen.focus_first()
+
+
+func close_page() -> void:
+	_drop_page()
+	_name = ""
+	hud.visible = true
+
+
+func page_name() -> String:
+	return _name
+
+
+func page() -> Page:
+	return _screen
+
+
+func _drop_page() -> void:
+	get_tree().paused = false
+	if _screen != null:
+		_root.remove_child(_screen)
+		_screen.queue_free()
+		_screen = null
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_echo():
+		return
+	if _screen == null:
+		if event.is_action_pressed("menu") and Net.get_state() in ["in_event", "loading"]:
+			show_page("pause")
+			get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("menu") or event.is_action_pressed("ui_cancel"):
+		Audio.cue(&"ui_back")
+		_screen.back()
+		get_viewport().set_input_as_handled()
+
+
+# ---------------------------------------------------------------- Playing
+
+## Begins a contest with what is planned.
+func start_contest() -> void:
+	Settings.set_value("contest/rivals", plan.rivals)
+	Settings.set_value("contest/difficulty", plan.difficulty)
+	if solo and Net.get_state() == "offline":
+		Net.host_session({"solo": true})
+	Net.start_contest(plan)
+	Net.start_event()
+
+
+func next_event() -> void:
+	Net.start_event()
+
+
+## The same contest from the start, on a new day: the same rivals, with new form.
+func again() -> void:
+	start_contest()
+
+
+func leave(to := "title") -> void:
+	_leaving = true
+	_event = null
+	Net.leave_session()
+	_leaving = false
+	show_page(to)
+
+
+func _on_state(state: String) -> void:
+	match state:
+		"offline":
+			if not _leaving and _name not in ["title", "setup", "join", "options", "check"]:
+				_event = null
+				if message == "":
+					message = "The connection to the host was lost."
+				show_page("title")
+		"lobby":
+			# Results arrive just after this, and bring their own page.
+			if not solo and _name in ["join", "setup", "results"] and Net.contest == null:
+				show_page("lobby")
+
+
+func _on_result(_event_id: String, _results: Array) -> void:
+	hud.close()
+	show_page("results")
+
+
+## The host called the event off, or ended the contest.
+func _on_cancelled(_why: Variant = null) -> void:
+	hud.close()
+	_event = null
+	message = "The host called the event off."
+	show_page("lobby" if Net.contest == null or Net.contest.done.is_empty() else "results")
+
+
+func _event_heading(event_id: String) -> String:
+	if Net.contest == null or Net.contest.events.size() < 2:
+		return Look.event_name(event_id)
+	return "%s   Event %d of %d" % [Look.event_name(event_id), Net.contest.events.find(event_id) + 1, Net.contest.events.size()]
+
+
+static func names_from(entrants: Array) -> Dictionary:
+	var out := {}
+	var players := 0
+	for entrant: Dictionary in entrants:
+		var kit := Look.PLAYER_KIT[players % Look.PLAYER_KIT.size()]
+		if entrant.kind == "rival":
+			kit = Color(str(entrant.get("rival", {}).get("kit", "#aab6c8")))
+		else:
+			players += 1
+		out[int(entrant.id)] = {"name": entrant.name, "country": entrant.get("country", ""), "kit": kit, "mine": entrant.kind == "local"}
+	return out
