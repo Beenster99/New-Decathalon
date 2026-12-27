@@ -149,7 +149,7 @@ vec3 torso(vec2 round_at) {
 		}
 		if (at.y > 0.01 && at.y < 0.99 && at.x > 0.0 && at.x < 1.0) {
 			out_colour = over(textureLod(print_map, at, clamp(log2(512.0 / (0.3 * real_metre)), 0.0, 5.0)), out_colour);
-			if (u < 1.96 && (at.y > 0.975 || abs(at.x - 0.5) > 0.485)) {      // the number is a sheet of paper with an edge
+			if (u < 1.96 && textureLod(print_map, vec2(0.5, 0.95), 0.0).a > 0.5 && (at.y > 0.975 || abs(at.x - 0.5) > 0.485)) {      // the number is a sheet of paper with an edge
 				out_colour = paint(0);
 			}
 		}

@@ -249,8 +249,10 @@ func _paint(on: Flat) -> void:
 ## A soft-edged patch would be a gradient, so the shadow is one flat oval that shrinks as the body rises.
 func _paint_shadow(on: Flat) -> void:
 	var middle := global_transform * rig.hips_place
-	var up := clampf(1.0 - (middle.y - 0.6) / 4.5, 0.25, 1.0)
-	var spot := on.at(global_transform.affine_inverse() * Vector3(middle.x, 0.0, middle.z))
+	var up := clampf(1.0 - (middle.y - 0.6) / 4.5, 0.25, 1.0) if _angles[AthleteRig.GROUND] <= 0.0 else 1.0
+	# Whoever stands has the ground at their feet, on a podium too. In the air it is wherever the ground is.
+	var ground := global_position.y if _angles[AthleteRig.GROUND] > 0.0 else 0.0
+	var spot := on.at(global_transform.affine_inverse() * Vector3(middle.x, ground, middle.z))
 	on.draw_set_transform(spot, 0.0, Vector2(1.0, 0.2))
 	on.draw_circle(Vector2.ZERO, on.px(0.42) * up, SHADOW)
 	on.draw_set_transform(Vector2.ZERO)
