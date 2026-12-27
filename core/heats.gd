@@ -22,4 +22,4 @@ static func plan(event_id: String, entrants: Array) -> Array:
 			entrant.lane = [4, 5, 3, 6, 2, 7, 1, 8][i] if event_id in LANED else i + 1
 			heat.append(entrant)
 		out.append(heat)
-	return out
+	return out if not out.is_empty() else [[]]

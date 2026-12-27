@@ -3,7 +3,7 @@ extends RefCounted
 ## A whole competition: who takes part, which event is next, and the points so far. Plain data goes in and out, so that
 ## the host can save it after every event and send it to a player who comes back.
 
-var players: Array = []            ## [{id, name, kind: "local" | "remote", country, look}]
+var players: Array = []            ## [{id, name, kind: "local" | "remote", country, look, away}]. away: has left, but keeps a line
 var rivals: Array = []             ## rows of rivals.json
 var events: PackedStringArray = Scoring.ORDER
 var contest_seed := 0
@@ -38,7 +38,7 @@ func entrants() -> Array:
 
 ## The entrants that SportEvent.setup gets: the heat with the players in races, everyone in other events.
 func field_for(event_id: String) -> Array:
-	return Heats.plan(event_id, entrants())[0]
+	return Heats.plan(event_id, entrants().filter(func(e: Dictionary) -> bool: return not e.get("away", false)))[0]
 
 
 func options_for(_event_id: String) -> Dictionary:
@@ -58,11 +58,11 @@ func add_results(event_id: String, results: Array) -> void:
 	done[event_id] = Scoring.ranked(event_id, all)
 
 
-## Best first: [{id, name, country, kind, place, total, points: {event id: points}}]. Equal totals share a place.
+## Best first: [{id, name, country, kind, away, place, total, points: {event id: points}}]. Equal totals share a place.
 func standings() -> Array:
 	var out := []
 	for entrant: Dictionary in entrants():
-		var row := {"id": entrant.id, "name": entrant.name, "country": entrant.get("country", ""), "kind": entrant.kind,
+		var row := {"id": entrant.id, "name": entrant.name, "country": entrant.get("country", ""), "kind": entrant.kind, "away": entrant.get("away", false),
 			"place": 1, "total": 0, "points": {}}
 		for event_id: String in done:
 			for result: Dictionary in done[event_id]:

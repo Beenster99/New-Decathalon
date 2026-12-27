@@ -50,13 +50,21 @@ func advance(delta: float) -> void:
 	clock_s += delta
 
 
-## What other computers need to draw this entrant. Plain data, small: it is sent many times a second.
+## What other computers need to draw this entrant, sent many times a second. Only bools, ints, floats, short strings,
+## Vector2 and Vector3, under 200 bytes. Angles must not jump when they wrap round, because values are smoothed between.
 func entrant_state(_entrant_id: int) -> Dictionary:
 	return {}
 
 
-## A state from another computer, for an entrant whose kind is "remote".
+## A state from another computer, for an entrant whose kind is "remote". It comes before every step, already smoothed for
+## that moment, so just draw it.
 func apply_entrant_state(_entrant_id: int, _state: Dictionary, _at_s: float) -> void:
+	pass
+
+
+## An attempt made on another computer, as attempt_ended would have told it. It may also bring back the local entrant's
+## own earlier attempts, after they left and returned. Do not emit attempt_ended for it.
+func apply_attempt(_entrant_id: int, _attempt: Dictionary) -> void:
 	pass
 
 
@@ -83,7 +91,8 @@ func results() -> Array:
 	return Scoring.ranked(event_id(), _results.values())
 
 
-## Subclasses and the online thread report final marks here, so that points are worked out in one place.
+## Final marks are reported here, so that points are worked out in one place. Events do it for local entrants and rivals;
+## net/event_link.gd does it for remote ones, with the mark the host has checked.
 func record(entrant_id: int, mark: float, status := OK) -> void:
 	if _results.has(entrant_id):
 		return

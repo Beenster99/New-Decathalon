@@ -62,7 +62,7 @@ Every event extends `SportEvent` in `core/sport_event.gd`. Its file name is alre
 2. `start_at(clock)` sets the event clock. In races 0 is the gun.
 3. `press` and `release` bring the local player's keys with the exact time they went down. Use that time, not the time of the step.
 4. `advance(delta)` runs one fixed step.
-5. `entrant_state` and `apply_entrant_state` carry an athlete to and from other computers.
+5. `entrant_state`, `apply_entrant_state` and `apply_attempt` carry an athlete to and from other computers. `EventLink` in `net/` does all the sending. An event calls `record()` and emits `attempt_ended` and moments only for entrants of kind `local` and `rival`; EventLink records the remote ones. The exact rules are above each method.
 6. `hud(entrant)` says what the screen should show, so that no screen needs to know the event. Screens and sound draw it in one style.
 7. `autoplay(entrant, skill)` plays the event decently without a person. `tools/check.sh` runs every event this way and wants 400 to 1300 points.
 8. `record(entrant, mark, status)` once each. The base class rounds, gives points and emits `finished`.

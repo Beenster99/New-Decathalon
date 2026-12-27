@@ -22,3 +22,10 @@ func test_a_whole_contest() -> String:
 		if table[i].total > table[i - 1].total or table[i].points.size() != 10:
 			return "the standings are out of order"
 	return "" if table[0].place == 1 and table[0].total > 7000 else str(table[0])
+
+
+func test_someone_who_left() -> String:
+	var contest := Contest.create([{"id": 1, "name": "A", "kind": "local"}, {"id": 2, "name": "B", "kind": "remote", "away": true}], 3, 5)
+	if contest.field_for("100m").any(func(e: Dictionary) -> bool: return e.id == 2):
+		return "they still have a lane"
+	return "" if contest.standings().size() == 5 else "they lost their line in the standings"

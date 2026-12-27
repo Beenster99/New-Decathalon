@@ -70,6 +70,8 @@ func _load_event(event_id: String, options: Dictionary, then_report := true) -> 
 	add_child(_event)
 	var entrants: Array = Net.contest.field_for(event_id)
 	_event.setup(entrants, options)
+	if ResourceLoader.exists("res://net/event_link.gd"):
+		_event.add_child(load("res://net/event_link.gd").new(_event))
 	_event.moment.connect(_on_moment)
 	_event.finished.connect(func(results: Array) -> void: Net.send_result(event_id, results))
 	_aim_camera(1.0)
@@ -129,8 +131,12 @@ func _on_moment(moment_name: StringName, data: Dictionary) -> void:
 
 
 func _show_results(event_id: String, results: Array) -> void:
-	var mine: Dictionary = results.filter(func(r: Dictionary) -> bool: return r.id == Net.local_entrant_id())[0]
 	_hud.show_event({})
+	var found := results.filter(func(r: Dictionary) -> bool: return r.id == Net.local_entrant_id())
+	if found.is_empty():   # joined while it was going on
+		_hud.say("Event over", "You are in the next one")
+		return
+	var mine: Dictionary = found[0]
 	if mine.status == SportEvent.OK:
 		_hud.say(Scoring.mark_text(event_id, mine.mark), "%d points.  Press Enter to go again" % mine.points)
 	else:
