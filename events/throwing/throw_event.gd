@@ -344,6 +344,8 @@ func _land(who: Thrower) -> void:
 		who.why = who.plan.why
 	who.enter(&"down")
 	_drop(who)
+	if who == _shown:
+		(_trail.mesh as ImmediateMesh).clear_surfaces()
 	_add_try(who, mark if who.why == "" else 0.0, ground.side_of(land))
 
 
@@ -512,11 +514,13 @@ func _aim(who: Thrower) -> void:
 		var t: float = who.t if who.phase == &"flight" else who.flight.time
 		var at := ThrowFlight.point_at(who.flight, t)
 		# Follow from behind, then settle beside the landing.
-		var share := smoothstep(0.12, 0.95, t / maxf(who.flight.time, 0.1))
+		var through: float = t / maxf(who.flight.time, 0.1)
+		var share := smoothstep(0.12, 0.95, through)
 		var reach := absf(land.z)
 		var beside := land + Vector3(2.2 + reach * 0.025, 1.7 + reach * 0.018, 5.0 + reach * 0.05)
 		var behind := Vector3(start.position).lerp(beside, share) + Vector3(0, sin(share * PI) * reach * 0.07, 0)
-		_view = {"position": behind, "look_at": at.lerp(land + Vector3(0, 0.6, 0), smoothstep(0.6, 1.0, t / maxf(who.flight.time, 0.1))), "fov": lerpf(start.fov, 46.0, share)}
+		_view = {"position": behind, "look_at": Vector3(start.look_at).lerp(at.lerp(land + Vector3(0, 0.6, 0), lerpf(0.3, 1.0, smoothstep(0.45, 1.0, through))), smoothstep(0.0, 0.2, through)),
+			"fov": lerpf(start.fov, 48.0, share)}
 	else:
 		_view = start
 

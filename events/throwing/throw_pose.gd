@@ -9,7 +9,7 @@ const REST := {"y": 0.95, "chest": Vector3.ZERO, "hip_l": Vector3(0, 0, -4), "hi
 const NECK := {"shoulder_r": Vector3(20, 0, 78), "elbow_r": Vector3(0, 0, 142)}
 const MOVES := {
 	&"shot_ready": [
-		[0.0, {"shoulder_l": Vector3(120, 0, -10), "elbow_l": Vector3(20, 0, 0)}],
+		[0.0, {"shoulder_l": Vector3(70, 0, -40), "elbow_l": Vector3(25, 0, 0)}],
 		[1.0, {"y": 0.72, "chest": Vector3(-62, 0, 0), "hip_r": Vector3(62, 0, 4), "knee_r": Vector3(-88, 0, 0), "hip_l": Vector3(-8, 0, -4), "knee_l": Vector3(-62, 0, 0),
 			"shoulder_l": Vector3(75, 0, -8), "elbow_l": Vector3(15, 0, 0)}]],
 	&"shot_glide": [

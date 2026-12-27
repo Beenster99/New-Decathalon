@@ -38,13 +38,14 @@ func build(first_arc: int, last_arc: int, every: int) -> void:
 		arc.material_override = _paint(Color(WHITE, 0.75))
 		add_child(arc)
 		for side: float in [-1.0, 1.0]:
-			var label := _text(str(metres), 0.009 + last_arc * 0.0002, WHITE)
-			label.position = spot(metres, side * (half_angle + 100.0 / (metres + 12.0))) + Vector3(0, 0.03, 0)
-			label.rotation_degrees.x = -62
-			label.position.y += 0.35 + last_arc * 0.008
+			var label := _text(str(metres), 0.0035 + last_arc * 0.00009, WHITE)
+			label.position = spot(metres, side * (half_angle + rad_to_deg((0.5 + last_arc * 0.012) / (metres + radius)))) + Vector3(0, 0.03, 0)
+			label.rotation_degrees.x = -30
+			label.position.y += 0.15 + last_arc * 0.004
+			add_child(label)
 	_lead_arc.material_override = _paint(GOLD)
 	add_child(_lead_arc)
-	_lead_label = _text("", 0.008 + last_arc * 0.00012, GOLD)
+	_lead_label = _text("", 0.0032 + last_arc * 0.00008, GOLD)
 	add_child(_lead_label)
 
 
@@ -86,10 +87,10 @@ func set_flag(entrant_id: int, land: Vector3, colour: Color, text := "") -> void
 		cloth.position = Vector3(cloth.mesh.size.y / 2.0, tall - cloth.mesh.size.x / 2.0, 0)
 		cloth.material_override = _paint(colour)
 		flag.add_child(cloth)
-		var label := _text("", 0.006, WHITE)
+		var label := _text("", 0.0035, WHITE)
 		label.name = "Text"
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		label.position.y = tall + 0.3
+		label.position.y = tall + 0.2
 		flag.add_child(label)
 		add_child(flag)
 		_flags[entrant_id] = flag
@@ -101,7 +102,7 @@ func set_lead(mark: float, text: String) -> void:
 	_lead_arc.mesh = _arc(mark, 0.07 + mark * 0.0012)
 	_lead_arc.position.y = 0.01
 	_lead_label.text = text
-	_lead_label.position = spot(mark, -half_angle * 0.6) + Vector3(0, 0.45, -0.1)
+	_lead_label.position = spot(mark, -half_angle * 0.6) + Vector3(0, 0.3, -0.1)
 
 
 func _arc(mark: float, wide: float) -> ArrayMesh:
