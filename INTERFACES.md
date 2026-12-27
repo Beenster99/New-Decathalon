@@ -71,9 +71,9 @@ Field events: each player has the pit or circle to themselves on their own scree
 
 In races `entrant_state` always has `d`, the metres covered: the display orders the runners by it. The option `gameplay/light_tapping` makes running ask for fewer taps, and `RunDrive` reads it.
 
-`moment(name, data)` tells cameras, sound and commentary what happened. In use: `gun`, `false_start {id}`, `finish {id, mark}`. Agreed for later: `marks`, `set`, `attempt_start {id, attempt}`, `take_off {id}`, `landing {id, mark, shown}`, `release {id}`, `foul {id, why, shown}` (`shown` is false when that attempt is not the one on screen), `plant {id}`, `arch {id}`, `reach {id}`, `raise {id, height}`, `clearance {id, height}`, `bar_down {id}`, `hurdle_down {id}`, `lead_change {id}`. Add new names here.
+`moment(name, data)` tells cameras, sound and commentary what happened. In use: `gun`, `false_start {id}`, `finish {id, mark}`. Agreed for later: `marks`, `set`, `attempt_start {id, attempt}`, `take_off {id}`, `landing {id, mark, shown}`, `release {id}`, `foul {id, why, shown}` (`shown` is false when that attempt is not the one on screen), `plant {id}`, `arch {id}`, `reach {id}`, `raise {id, height}`, `clearance {id, height}`, `bar_down {id}`, `hurdle_down {id}`, `lead_change {id}`, and in the 1500 m `bell` and `kick {id}`. `clearance` in the hurdles also carries `clean`. Add new names here.
 
-Moves for `Athlete.pose`: `stand`, `set`, `run`. Add new names here.
+Moves for `Athlete.pose`: `stand`, `set`, `run`; asked for by events when `Athlete.has_move(move)` says yes: `marks`, `dip`, `hurdle`, `stumble`, `tired_run`, `stand_start`, `lj_flight`, `lj_land`. Add new names here.
 
 A picture of a move must come from `progress`, never from a clock of its own, so that every computer draws the same step.
 
@@ -92,6 +92,8 @@ A picture of a move must come from `progress`, never from a clock of its own, so
 - `Rivals.mark()` in `core/` gives the mark a rival is good for. The event plays it out so that the athlete visibly runs, jumps or throws that mark, with its own small tactics on the way. It is the same on every computer; the host's list is official.
 - `Heats.plan()` splits races in lanes into heats of eight, with all players in the first. Other heats are shown as results, and may be watched. The 1500 m is one race for all, up to 28 athletes, which is the hardest moment for speed: use simpler models at a distance.
 - In field events rivals take attempts alongside the players and their marks arrive as they are made.
+
+Races: a false start holds the runner for 0.7 s after the gun. Whoever is still running at the limit gets `dnf`: 30 s, 100 s for the 400 m, 40 s for the hurdles, 480 s for the 1500 m. The 1500 m clock runs at twice real time, so checks on elapsed time must use `event.race_clock()`. `hud()` also gives `place`, `field`, `standing [{id, name, lane, gap}]`, and in the 1500 m `laps` and `kick_ready`. Meter ids: `speed`, `energy`, `jump`, `power`, `release`.
 
 ## Contest
 
