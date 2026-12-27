@@ -1,9 +1,10 @@
 class_name HighJump
 extends BarJump
 ## Run in, press to start the curve, press and hold to take off, let go for lift, and press again to arch over the bar.
-## In the event's own space the bar is above z = 0, the mat lies towards -Z, and the run comes in from the right.
+## In the event's own space the bar is above z = 0 and the mat lies towards -Z. The picture is seen from the side, so the
+## curve is kept as time, speed and the turn of the body, but not as a step towards or away from us.
 
-const START := Vector3(4.2, 0, 19.4)
+const START := Vector3(0, 0, 19.4)
 const TURN_AT := 12.0           ## metres run at the best moment to start the curve
 const TURN_SOONEST := 7.0       ## a press before this does nothing
 const TURN_LATEST := 15.0       ## after which the curve starts by itself
@@ -44,12 +45,19 @@ func build_venue() -> void:
 	bar = JumpBar.new(2.0, 2.7)
 	add_child(bar)
 	bar.set_up(opening(), true)
-	# Where the best curve begins.
-	JumpParts.box(self, Vector3(0.5, 0.01, 0.06), Vector3(START.x + 0.55, 0.012, START.z - TURN_AT), JumpParts.material(Color(1.0, 0.86, 0.45), 0.6, 0.5))
+	var spot := Node3D.new()
+	spot.position = Vector3(0, 0, START.z - TURN_AT)
+	add_child(spot)
+	Flat.of(spot, _paint_spot, -60)
+
+
+## Where the best curve begins: a strip of tape on the ground.
+func _paint_spot(on: Flat) -> void:
+	JumpInk.straight(on, on.at(Vector3(0.55, 0, 0)), on.at(Vector3(-0.55, 0, 0)), 0.09, FlatStyle.SUN, 6)
 
 
 func _seat(index: int) -> Vector3:
-	return Vector3(-5.2 - 1.1 * (index % 2), 0, 1.5 + 0.7 * index)
+	return Vector3(-4.2 - 1.0 * (index % 2), 0, 3.4 + 0.75 * index)
 
 
 # --- The run ---
@@ -65,7 +73,7 @@ static func spot_after(run: float, turned: float) -> Dictionary:
 	var radius := curve_radius(turned)
 	var angle := minf((run - turned) / radius, MOST_TURN)
 	var rest := run - turned - angle * radius
-	var pos := START + Vector3(-radius * (1.0 - cos(angle)) - rest * sin(angle), 0, -turned - radius * sin(angle) - rest * cos(angle))
+	var pos := START - Vector3(0, 0, turned + radius * sin(angle) + rest * cos(angle))
 	return {"pos": pos, "yaw": angle, "lean": 0.28 * smoothstep(0.0, 1.5, run - turned) * (1.0 - smoothstep(0.0, 1.0, rest))}
 
 
@@ -94,7 +102,7 @@ func run_step(j: Jumper) -> void:
 
 func too_late(j: Jumper) -> bool:
 	var pos: Vector3 = run_spot(j).pos
-	return pos.z < 0.4 or pos.x < -1.9
+	return pos.z < 0.4
 
 
 ## Whoever forgets to jump falls into the bar.
@@ -112,7 +120,7 @@ func launch(j: Jumper) -> Dictionary:
 	var heading: float = spot.yaw * 0.62
 	var up: float = 2.0 + 2.6 * j.plant_speed / BEST_SPEED * (0.45 + 0.55 * held) * curve
 	# What is not turned into lift carries on forwards, so the best take-off spot is the same for everybody.
-	var out := {"at": spot.pos, "yaw": spot.yaw, "arch": j.second, "up": up, "on": Vector3(-sin(heading), 0, -cos(heading)) * clampf(11.6 / up, 2.2, 4.5)}
+	var out := {"at": spot.pos, "yaw": spot.yaw, "arch": j.second, "up": up, "on": Vector3(0, 0, -cos(heading)) * clampf(11.6 / up, 2.2, 4.5)}
 	derive(out, j.height)
 	return out
 
@@ -124,8 +132,6 @@ func derive(f: Dictionary, height: float) -> void:
 	var beside: float = minf(_hips_at(f, f.cross - 0.13), _hips_at(f, f.cross + 0.13)) - height
 	var need := lerpf(NEED.x, NEED.y, f.quality)
 	f.spare = minf(over - need, beside - need + 0.1)
-	if absf(f.at.x + f.on.x * f.cross) > 1.8:
-		f.spare = minf(f.spare, -0.5)
 	var landing := TrackPlan.HIGH_JUMP_MAT_TOP + 0.2
 	f.end = _falls_to(f, landing)
 	if f.end < f.cross:   # came down in front of the bar
@@ -181,8 +187,6 @@ static func second_ideal_of(f: Dictionary) -> float:
 func advice(j: Jumper) -> String:
 	var f := j.flight
 	var away: float = f.at.z - TOE_Z
-	if absf(f.at.x + f.on.x * f.cross) > 1.8 and f.cross < NO_CROSSING:
-		return "Too far to the side. Start the curve later"
 	if away > 0.35:
 		return "Took off too far from the bar"
 	if away < -0.35:
@@ -222,12 +226,12 @@ func run_meters(j: Jumper) -> Array:
 	return [spot_meter("take_off", j.drive.distance, ideal_toe(j), 0.25, 0.25, "Take off", 7.0)]
 
 
-func camera() -> Dictionary:
+func view() -> Dictionary:
 	var j := shown
-	if j == null or j.phase == Jumper.Phase.CHOOSE:
-		return _seen_from(Vector3(-2.6, 1.9, 6.4), Vector3(0.3, 1.3, 0), 48.0)
-	var at := j.pivot.position
-	if not j.flight.is_empty():
-		return _seen_from(Vector3(-2.9, 1.75, 4.4), Vector3(0, 1.45, -0.6), 50.0)
-	var near := smoothstep(8.5, 2.0, at.z)
-	return _seen_from(Vector3(at.x + 1.7, 2.5, at.z + 6.0).lerp(Vector3(-2.9, 1.75, 4.6), near), Vector3(at.x - 0.6, 1.2, at.z - 4.0).lerp(Vector3(0.2, 1.35, -0.2), near), 50.0)
+	if j == null or j.phase in [Jumper.Phase.CHOOSE, Jumper.Phase.REST, Jumper.Phase.OVER]:
+		return _seen_at(Vector3(0, 0, 0.8), 12.5, Vector2(0.5, 0.7))
+	if not j.flight.is_empty() and j.phase >= Jumper.Phase.PLANT:
+		return _seen_at(Vector3(0, 0, -0.5), 11.0, Vector2(0.5, 0.7))
+	var z := j.pivot.position.z
+	var near := smoothstep(10.0, 2.0, z)
+	return _seen_at(Vector3(0, 0, lerpf(z, -0.2, near)), lerpf(16.0, 11.0, near), Vector2(lerpf(0.3, 0.52, near), 0.7))
