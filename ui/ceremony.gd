@@ -3,7 +3,7 @@ extends Node3D
 ## The podium on the straight after the last event. The three best are called up from third to first, each under the real
 ## flag of their nation. Drawn flat, facing us, with second on the left and third on the right.
 
-const PLACE := Vector3(-3.0, 0, -50.0)
+const PLACE := Vector3(-3.0, 0, -55.0)       ## between two distance boards
 const STEPS := [[0.0, 0.95], [-1.75, 0.65], [1.75, 0.42]]      ## for 1st, 2nd and 3rd: metres to the right, and height
 const CALLED_AT := [4.6, 2.8, 1.0]             ## seconds, for 1st, 2nd and 3rd
 const WIDE := 1.7                              ## of one step

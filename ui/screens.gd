@@ -216,6 +216,26 @@ func start_contest() -> void:
 	Net.start_event()
 
 
+func has_saved() -> bool:
+	return Net.get_state() == "offline" and Net.has_method("saved_contests") and not Net.call("saved_contests").is_empty()
+
+
+## Goes on where a saved contest stopped: alone at once, with friends from the lobby.
+func resume_contest(file: String) -> void:
+	var error: int = Net.host_session({"resume": file, "solo": true} if solo else {"resume": file})
+	if error != OK or Net.contest == null:
+		if Net.get_state() != "offline":
+			Net.leave_session()
+		message = "That contest could not be opened."
+		show_page("saved")
+		return
+	plan = {"rivals": Net.contest.rivals.size(), "difficulty": Net.contest.difficulty, "seed": Net.contest.contest_seed, "events": Array(Net.contest.events)}
+	if solo:
+		Net.start_event()
+	else:
+		show_page("lobby")
+
+
 func next_event() -> void:
 	Net.start_event()
 
@@ -237,7 +257,7 @@ func leave(to := "title") -> void:
 func _on_state(state: String) -> void:
 	match state:
 		"offline":
-			if not _leaving and _name not in ["title", "setup", "join", "options", "check"]:
+			if not _leaving and _name not in ["title", "setup", "saved", "join", "options", "check"]:
 				_event = null
 				Audio.leave()
 				if message == "":

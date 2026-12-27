@@ -29,6 +29,12 @@ func test_equal_marks_share_a_place() -> String:
 	return "" if ranks == ["1", "2", "2", ""] and rows[3].cells[0] == "False start" and rows[1].mine else "Ranks %s, last %s" % [ranks, rows[3].cells]
 
 
+func test_saved_contest_reads_well() -> String:
+	var page: GDScript = load("res://ui/screens/saved.gd")
+	var title: String = page.title_of({"events": Array(Scoring.ORDER), "events_done": 4})
+	return "" if title == "Decathlon, 4 of 10 done" and page.when_text(0).contains("1970") == false and page.when_text(86400 * 40).begins_with("on ") else title
+
+
 func test_settings_survive_a_bad_file() -> String:
 	var path := "user://test_settings.cfg"
 	var file := ConfigFile.new()
@@ -46,7 +52,7 @@ func test_settings_survive_a_bad_file() -> String:
 
 func test_every_page_opens() -> String:
 	var screens := await _screens()
-	for page: String in ["title", "setup", "help", "options", "credits", "join", "check"]:
+	for page: String in ["title", "setup", "help", "options", "credits", "saved", "join", "check"]:
 		screens.show_page(page)
 		await screens.get_tree().process_frame
 		if screens.page_name() != page or screens.get_viewport().gui_get_focus_owner() == null:

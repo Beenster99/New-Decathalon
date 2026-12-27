@@ -6,6 +6,7 @@ var _code: Label
 var _link: Label
 var _plan: Label
 var _go: LaneButton
+var _start := ""               ## what the host's first button says when all are ready
 var _ready_now := false
 var _shown_code := ""
 var _notice: Label
@@ -29,11 +30,14 @@ func build() -> void:
 	column.add_child(_plan)
 	gap(column, 22)
 	if host:
-		_go = lane(column, "Start the contest", screens.start_contest, 0, 48)
+		var begun: bool = Net.contest != null
+		_start = "Go on with the contest" if begun else "Start the contest"
+		_go = lane(column, _start, screens.next_event if begun else screens.start_contest, 0, 48)
 		lane(column, "Copy the room code", _copy.bind(false), 0, 34)
 		if Net.has_method("get_host_link"):
 			lane(column, "Copy the long code", _copy.bind(true), 0, 34)
-		lane(column, "Change the contest", func() -> void: screens.show_page("setup"), 0, 34)
+		if not begun:
+			lane(column, "Change the contest", func() -> void: screens.show_page("setup"), 0, 34)
 	else:
 		_go = lane(column, "I'm ready", _toggle_ready, 0, 48)
 	lane(column, "Leave", screens.leave, 0, 34)
@@ -89,13 +93,15 @@ func _refresh() -> void:
 	if not Net.is_host() and Net.has_method("get_options"):
 		plan = Net.call("get_options")
 	_plan.text = describe(plan)
+	if Net.contest != null and not Net.contest.done.is_empty():
+		_plan.text += "\n%d of %d events done. Next: %s" % [Net.contest.done.size(), Net.contest.events.size(), Look.event_name(Net.contest.current_event())]
 	if _code != null:
 		_shown_code = str(Net.call("get_join_code")) if Net.has_method("get_join_code") else ""
 		_code.text = _shown_code if _shown_code != "" else "One moment"
 		if Net.has_method("get_host_link"):
 			_link.text = Net.call("get_host_link").get("text", "")
 		var waiting := seats.filter(func(s: Dictionary) -> bool: return s.connected and not s.is_host and not s.ready).size()
-		_go.text = "Start the contest" if waiting == 0 else "Start without waiting for %d" % waiting
+		_go.text = _start if waiting == 0 else "Start without waiting for %d" % waiting
 		_go.queue_redraw()
 	if _out != null:
 		var guests := seats.filter(func(s: Dictionary) -> bool: return not s.is_host)
