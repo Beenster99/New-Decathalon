@@ -164,7 +164,7 @@ func flight_drawn(j: Jumper, t: float) -> void:
 	var f := j.flight
 	if t <= f.off:
 		# It takes a moment for the push to bow it.
-		_pole.draw(FOOT, hand_now, lerpf(minf(f.length, hand_now.distance_to(FOOT)), f.length, smoothstep(0.0, 0.3, t)))
+		_pole.draw(FOOT, hand_now, lerpf(minf(f.length, hand_now.distance_to(FOOT)), f.length, pow(smoothstep(0.0, 0.4, t), 2.0)))
 		return
 	var hand: Vector3 = _on_pole(f, f.off).hand - FOOT
 	var angle := maxf(atan2(hand.y, hand.z) - 0.9 * pow(t - f.off, 2.0), 0.06)
@@ -210,14 +210,27 @@ func run_meters(j: Jumper) -> Array:
 	return [spot_meter("plant", j.drive.distance, ideal_toe(j), 0.35, 0.35, "Plant")]
 
 
-func camera() -> Dictionary:
+## The picture always holds the athlete and the bar, and rises with the vault.
+func view() -> Dictionary:
 	var j := shown
-	if j == null or j.phase == Jumper.Phase.CHOOSE:
-		return _seen_from(Vector3(6.5, 2.0, 8.5), Vector3(0, maxf(2.2, bar.height * 0.62), 0), 58.0)
-	var at := j.pivot.position
-	if not j.flight.is_empty():
+	if j == null or j.phase in [Jumper.Phase.CHOOSE, Jumper.Phase.REST, Jumper.Phase.OVER]:
+		return _framed(-0.6, bar.height + 0.9, 1.5, 0.5, 13.0)
+	if not j.flight.is_empty() and j.phase >= Jumper.Phase.PLANT:
 		var t := minf(_flight_time(j, clock_s), j.flight.end)
 		var hips: Vector3 = body(j.flight, t).hips
-		return _seen_from(Vector3(7.6, 2.4 + hips.y * 0.28, 4.0), Vector3(0, 0.9 + hips.y * 0.62, lerpf(0.4, hips.z, 0.55)), 51.0)
-	var near := smoothstep(9.0, 4.0, at.z)
-	return _seen_from(Vector3(3.4, 2.3, at.z + 5.4).lerp(Vector3(7.6, 2.7, 5.0), near), Vector3(0, 1.4, at.z - 4.0).lerp(Vector3(0, 1.6, 1.6), near), 54.0)
+		var low := clampf(hips.y - 1.7, -0.6, maxf(bar.height - 1.4, -0.6))
+		var high := maxf(hips.y + 1.3, bar.height + 0.9)
+		return _framed(low, high, lerpf(hips.z, 0.3, 0.55), 0.5, 11.0)
+	var z := j.pivot.position.z
+	var near := smoothstep(16.0, 5.0, z)
+	var run := _seen_at(Vector3(0, 0, z), 17.5, Vector2(0.26, 0.74))
+	var at_box := _framed(-0.6, bar.height + 0.9, 2.0, 0.5, 13.0)
+	return {"look_at": run.look_at.lerp(at_box.look_at, near), "width": lerpf(run.width, at_box.width, near), "anchor": run.anchor.lerp(at_box.anchor, near), "course": &"straight"}
+
+
+## A view that shows these heights between the title above and the meters below.
+func _framed(low: float, high: float, z: float, along: float, least: float) -> Dictionary:
+	const TOP := 0.17
+	const BOTTOM := 0.86
+	var width := maxf((high - low) / (BOTTOM - TOP) * 16.0 / 9.0, least)
+	return _seen_at(Vector3(0, low, z), width, Vector2(along, BOTTOM))

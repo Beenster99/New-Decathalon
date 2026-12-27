@@ -16,10 +16,10 @@ const REACH_BEFORE := 0.18       ## the best second press comes this long before
 const G := 9.81
 const PIT_END := 10.8
 
-var _spray: CPUParticles3D
-var _dent: MeshInstance3D
-var _best_line: MeshInstance3D
-var _lead_line: MeshInstance3D
+var _burst: SandBurst
+var _dent: Node3D
+var _mine: MarkFlag
+var _lead: MarkFlag
 
 
 func event_id() -> String: return "long_jump"
@@ -156,64 +156,44 @@ func settle_rivals(all: bool) -> void:
 # --- Drawing ---
 
 func build_venue() -> void:
-	_spray = CPUParticles3D.new()
-	_spray.emitting = false
-	_spray.one_shot = true
-	_spray.amount = 160
-	_spray.lifetime = 0.9
-	_spray.explosiveness = 0.95
-	_spray.direction = Vector3(0, 0.8, -1)
-	_spray.spread = 42.0
-	_spray.initial_velocity_min = 1.2
-	_spray.initial_velocity_max = 4.6
-	_spray.gravity = Vector3(0, -9.81, 0)
-	_spray.scale_amount_min = 0.4
-	_spray.scale_amount_max = 1.3
-	_spray.mesh = SphereMesh.new()
-	_spray.mesh.radius = 0.014
-	_spray.mesh.height = 0.028
-	_spray.mesh.radial_segments = 6
-	_spray.mesh.rings = 3
-	_spray.mesh.material = JumpParts.material(Color(0.88, 0.78, 0.56))
-	add_child(_spray)
-	_dent = MeshInstance3D.new()
-	_dent.mesh = CylinderMesh.new()
-	_dent.mesh.top_radius = 0.3
-	_dent.mesh.bottom_radius = 0.3
-	_dent.mesh.height = 0.006
-	_dent.material_override = JumpParts.material(Color(0.62, 0.5, 0.31))
+	_lead = MarkFlag.new(FlatStyle.LINE, 1.35)
+	_mine = MarkFlag.new(FlatStyle.SUN, 0.95)
+	_dent = Node3D.new()
+	_burst = SandBurst.new()
+	for part: Node3D in [_lead, _mine, _dent, _burst]:
+		add_child(part)
 	_dent.visible = false
-	add_child(_dent)
-	_best_line = _line(Color(1.0, 0.55, 0.15))
-	_lead_line = _line(Color(0.35, 0.8, 1.0))
+	Flat.of(_dent, _paint_dent, -36)
 
 
-func _line(colour: Color) -> MeshInstance3D:
-	var out := JumpParts.box(self, Vector3(3.0, 0.012, 0.035), Vector3.ZERO, JumpParts.material(colour, 0.6, 1.0))
-	out.visible = false
-	return out
+## Heels first, then the body: two hollows with a little wall of sand beyond them.
+func _paint_dent(on: Flat) -> void:
+	JumpInk.shape(on, JumpInk.patch(on, Vector3(0, 0, -0.3), 0.46, 0.42, 4), FlatStyle.light(FlatStyle.SAND), 0.6)
+	JumpInk.shape(on, JumpInk.patch(on, Vector3(0, 0, -0.27), 0.33, 0.29, 9), FlatStyle.shade(FlatStyle.SAND), 0.6)
+	on.draw_colored_polygon(JumpInk.patch(on, Vector3(-0.04, 0, -0.33), 0.2, 0.15, 2), FlatStyle.shade(FlatStyle.shade(FlatStyle.SAND)))
 
 
 func _mark_sand(mark: float) -> void:
 	if mark < 2.0 or mark > PIT_END:
 		return
-	_dent.position = Vector3(0, 0.012, -mark - 0.28)
-	_dent.scale = Vector3(0.75, 1, 1.0)
+	_dent.position = Vector3(0, 0, -mark)
 	_dent.visible = true
-	_spray.position = Vector3(0, 0.05, -mark)
-	_spray.restart()
+	_burst.start(Vector3(0, 0, -mark))
 
 
-## Orange is your best, blue the best of anybody else.
+## Yellow is your best, white the best of anybody else.
 func _move_lines() -> void:
 	var lead := 0.0
 	for j: Jumper in jumpers.values():
 		if j != focus:
 			lead = maxf(lead, j.best())
-	var mine := focus.best() if focus != null else 0.0
-	for pair: Array in [[_best_line, mine], [_lead_line, lead]]:
-		pair[0].visible = pair[1] > 2.0
-		pair[0].position = Vector3(0, 0.012, -pair[1])
+	_lead.put(lead)
+	_mine.put(focus.best() if focus != null else 0.0)
+
+
+func advance(delta: float) -> void:
+	super(delta)
+	_burst.step(delta)
 
 
 # --- Screen ---
@@ -236,16 +216,17 @@ func hold_text(j: Jumper) -> String:
 	return "%d°" % roundi(rad_to_deg(j.flight.a))
 
 
-func camera() -> Dictionary:
+## Well ahead of the runner, then closer for the board, the flight and the landing.
+func view() -> Dictionary:
 	var j := shown
-	if j == null:
-		return _seen_from(Vector3(8, 3, 2), Vector3(0, 0.8, -5), 50.0)
-	var z := j.pivot.position.z
-	if not j.flight.is_empty():
-		z = body(j.flight, minf(_flight_time(j, clock_s), j.flight.end)).hips.z
+	if j == null or j.phase in [Jumper.Phase.REST, Jumper.Phase.OVER]:
+		return _seen_at(Vector3(0, 0, -3), 15.0, Vector2(0.5, 0.72))
+	if not j.flight.is_empty() and j.phase >= Jumper.Phase.PLANT:
+		var t := minf(_flight_time(j, clock_s), j.flight.end)
+		var hips: Vector3 = body(j.flight, t).hips
 		if j.phase == Jumper.Phase.DOWN:
-			return _seen_from(Vector3(4.2, 1.7, z - 2.6), Vector3(0, 0.55, z - 0.2), 46.0)
-		return _seen_from(Vector3(6.2, 1.5, z - 0.8), Vector3(0, 1.15, z - 0.9), 50.0)
-	# From behind the shoulder on the run to square on at the board.
-	var near := smoothstep(16.0, 2.0, z)
-	return _seen_from(Vector3(lerpf(3.0, 6.2, near), lerpf(2.1, 1.5, near), z + lerpf(4.6, -0.8, near)), Vector3(0, 1.1, z - lerpf(4.0, 0.9, near)), 50.0)
+			return _seen_at(Vector3(0, 0, hips.z - 0.4), 9.0, Vector2(0.46, 0.72))
+		return _seen_at(Vector3(0, 0, hips.z), 11.5, Vector2(0.42, 0.72))
+	var z := j.pivot.position.z
+	var near := smoothstep(13.0, 1.0, z)
+	return _seen_at(Vector3(0, 0, z), lerpf(17.5, 11.5, near), Vector2(lerpf(0.3, 0.42, near), 0.72))

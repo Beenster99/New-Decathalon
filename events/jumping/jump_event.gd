@@ -478,7 +478,7 @@ static func _look(from: Dictionary) -> Dictionary:
 	return out
 
 
-## Two rows beside the runway, facing it.
+## Two rows on the far side of the runway, facing it.
 func _seat(index: int) -> Vector3:
 	return Vector3(-4.1 - 1.2 * (index % 2), 0, 3.0 + 0.75 * index)
 
@@ -608,6 +608,6 @@ static func spot_meter(id: String, run: float, spot: float, slack_before: float,
 		"good_to": (spot + slack_after - from) / span, "text": text}
 
 
-## A camera in the event's own space, turned to the stadium's.
-func _seen_from(from: Vector3, at: Vector3, fov: float) -> Dictionary:
-	return {"position": transform * from, "look_at": transform * at, "fov": fov}
+## A view in the event's own space. at is the place that anchor means.
+func _seen_at(at: Vector3, width: float, anchor: Vector2) -> Dictionary:
+	return {"look_at": transform * at, "width": width, "anchor": anchor, "course": &"straight"}
