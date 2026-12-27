@@ -37,9 +37,9 @@ func _paint() -> void:
 	var points := PackedVector2Array()
 	for place in _places:
 		points.append(FlatView.now.point(place))
-	var broad := clampf(px(0.09), 7.0, 14.0)
+	var broad := clampf(px(0.09), 10.0, 15.0)
 	for coat in 2:
 		for i in range(1, points.size()):
 			var share := float(i) / points.size()
-			var thick := broad * share + (4.0 if coat == 0 else 0.0)
-			draw_line(points[i - 1], points[i], Color(FlatStyle.INK, 0.8 * share) if coat == 0 else Color(FlatStyle.LINE.lerp(FlatStyle.SUN, share), minf(share * 1.6, 1.0)), thick)
+			var thick := broad * (0.25 + 0.75 * share) + (7.0 if coat == 0 else 0.0)
+			draw_line(points[i - 1], points[i], Color(FlatStyle.INK, minf(share * 1.6, 1.0)) if coat == 0 else Color(FlatStyle.LINE.lerp(FlatStyle.SUN, share), minf(share * 2.5, 1.0)), thick)

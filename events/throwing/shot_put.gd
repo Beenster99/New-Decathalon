@@ -1,11 +1,11 @@
 class_name ShotPut
 extends ThrowEvent
-## Tap the two keys in turn to build power, press Space to drive across the circle, and let go as the arm reaches up.
+## Tap the two step buttons in turn to build power, hold action to drive across the circle, and let go as the arm reaches up.
 ## Letting go early is flat and weak, late is high and weak, and very late steps over the stop board.
 
 const RADIUS := 1.0675
-const BEST_AT_S := 0.8            ## after Space goes down
-const TOO_LATE_S := 1.12
+const BEST_AT_S := 0.8            ## after action goes down
+const TOO_LATE_S := 1.16
 const BEST_LIFT := 39.0
 const LIFT_RATE := 85.0           ## degrees a second round the best moment
 const WEAKEST := 7.4              ## metres a second at no power
@@ -49,15 +49,15 @@ func _action_up(who: Thrower, at_s: float) -> void:
 	if who.phase != &"go":
 		return
 	var t := _when(who, at_s)
-	_let_go(who, speed_for(who.power, t), lift_for(t), (1.0 - who.drive.evenness) * 14.0 + (t - BEST_AT_S) * -22.0, RELEASE_AT, clock_s - at_s)
+	_let_go(who, speed_for(who.power, t), lift_for(t), (1.0 - who.drive.evenness) * 14.0 + off_by(t, BEST_AT_S) * -22.0, RELEASE_AT, clock_s - at_s)
 
 
 static func lift_for(t: float) -> float:
-	return clampf(BEST_LIFT + (t - BEST_AT_S) * LIFT_RATE, 4.0, 62.0)
+	return clampf(BEST_LIFT + off_by(t, BEST_AT_S) * LIFT_RATE, 4.0, 62.0)
 
 
 static func speed_for(power: float, t: float) -> float:
-	var miss := clampf(absf(t - BEST_AT_S) / 0.35, 0.0, 1.0)
+	var miss := clampf(absf(off_by(t, BEST_AT_S)) / 0.35, 0.0, 1.0)
 	return lerpf(WEAKEST, STRONGEST, power) * (1.0 - 0.35 * pow(miss, 1.5))
 
 
@@ -123,11 +123,11 @@ func _tell(who: Thrower) -> Dictionary:
 	match who.phase:
 		&"ready":
 			return {"title": "Shot put" if who.attempt <= 1 else "Attempt %d" % who.attempt,
-				"hint": "Tap Left and Right in turn to build power", "meters": [power]}
+				"hint": "Tap {step_left} {step_right} in turn to build power", "meters": [power]}
 		&"build":
-			return {"title": "", "hint": "Hold Space to drive.  Let go as your arm reaches up", "meters": [power]}
+			return {"title": "", "hint": "Hold {action} to drive.  Let go as your arm reaches up", "meters": [power]}
 		&"go":
-			return {"title": "", "hint": "Let go!" if who.t > BEST_AT_S - 0.12 else "", "meters": [
-				{"id": "release", "value": clampf(who.t / TOO_LATE_S, 0.0, 1.0), "good_from": (BEST_AT_S - 0.07) / TOO_LATE_S,
-				"good_to": (BEST_AT_S + 0.07) / TOO_LATE_S, "text": "Release"}, power]}
+			return {"title": "", "hint": "Let go!" if who.t > BEST_AT_S - 0.2 else "", "meters": [
+				{"id": "release", "value": clampf(who.t / TOO_LATE_S, 0.0, 1.0), "good_from": (BEST_AT_S - 0.06) / TOO_LATE_S,
+				"good_to": (BEST_AT_S + 0.09) / TOO_LATE_S, "text": "Release"}, power]}
 	return {"title": ""}

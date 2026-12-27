@@ -248,13 +248,16 @@ static func turn(release_at: float, held := Discus.BEST_HOLD_S, rate := 1.0) -> 
 func test_discus_direction_and_steps() -> String:
 	var clean := turn(Discus.BEST_AT_S)
 	var late := turn(Discus.BEST_AT_S + 0.08)
-	var wide := turn(Discus.BEST_AT_S + 0.15)
+	var wide := turn(Discus.BEST_AT_S + 0.18)
 	var net := turn(Discus.BEST_AT_S - 0.35)
 	var never := turn(Discus.TOO_LATE_S + 0.2)
 	var flat := turn(Discus.BEST_AT_S, 0.05)
 	var rushed := turn(Discus.BEST_AT_S, Discus.BEST_HOLD_S, 0.85)
-	if clean.get("status") != "ok" or late.get("status") != "ok" or late.mark >= clean.mark or late.side > -8.0:
+	if clean.get("status") != "ok" or late.get("status") != "ok" or late.mark >= clean.mark or late.side > -4.0:
 		return "a clean throw gives %s and a late one %s" % [clean, late]
+	var pad := turn(Discus.BEST_AT_S + 0.04)          # a pad's lag costs only what the longer lift does
+	if pad.side != clean.side or pad.mark < clean.mark * 0.97:
+		return "clean %s, 0.04 s late %s" % [clean, pad]
 	if wide.get("why") != "sector" or net.get("why") != "cage" or never.get("why") != "step":
 		return "wide %s, early %s, never %s" % [wide, net, never]
 	if flat.mark > clean.mark * 0.8 or rushed.mark > clean.mark * 0.9:
@@ -266,6 +269,24 @@ func test_discus_direction_and_steps() -> String:
 	keys.append_array([[2.4, &"action", true], [Discus.BEST_AT_S, &"action", false]])
 	var hammered := attempt_by_hand("discus", keys)
 	return "" if hammered.mark < clean.mark * 0.8 else "hammering gives %.1f against %.1f" % [hammered.mark, clean.mark]
+
+
+## A foot over the line is forgiven for as long as a pad may lag, and measured from the line.
+func test_javelin_line_forgives_a_late_pad() -> String:
+	var event := make("javelin", field(0))
+	var out := {}
+	event.attempt_ended.connect(func(_who: int, attempt: Dictionary) -> void: out.merge(attempt))
+	while event.clock_s < 20.0 and out.is_empty():
+		var me := event._mine
+		if me.phase in [&"ready", &"build"] and me.way < 26.0:
+			event._auto_taps(me, 8.0)
+		elif me.phase == &"build":
+			event.press(1, &"action", event.clock_s)
+		elif me.phase == &"go" and me.way >= Javelin.START_M:
+			event.release(1, &"action", event.clock_s)
+		event.advance(1.0 / 120.0)
+	event.queue_free()
+	return "" if out.get("status") == "ok" else str(out)
 
 
 func test_javelin_line_and_angle() -> String:
