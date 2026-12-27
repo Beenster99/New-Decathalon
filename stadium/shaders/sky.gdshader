@@ -19,7 +19,7 @@ float clouds(vec2 p) {
 void sky() {
 	vec3 d = EYEDIR;
 	float up = max(d.y, 0.0);
-	vec3 colour = mix(horizon, top, pow(up, 0.42));
+	vec3 colour = mix(horizon, top, pow(up, 0.36));
 	vec3 sun = LIGHT0_ENABLED ? LIGHT0_DIRECTION : vec3(0.0, -1.0, 0.0);
 	float near_sun = max(dot(d, sun), 0.0);
 	colour += sun_glow * (pow(near_sun, 6.0) * 0.18 + pow(near_sun, 90.0) * 0.5);

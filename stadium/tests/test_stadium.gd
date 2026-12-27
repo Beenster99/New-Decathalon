@@ -13,7 +13,7 @@ func test_it_builds_quickly_and_is_full() -> String:
 	var took := Time.get_ticks_msec() - before
 	var people := 0
 	for node in stadium.crowd.get_children():
-		if node.visibility_range_end > 0.0:
+		if node is MultiMeshInstance3D and node.visibility_range_end == Crowd.NEAR_M:
 			people += node.multimesh.instance_count
 	var seats := stadium.bowl.seats.size()
 	stadium.free()
@@ -85,3 +85,30 @@ func test_the_crowd_reacts() -> String:
 	var after: float = stadium.crowd._material.get_shader_parameter("excitement")
 	stadium.free()
 	return "" if up > 0.9 and after < 0.3 else "excitement went to %.2f and back to %.2f" % [up, after]
+
+
+func test_time_and_weather() -> String:
+	var stadium := _open()
+	var problem := ""
+	for event_id: String in Daylight.EVENT_TIMES:
+		stadium._on_event_starting(event_id, {"seed": 4})
+		if stadium.daylight.time != Daylight.EVENT_TIMES[event_id]:
+			problem = "%s is held at %s" % [event_id, stadium.daylight.time]
+		var light := 0.0
+		for node in stadium.daylight.get_children():
+			if node is DirectionalLight3D and node.visible:
+				light += node.light_energy
+		if light + (stadium.get_node("Sun") as DirectionalLight3D).light_energy < 1.0:
+			problem = "%s is held in the dark" % event_id
+	for level in 3:
+		stadium.set_quality(level)
+	stadium.free()
+	for event_id: String in Scoring.ORDER:
+		if not Daylight.EVENT_TIMES.has(event_id):
+			return "%s has no time of day" % event_id
+	var wet := 0
+	for i in 1000:
+		if Weather.pick(i, "discus") != Weather.pick(i, "discus"):
+			return "friends would see different weather"
+		wet += 1 if Weather.pick(i, "discus")[1] > 0.0 else 0
+	return problem if problem != "" else ("" if wet > 120 and wet < 280 else "it rains %d times in 1000" % wet)

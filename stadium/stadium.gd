@@ -3,6 +3,9 @@ extends Node3D
 ## The stadium, built from TrackPlan when the game starts. Others may use:
 ##   get_tree().get_first_node_in_group("stadium")
 ##   show_on_screen(title, rows)   words on the big screen
+##   set_time(name)                 morning, day, golden, dusk or night. Each event sets its own when it starts
+##   set_weather(grey, rain)        each 0 to 1; only for the eye and ear. Tells Audio.cue(&"rain", {level})
+##   set_quality(level)             0 for old computers, 1 usual, 2 best
 ##   crowd.excite(level, seconds), crowd.start_wave()
 ## The crowd also reacts by itself to the moments that every event sends to Audio.cue().
 
@@ -14,6 +17,8 @@ var bowl := Bowl.new()
 var crowd := Crowd.new()
 var trackside := Trackside.new()
 var scenery := Scenery.new()
+var daylight := Daylight.new()
+var weather := Weather.new()
 var _ground := ShaderMaterial.new()
 
 
@@ -25,17 +30,56 @@ func _ready() -> void:
 	bowl.build()
 	trackside.build()
 	scenery.build()
-	crowd.build(bowl.seats, bowl.stations.size())
+	crowd.build(bowl.seats, bowl.flag_places())
+	add_child(daylight)
+	daylight.build(self, bowl.light_places())
+	add_child(weather)
+	set_time(&"morning")
 	_walls()
 	show_on_screen(str(ProjectSettings.get_setting("application/config/name")).to_upper(), ["Welcome"])
 	Audio.cued.connect(_on_cue)
+	Net.event_starting.connect(_on_event_starting)
 
 
 func show_on_screen(title: String, rows: Array = []) -> void:
 	trackside.board.show_words(title, rows)
 
 
+func set_time(time: StringName) -> void:
+	daylight.set_time(time)
+
+
+func set_quality(level: int) -> void:
+	var env := ($WorldEnvironment as WorldEnvironment).environment
+	env.ssao_enabled = level > 0
+	env.glow_enabled = level > 0
+	crowd.set_share([0.55, 1.0, 1.0][level])
+	($Sun as DirectionalLight3D).directional_shadow_max_distance = [60.0, 170.0, 220.0][level]
+	($Sun as DirectionalLight3D).directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if level == 0 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	daylight.set_quality(level)
+
+
+func set_weather(grey: float, rain: float) -> void:
+	daylight.set_grey(grey)
+	weather.set_level(rain)
+	crowd.set_rain(rain)
+	_ground.set_shader_parameter("wetness", clampf(rain * 1.6, 0.0, 1.0))
+	Audio.cue(&"rain", {"level": rain})
+
+
+func set_rain(rain: float) -> void:
+	set_weather(clampf(rain * 1.4, 0.0, 1.0), rain)
+
+
+func _on_event_starting(event_id: String, options: Dictionary) -> void:
+	set_time(Daylight.EVENT_TIMES.get(event_id, &"day"))
+	var sky := Weather.pick(int(options.get("seed", 0)), event_id)
+	set_weather(sky[0], sky[1])
+
+
 func _on_cue(cue: StringName, _data: Dictionary) -> void:
+	if cue == &"attempt_start":
+		crowd.clap(9.0)
 	if REACTIONS.has(cue):
 		crowd.excite(REACTIONS[cue][0], REACTIONS[cue][1])
 

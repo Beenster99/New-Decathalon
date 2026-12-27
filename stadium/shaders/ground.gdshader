@@ -177,10 +177,10 @@ void fragment() {
 		vec3 bumped = normalize(vec3((h0 - hx) / e * strength, 1.0, (h0 - hz) / e * strength));
 		NORMAL = normalize((VIEW_MATRIX * vec4(bumped, 0.0)).xyz);
 	}
-	float puddles = smoothstep(0.52, 0.62, far.a) * is_rubber;
+	float puddles = smoothstep(0.50, 0.85, far.a * 0.7 + texture(detail, p * 0.13).a * 0.3) * is_rubber;
 	colour *= mix(1.0, 0.62, wetness * max(is_rubber, 0.5));
 	ALBEDO = colour;
-	ROUGHNESS = mix(mix(roughness, 0.82, is_rubber), mix(0.4, 0.06, puddles), wetness * is_rubber);
+	ROUGHNESS = mix(mix(roughness, 0.82, is_rubber), mix(0.42, 0.14, puddles), wetness * is_rubber);
 	SPECULAR = mix(0.25, 0.4, is_rubber);
 	if (box(p, vault.xy - vec2(0.3, 0.0), vault.xy + vec2(0.3, 1.0)) > 0.5) {
 		discard;    // the vault box is a hole
