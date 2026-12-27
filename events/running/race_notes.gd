@@ -65,7 +65,7 @@ func _draw() -> void:
 		_was[key] = lerpf(_was.get(key, y), y, 0.08)
 		y = _was[key]
 		if key == "ahead" and absf(y - taken) < TALL + GAP:
-			y = taken + TALL + GAP
+			y = taken - TALL - GAP   # upwards, clear of the runners
 		if key == "leader":
 			taken = y
 		_slip(runner, absf(runner.distance - me.distance), key, y, wide)

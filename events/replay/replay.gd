@@ -179,8 +179,8 @@ func _know(node: Node) -> void:
 
 
 func _know_one(node: Node) -> void:
-	# Bones carry their attachments along, and shapes follow their body.
-	if node is Node3D and not (node is BoneAttachment3D or node is CollisionShape3D or node.has_meta(&"not_in_replay")):
+	# Shapes follow their body.
+	if node is Node3D and not (node is CollisionShape3D or node.has_meta(&"not_in_replay")):
 		_tracks[node] = Track.new()
 
 
@@ -323,25 +323,15 @@ func _live_only(shown: bool) -> void:
 
 
 static func _place_of(node: Node3D) -> Variant:
-	if node.has_method(&"shape"):
-		return [node.transform] + node.call(&"shape")
-	if node is Skeleton3D:
-		var out := []
-		for i in node.get_bone_count():
-			out.append(node.get_bone_pose(i))
-		return out
-	return node.transform
+	return [node.transform] + node.call(&"shape") if node.has_method(&"shape") else node.transform
 
 
 static func _put(node: Node3D, place: Variant) -> void:
-	if node.has_method(&"show_shape"):
+	if place is Transform3D:
+		node.transform = place
+	else:
 		node.transform = place[0]
 		node.call(&"show_shape", place.slice(1))
-	elif node is Skeleton3D:
-		for i in place.size():
-			node.set_bone_pose(i, place[i])
-	else:
-		node.transform = place
 
 
 func _implement() -> Node3D:
