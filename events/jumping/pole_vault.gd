@@ -28,7 +28,7 @@ func venue_transform() -> Transform3D: return TrackPlan.POLE_VAULT
 func top_speed() -> float: return 10.3
 func run_length() -> float: return 40.0
 func ideal_toe(_j: Jumper) -> float: return run_length() - TOE_Z
-func run_move() -> StringName: return &"pv_run"
+func run_move() -> StringName: return &"run"   # pv_run once the athletes have it
 func too_late(j: Jumper) -> bool: return j.drive.distance > run_length() - TOE_LATEST
 func hold_ideal() -> float: return 0.4
 func hold_most() -> float: return 0.75
