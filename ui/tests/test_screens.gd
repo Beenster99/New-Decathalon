@@ -46,7 +46,7 @@ func test_settings_survive_a_bad_file() -> String:
 
 func test_every_page_opens() -> String:
 	var screens := await _screens()
-	for page: String in ["title", "setup", "options", "join", "check"]:
+	for page: String in ["title", "setup", "help", "options", "credits", "join", "check"]:
 		screens.show_page(page)
 		await screens.get_tree().process_frame
 		if screens.page_name() != page or screens.get_viewport().gui_get_focus_owner() == null:
@@ -86,6 +86,10 @@ func _play(screens: Screens) -> String:
 		screens.show_page("pause")
 		if screens.playing() or not screens.get_tree().paused:
 			return "The pause does not hold the event"
+		await _press(screens, "How to play")
+		if not screens.get_tree().paused:
+			return "Help does not hold the event"
+		await _press(screens, "Back")
 		await _press(screens, "Carry on")
 		if not screens.playing() or screens.get_tree().paused:
 			return "Carrying on does not"
