@@ -1,5 +1,5 @@
 #!/bin/bash
-# tools/shot.sh out.png [seconds] [extra game args]. Forward+ on software Vulkan: slow but true to the real look.
+# tools/shot.sh out.png [seconds] [extra game args]. The real renderer on software Vulkan.
 # SIZE=640x360 tools/shot.sh ... is quicker for a rough look.
 # Needs once: apt-get update && apt-get install -y mesa-vulkan-drivers
 cd "$(dirname "$0")/.." || exit 1

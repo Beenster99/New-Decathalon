@@ -81,9 +81,11 @@ func autoplay(_entrant_id: int, _skill := 0.7) -> void:
 	pass
 
 
-## Where the camera belongs now: {position, look_at, fov}.
-func camera() -> Dictionary:
-	return {"position": Vector3(0, 2, 5), "look_at": Vector3.ZERO, "fov": 50.0}
+## What the picture should show now, seen from the side: {look_at, width, anchor, course, cut}. look_at is a world place, width is
+## how many metres fit across, anchor is where on the picture look_at belongs (0 to 1), course is "straight" or "track", and
+## cut is true to jump there. FlatView.START has the usual values.
+func view() -> Dictionary:
+	return FlatView.START
 
 
 ## Best first: [{id, mark, status, points}]. mark is seconds in races, metres in field events.

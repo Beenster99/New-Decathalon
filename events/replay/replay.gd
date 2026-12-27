@@ -283,6 +283,11 @@ func _pace(t: float) -> float:
 	return 1.0
 
 
+## Until the replay has its own side-on view it shows the event's.
+func view() -> Dictionary:
+	return event.view()
+
+
 ## {position, look_at, fov, cut}. cut is true when the view jumps, so that nothing sweeps across the stadium.
 func camera() -> Dictionary:
 	var spot: Vector3 = clip.spots.at(_at).origin

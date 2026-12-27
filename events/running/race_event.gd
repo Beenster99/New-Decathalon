@@ -328,25 +328,14 @@ func standing() -> Array:
 	return out
 
 
-## Follows the player: across the line-up before the gun, from behind during the race, and round to their face after it.
-func camera() -> Dictionary:
+## The runner a little left of the middle, so that there is more to see ahead. Never far past the finish.
+func view() -> Dictionary:
 	var runner := _watched()
 	if runner == null:
 		return super()
-	var intro := smoothstep(-4.0, -0.5, clock_s)
-	var turn := lerpf(2.5, 0.22, intro)
-	var back := lerpf(9.0, 6.6, intro)
-	var up := lerpf(1.5, 2.7, intro)
-	var ahead := lerpf(0.0, 6.0, intro)
-	if runner.done:
-		var after := smoothstep(0.2, 3.0, clock_s - runner.mark / clock_rate) if runner.status == OK else 0.0
-		turn = lerpf(turn, 2.75, after)
-		back = lerpf(back, 5.2, after)
-		up = lerpf(up, 1.7, after)
-		ahead = lerpf(ahead, 0.0, after)
-	var place := _place_of(runner)
-	var from := place * Vector3(sin(turn) * back, up, cos(turn) * back)
-	return {"position": from, "look_at": place * Vector3(0, lerpf(1.0, 0.5, ahead / 6.0), -ahead), "fov": 52.0}
+	var place := _in_lane(1, minf(runner.distance, length_m + 3.0)) if chute else TrackPlan.on_track(0.0, length_m - minf(runner.distance, length_m + 3.0))
+	return {"look_at": place * Vector3(TrackPlan.LANES * TrackPlan.LANE_WIDTH / 2.0, 0, 0), "width": 17.5,
+		"anchor": Vector2(0.42, 0.72), "course": &"straight" if chute else &"track"}
 
 
 ## Taps at about auto_rate, and dips on the line.

@@ -1,4 +1,5 @@
 extends Node3D
+## The simulation runs in 3D metres with Jolt. The picture is flat: FlatView places everything, and 3D drawing is off.
 ## The main scene: opens the stadium and runs events. Screens has the menus around them and the display during them.
 ## Arguments after "--": --event=<id> (100m unless given), --rivals=<0 to 20>, --smoke (plays it by itself, prints a line and quits),
 ## --auto (the same, but stays open),
@@ -13,7 +14,7 @@ const EVENTS := {
 	"javelin": "res://events/throwing/javelin.gd", "1500m": "res://events/running/run_1500m.gd"}
 
 var _screens := Screens.new()
-var _camera := Camera3D.new()
+var _view := FlatView.new()
 var _event: SportEvent
 var _replay: Replay
 var _running := false
@@ -25,8 +26,9 @@ var _rivals := 0
 
 
 func _ready() -> void:
+	get_viewport().disable_3d = true
+	add_child(_view)
 	add_child(load("res://stadium/stadium.tscn").instantiate())
-	add_child(_camera)
 	add_child(_screens)
 	_screens.before_results = _start_replay
 	Net.event_starting.connect(_load_event)
@@ -77,7 +79,7 @@ func _load_event(event_id: String, options: Dictionary) -> void:
 	_event.moment.connect(_on_moment)
 	_event.finished.connect(func(results: Array) -> void: Net.send_result(event_id, results))
 	_screens.event_opened(_event, entrants)
-	_aim_camera(1.0)
+	_aim(1.0)
 	Net.report_loaded()
 
 
@@ -110,20 +112,16 @@ func _replaying() -> bool:
 
 
 func _process(delta: float) -> void:
-	_aim_camera(1.0 - exp(-delta * 9.0))
+	_aim(1.0 - exp(-delta * 9.0))
 
 
-func _aim_camera(share: float) -> void:
+func _aim(share: float) -> void:
 	var wanted := _screens.view()
 	if wanted.is_empty():
 		if _event == null:
 			return
-		wanted = _replay.camera() if _replay.playing else _event.camera()
-		if _replay.playing and wanted.get("cut", false):
-			share = 1.0
-	var there := Transform3D(Basis(), wanted.position).looking_at(wanted.look_at)
-	_camera.transform = there if share >= 1.0 else _camera.transform.interpolate_with(there, share)
-	_camera.fov = wanted.fov
+		wanted = _replay.view() if _replay.playing else _event.view()
+	_view.aim(wanted, share, get_viewport().get_visible_rect().size)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -166,13 +164,12 @@ func _on_result(event_id: String, results: Array) -> void:
 	get_tree().quit(0 if good else 1)
 
 
-## The stadium is left out of the frames nobody sees, because drawing it without a graphics card takes a second each.
 ## tools/shot.sh runs with --fixed-fps 60, so the wait is game time and passes quickly.
 func _take_shot(path: String, after: float) -> void:
-	get_viewport().disable_3d = true
+	RenderingServer.render_loop_enabled = false
 	await get_tree().create_timer(after).timeout
-	get_viewport().disable_3d = false
-	for i in 3:
+	RenderingServer.render_loop_enabled = true
+	for i in 4:
 		await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(path)
 	get_tree().quit()

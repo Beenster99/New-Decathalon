@@ -16,7 +16,7 @@ tools/shot.sh out.png 6 --auto   # a real picture; needs: apt-get install -y mes
 
 ## Rules
 
-- **Engine: Godot 4.7.2 stable.** Not 4.8. Typed GDScript, tabs, Jolt, Forward+.
+- **Engine: Godot 4.7.2 stable.** Not 4.8. Typed GDScript, tabs, Jolt, the Mobile renderer with 2D anti-aliasing.
 - Work only inside your own folders. Only the lead changes shared files and pushes to `main`.
 - Tests go in `<area>/tests/test_*.gd`. Each `test_` method returns "" when it passes and a sentence when it fails.
 - **An original game.** Our own athletes, stadium, screens, event presentation and music. No real person's name or likeness, and nothing recreated from an older athletics game: no screens, characters or tunes.
@@ -29,7 +29,7 @@ tools/shot.sh out.png 6 --auto   # a real picture; needs: apt-get install -y mes
 - **The person does not test or approve stages.** They asked for work to be merged and carried on without them. So the checks have to be good: tests for what can be measured, pictures for what can only be seen, and a frank look at both before you deliver.
 - ElevenLabs: about $11 at list price for the whole game. Stock voices only. Keep each prompt or line in a script beside the sound, so that it can be made again.
 - No single file over 95 MB.
-- Budget: 60 frames a second at 1080p on a GTX 1660, with 28 athletes and a full stadium.
+- Budget: 60 frames a second at 1080p on integrated graphics, with 28 athletes and a full stadium.
 
 ## Who owns what
 
@@ -41,6 +41,7 @@ tools/shot.sh out.png 6 --auto   # a real picture; needs: apt-get install -y mes
 | `events/jumping/` | jumping | |
 | `events/throwing/` | throwing | |
 | `athletes/` | athletes | `Athlete.pose(move, progress, speed)`, `set_look(look)` |
+| `flat/` | lead | `FlatView`, `Flat`, `FlatStyle`: how everything is drawn |
 | `stadium/` | stadium | `TrackPlan`: every line, pit and circle that an event measures from |
 | `ui/`, autoload `Settings`; `audio/`, autoload `Audio` | screens and sound | Input actions, `get_value`, `Hud`, `Audio.cue(name, data)` |
 
@@ -53,6 +54,26 @@ Autoload order: Settings, Net, Audio.
 - An athlete's origin is on the ground between the feet, facing -Z.
 - Physics layers: 1 ground, 2 athletes, 3 equipment (hurdles, bars), 4 implements (shot, discus, javelin). 120 steps a second.
 - Jolt moves hurdles, bars, falls, landings and loose things. Running speed and flight are our own code, so that a mark depends on the player. Never let a Jolt result decide a mark on two computers separately: the entrant's own computer decides and sends it.
+
+## The picture
+
+**The game is flat 2D, seen from the side.** The person chose this on 27 December 2026. The simulation still runs in 3D metres with Jolt, unseen, so rules, marks, online play and tests do not change. 3D drawing is off: a mesh, light or 3D camera shows nothing. Remove yours.
+
+**Placing.** `FlatView.now` turns every world place into a place on the picture. Never compute pixels any other way.
+- Runners go from left to right. One metre away from us is drawn 0.4 metres higher (`FlatView.LIFT`), and far things are not smaller. So lane 1, on the infield side, is at the top of the track and lane 8 at the bottom, nearest to us, and athletes in neighbouring lanes overlap.
+- The usual view is 17.5 m across, which is 110 pixels a metre at 1920 by 1080, so an athlete of 1.8 m is 198 pixels tall. The width may change: from about 9 m for a close-up to 110 m for a long throw. Draw parts at 330 pixels a metre and scenery at 110.
+- `course` is `straight` or `track`. `track` unrolls the lap into one endless straight, so bends look like straights, for the 400 m and 1500 m.
+- Drawing order comes from depth: 20 `z_index` steps a metre, 3000 at depth 0. The stadium behind is under -900. The display is a CanvasLayer above everything.
+
+**Drawing a thing.** Add a `Flat` as a child of the Node3D that the simulation moves. It follows place, turn, size and visibility, also in replays. Override `_paint()` or use `Flat.of(node, painter)`, and get every pixel from `at(local place in metres)`. A Jolt body that falls over then falls over on the picture. Equipment that can move belongs to its event; everything fixed on the ground, such as lanes, runways, pits, mats, circles, the cage and sector lines, belongs to the stadium.
+
+**Views.** An event's `view()` gives `{look_at, width, anchor, course, cut}`; see `SportEvent`. Keep the view calm: follow along, rise or widen smoothly, and never lose the athlete or the thing thrown. Leave the top 170 pixels, the right-hand table and the bottom 110 pixels to the display.
+
+**Style.** Inked by hand: a slightly wobbly outline in `FlatStyle.INK`, 3 pixels at the usual view (`CONTOUR_M`), flat colours with one shaded tone (`FlatStyle.shade`), light from the upper right, a faint paper grain on scenery. Small, warm, exact details and dry humour in the crowd and sponsor boards. No gradients on athletes, no pixel art, no photographs, no rendered 3D. The trial in `/mnt/project-files/pictures/stadium-flat-trial.jpg` sets the look. Crowd and scenery stay a little paler than the athletes, so that these always stand out.
+
+**Our own design.** Do not trace, copy or model anything on an older athletics game: not its screens, sprites, layouts or colours, and do not look at its screenshots for reference.
+
+**Athletes** are jointed figures made of drawn parts, posed by the same `Athlete.pose(move, progress, speed)`. The joints are worked out in 3D and drawn flat, so a turn in the discus circle shows by itself. `hand()` still gives a world place, and whatever is held is drawn by a `Flat` with a `layer_shift`.
 
 ## Events
 
@@ -71,7 +92,7 @@ Field events: each player has the pit or circle to themselves on their own scree
 
 In races `entrant_state` always has `d`, the metres covered: the display orders the runners by it. The option `gameplay/light_tapping` makes running ask for fewer taps, and `RunDrive` reads it.
 
-`moment(name, data)` tells cameras, sound and commentary what happened. In use: `gun`, `false_start {id}`, `finish {id, mark}`. Agreed for later: `marks`, `set`, `attempt_start {id, attempt}`, `take_off {id}`, `landing {id, mark, shown}`, `release {id}`, `foul {id, why, shown}` (`shown` is false when that attempt is not the one on screen), `plant {id}`, `arch {id}`, `reach {id}`, `raise {id, height}`, `clearance {id, height}`, `bar_down {id}`, `hurdle_down {id}`, `lead_change {id}`, and in the 1500 m `bell` and `kick {id}`. `clearance` in the hurdles also carries `clean`. Add new names here.
+`moment(name, data)` tells views, sound and commentary what happened. In use: `gun`, `false_start {id}`, `finish {id, mark}`. Agreed for later: `marks`, `set`, `attempt_start {id, attempt}`, `take_off {id}`, `landing {id, mark, shown}`, `release {id}`, `foul {id, why, shown}` (`shown` is false when that attempt is not the one on screen), `plant {id}`, `arch {id}`, `reach {id}`, `raise {id, height}`, `clearance {id, height}`, `bar_down {id}`, `hurdle_down {id}`, `lead_change {id}`, and in the 1500 m `bell` and `kick {id}`. `clearance` in the hurdles also carries `clean`. Add new names here.
 
 Moves for `Athlete.pose`: `stand`, `set`, `run`; asked for by events when `Athlete.has_move(move)` says yes: `marks`, `dip`, `hurdle`, `stumble`, `tired_run`, `stand_start`, `lj_flight`, `lj_land`. Add new names here.
 

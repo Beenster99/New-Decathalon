@@ -5,7 +5,7 @@ extends CanvasLayer
 ## playing() is true. Everything else happens here, through Net.
 
 const FOLDER := "res://ui/screens/"
-const TITLE_VIEW := {"position": Vector3(1.5, 1.3, 4.0), "look_at": Vector3(-11.0, 4.6, -44.0), "fov": 54.0}
+const TITLE_VIEW := {"look_at": Vector3(0, 0, -88), "width": 17.5, "anchor": Vector2(0.5, 0.82), "course": &"straight"}
 
 var hud := Hud.new()
 var plan := {}                 ## what the host has chosen: {rivals, difficulty, seed, events}
@@ -78,7 +78,7 @@ func view() -> Dictionary:
 		return {}
 	var out := TITLE_VIEW.duplicate()
 	# A slow drift, so that the stadium behind the menu is alive.
-	out.position += Vector3(sin(Time.get_ticks_msec() / 9000.0) * 1.2, 0, 0)
+	out.look_at += Vector3(0, 0, sin(Time.get_ticks_msec() / 9000.0) * 3.0)
 	return out
 
 

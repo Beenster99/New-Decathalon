@@ -15,6 +15,7 @@ var rig: AthleteRig
 var body: MeshInstance3D
 var _model: Node3D
 var _model_name := ""
+var _picture: Flat
 var _materials := {}
 var _move := &""
 var _phase := 0.0
@@ -55,6 +56,8 @@ func _load_model(model_name: String) -> void:
 	_model_name = model_name
 	_model = load(MODELS % model_name).instantiate()
 	add_child(_model)
+	if _picture == null:
+		_picture = Flat.of(self, _paint)
 	var skeleton: Skeleton3D = _model.find_children("*", "Skeleton3D", true, false)[0]
 	body = _model.find_children("*", "MeshInstance3D", true, false)[0]
 	rig = AthleteRig.new(skeleton)
@@ -222,3 +225,23 @@ func hand(side: StringName) -> Transform3D:
 
 func hand_position(side: StringName) -> Vector3:
 	return hand(side).origin
+
+
+## A stand-in until the drawn parts are here: bare limbs, sorted by how far away they are.
+func _paint(on: Flat) -> void:
+	var skin := _color(look.get("skin"), Color("b9835c"))
+	var kit := _color(look.get("kit"), FlatStyle.CORAL)
+	var shorts := _color(look.get("shorts_color"), kit.darkened(0.4))
+	var parts := []
+	for s: String in ["_l", "_r"]:
+		parts += [["arm" + s, "forearm" + s, 0.1, skin], ["forearm" + s, "hand" + s, 0.085, skin], ["thigh" + s, "shin" + s, 0.17, shorts],
+			["shin" + s, "foot" + s, 0.12, skin], ["foot" + s, "toes" + s, 0.1, FlatStyle.LINE]]
+	parts += [["hips", "neck", 0.3, kit], ["head", "head", 0.24, skin]]
+	parts.sort_custom(func(a: Array, b: Array) -> bool: return on.depth(rig.place(a[0]) + rig.place(a[1])) > on.depth(rig.place(b[0]) + rig.place(b[1])))
+	for part: Array in parts:
+		var a := on.at(rig.place(part[0]))
+		var b := on.at(rig.place(part[1]) + (Vector3(0, 0.1, 0) if part[0] == "head" else Vector3()))
+		for coat: Array in [[on.px(part[2] + FlatStyle.CONTOUR_M * 2.0), FlatStyle.INK], [on.px(part[2]), part[3]]]:
+			on.draw_circle(a, coat[0] / 2.0, coat[1])
+			on.draw_circle(b, coat[0] / 2.0, coat[1])
+			on.draw_line(a, b, coat[1], coat[0])
