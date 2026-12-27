@@ -2,7 +2,7 @@
 """Joining through two simulated home routers, using Linux network namespaces. Needs root, iproute2 and iptables.
 
 Nothing leaves this computer: the "internet" is a bridge in its own namespace. Both homes deliberately use the same
-192.168.1.x addresses, as real ones often do. Usage: run_routers.py [words from a test's label] [-v]
+192.168.1.x addresses, as real ones often do. Usage: run_routers.py [words from a test's label] [-v] [--part=1/4]
 
 What this can't show: real routers' own oddities, Windows Firewall itself, a real provider, and how far ntfy.sh and the
 address servers can be relied on.
@@ -89,7 +89,7 @@ def set_up(rule_a="MASQUERADE", rule_b="MASQUERADE", opened=False):
 class Homes:
     def __init__(self, upnp=None):
         self.s = s = online.Session.__new__(online.Session)
-        s.dir = pathlib.Path(online.tempfile.mkdtemp(prefix="venturer_nat_")); s.box, s.stun, s.players = box, stun, []
+        s.dir = pathlib.Path(online.tempfile.mkdtemp(prefix="decathlon_nat_")); s.box, s.stun, s.players = box, stun, []
         self.router = real(["ip", "netns", "exec", "ra", sys.executable, str(HERE / "fake_upnp.py"), "192.168.1.1", "9.9.0.10", upnp]) if upnp else None
         self.more = ["--upnp"] if upnp else []
         if upnp: time.sleep(.5)
@@ -98,7 +98,7 @@ class Homes:
         for e in self.s.close(): print("     ", e)
         if self.router: self.router.kill(); self.router.wait()
     def player(self, name, *extra):
-        p = online.Player(self.s, name, False, self.more + list(extra)); self.s.players.append(p); return p
+        p = online.Player(self.s, name, self.more + list(extra)); self.s.players.append(p); return p
     def host(self, settled=lambda m: m.get("link", "checking") != "checking"):
         h = self.player("Ann"); h.call("host_session", {})
         self.code = h.wait(lambda m: m.get("state") == "lobby")["code"]
@@ -121,6 +121,22 @@ def simple(rule_a, rule_b, opened, upnp, wanted, link=""):
             assert link in t.link["text"], t.link
             return said
     return run
+
+def race():
+    """A race with players in two homes, one of whom loses the way in the middle and finds another."""
+    set_up()
+    with Homes() as t:
+        h = t.host(); b, c = t.player("Bob"), t.player("Cat")
+        assert t.join(b) == "joined" and t.join(c) == "joined"
+        players = [h, b, c]
+        marks = online.begin(players, rivals=4)
+        b.until(lambda r: r["event_clock"] > 2)
+        inside("rb", "iptables -I FORWARD -p udp -j DROP"); time.sleep(12)
+        inside("rb", "iptables -D FORWARD -p udp -j DROP"); inside("rb", "conntrack -F 2>/dev/null || true")
+        done = online.same_results(players, marks, 60)
+        assert all(done[i]["status"] == "ok" for i in (1, 2, 3)), done
+        guns = [p.report()["gun"] for p in players]; assert max(guns) - min(guns) < 0.05, guns
+        return f"guns within {1000 * (max(guns) - min(guns)):.0f} ms, marks {[done[i]['mark'] for i in (1, 2, 3)]}"
 
 def upnp_port_taken():
     """Another computer in the house already has the port, so the router is asked for the next."""
@@ -170,8 +186,8 @@ def only_ipv6():
 def other_version():
     set_up()
     with Homes("open") as t:
-        h = t.host(); said = t.join(t.player("Bob", "--pretend-version=0.4.0")); assert "you should get" in said, said
-        h.wait(lambda m: "0.4.0" in m.get("notice", ""), 10)
+        h = t.host(); said = t.join(t.player("Bob", "--pretend-version=0.0.0")); assert "you should get" in said, said
+        h.wait(lambda m: "0.0.0" in m.get("notice", ""), 10)
         said = t.join(t.s.players[1], t.link["long_code"]); assert "you should get" in said, said
 
 def host_sleeps():
@@ -209,6 +225,7 @@ def check_offline():
 
 TESTS = {
     "two ordinary routers": simple("MASQUERADE", "MASQUERADE", False, None, "joined"),
+    "a race between homes": race,
     "routers that change the port": simple("SNAT --to-source 9.9.0.10:30000-30000", "SNAT --to-source 9.9.0.20:31000-31000", False, None, "joined"),
     "a strict router at the friend's end": simple("MASQUERADE", STRICT, False, None, "blocked"),
     "the same, with the host's port opened by hand": simple("MASQUERADE", STRICT, True, None, "joined"),
@@ -232,6 +249,8 @@ TESTS = {
     "check: offline": check_offline,
 }
 wanted = [a for a in sys.argv[1:] if not a.startswith("-")]
+part = next((a[7:] for a in sys.argv if a.startswith("--part=")), "1/1").split("/")  # --part=2/4: each part has its own little internet
+TESTS = dict(list(TESTS.items())[int(part[0]) - 1::int(part[1])])
 ok = True
 for label, test in TESTS.items():
     if wanted and not any(w in label for w in wanted): continue

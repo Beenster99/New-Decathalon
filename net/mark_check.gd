@@ -5,9 +5,12 @@ extends RefCounted
 
 const BEST := {"100m": 8.5, "400m": 38.0, "110m_hurdles": 11.0, "1500m": 180.0, "long_jump": 10.5, "shot_put": 27.0, "high_jump": 2.8,
 	"discus": 88.0, "pole_vault": 7.0, "javelin": 120.0}
+## The events end sooner by themselves. This is for a computer that has stopped playing without leaving.
+const LIMIT_S := {"100m": 40.0, "400m": 110.0, "110m_hurdles": 50.0, "1500m": 260.0}
 const FIELD_LIMIT_S := 1800.0
 
 
+## clock_s is the race clock now.
 static func is_possible(event_id: String, mark: Variant, status: Variant, clock_s: float) -> bool:
 	if status in [SportEvent.FOUL, SportEvent.DID_NOT_FINISH]:
 		return mark is float and is_finite(mark)
@@ -19,6 +22,6 @@ static func is_possible(event_id: String, mark: Variant, status: Variant, clock_
 	return mark <= BEST.get(event_id, INF)
 
 
-## When the host stops waiting for whoever is still out there. In a race that is well after the last point has gone.
+## Real seconds after which the host stops waiting for whoever is still out there.
 static func time_limit(event_id: String) -> float:
-	return Scoring.TABLE[event_id].b + 12.0 if Scoring.is_race(event_id) else FIELD_LIMIT_S
+	return LIMIT_S.get(event_id, FIELD_LIMIT_S)

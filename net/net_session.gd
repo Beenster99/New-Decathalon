@@ -41,6 +41,8 @@ const ONLINE_LEAD_S := 0.3        ## more warning when the news of the start has
 const STATE_INTERVAL := 0.05
 
 const REJOIN_LIMIT_S := 1200.0    ## long enough for the host to start the computer again
+const STILL_THERE_MS := 3500
+const QUICK_TRIES := 3           ## calls to the same address before looking for the host anew
 const HOST_GONE_S := 25.0         ## after this it is more than a hiccup, and the friends are told so
 const LOAD_LIMIT_S := 60.0
 const AUTH_LIMIT_S := 10.0
@@ -48,7 +50,7 @@ const SILENCE_S := 20.0           ## the introduction service may be quiet this 
 const RENEW_WAY_S := 10800.0
 const KNOCK_AGAIN_MS := 60000
 const ASK_LIMIT_S := 60.0
-const RETURN_LIMIT_S := 20.0      ## how long finished players wait for somebody who dropped out
+const RETURN_LIMIT_S := 25.0      ## how long finished players wait for somebody who dropped out
 const TIME_SAMPLES := 12
 const CH_STATE := 1
 const CH_TIME := 2
@@ -97,6 +99,7 @@ var _offer_age := 0.0
 # The event. _current stays after the result, so that the last runners can still be seen to slow down.
 var _current := {}                # {key, id, options, contest}
 var _loaded_key := ""             # the event this computer has in memory
+var clock_rate := 1.0             # seconds on the race clock for each real one. EventLink sets it
 var _gun_usec := 0                # on the host's clock; 0 until it is agreed
 var _clock_told := false          # this computer's event has its clock
 var _load_started := 0.0
@@ -114,6 +117,7 @@ var _last_result := {}            # {key, id, results}
 var _auth_reply := {}
 var _client_nonce := PackedByteArray()
 var _connected := false
+var _welcomed := false            # the host knows us. Before that, quick messages could overtake the handshake
 var _last_route := {}
 var _knocked_at := -1000000
 var _knocked_for := 0.0           # the host's introduction that the last knock answered
@@ -353,6 +357,7 @@ func start_contest(options := {}) -> void:
 		return
 	contest = Contest.create([], int(options.get("rivals", 0)), int(options.get("seed", randi() & 0x7fffffff)), options.get("difficulty", "normal"),
 		PackedStringArray(options.get("events", Scoring.ORDER)))
+	contest = Contest.from_data(contest.to_data())  # the rivals in the same order as friends will have them, or lanes differ
 	_enter_players()
 	for seat in _friends():
 		_take_contest.rpc_id(seat.peer_id, contest.to_data())
@@ -495,6 +500,9 @@ func send_moment(moment_name: StringName, data: Dictionary) -> void:
 func send_result(event_id: String, results: Array) -> void:
 	if not _hosting or _state != "in_event":
 		return
+	for result: Dictionary in results:  # the last to finish may be the host, whose mark nobody has heard yet
+		if result.id in _unfinished():
+			_settle(result.id, result.mark, result.status)
 	if contest != null:
 		contest.add_results(event_id, results)
 		results = contest.done[event_id]
@@ -776,7 +784,7 @@ func _process(delta: float) -> void:
 	if _peer == null:
 		return
 	if not _hosting:
-		if _connected:
+		if _welcomed:
 			_keep_time(delta)
 		return
 	_tend_links(delta)
@@ -1106,7 +1114,7 @@ func _try_route(epoch: int, address: String, port: int, local_port: int, wait_s:
 		if epoch != _epoch:
 			return ""
 		if _connected:
-			_last_route = {"address": address, "port": port}
+			_last_route = {"address": address, "port": port, "from": peer.host.get_local_port()}
 			_set_patience(1)
 			return "ok"
 		if _auth_reply.has("no"):
@@ -1146,10 +1154,14 @@ func _reconnect(epoch: int) -> void:
 		_progress(("%s's game has stopped answering. Stay here and you'll be let in again when it comes back. "
 			+ "If you'd rather leave, the same code will let you back in.") % host if gone else "Connection lost. Calling the host again")
 		var result := ""
-		if not _last_route.is_empty():
-			result = await _try_route(epoch, _last_route.address, _last_route.port, 0, 5.0)
-		if epoch != _epoch or result == "ok":
-			return
+		# Most dropouts are short, and somebody may be in the middle of a race. Calling from the same port as before, the
+		# routers may still know us.
+		for i in 0 if _last_route.is_empty() else QUICK_TRIES if pause == 0.5 else 1:
+			result = await _try_route(epoch, _last_route.address, _last_route.port, _last_route.get("from", 0), 3.0)
+			if epoch != _epoch or result == "ok":
+				return
+			if not result.is_empty():
+				break
 		if result.is_empty() and _code != null:
 			result = await _find_and_connect(epoch)
 			if epoch != _epoch or result == "ok":
@@ -1200,7 +1212,7 @@ func _best_sample() -> Array:
 func _keep_time(delta: float) -> void:
 	_time_timer -= delta
 	if _time_timer <= 0.0:
-		_time_timer = 0.1 if _time_samples.size() < TIME_SAMPLES else 2.0
+		_time_timer = 0.1 if _time_samples.size() < TIME_SAMPLES else 1.0
 		_ask_time.rpc_id(1, Time.get_ticks_usec())
 
 
@@ -1291,8 +1303,17 @@ func _judge(id: int, who: Dictionary) -> void:
 		_refuse(id, "The host removed you from this game.")
 		return
 	var seat := _seat_with_key(who.id)
-	if not seat.is_empty() and (seat.peer_id == 1 or (seat.connected and Time.get_ticks_msec() - int(seat.heard) < 2500)):
-		seat = {}  # a second copy of the game on the same computer, not someone returning
+	# The same computer again, while its old link is still up. Is it a second copy of the game, or did the first one stop and
+	# start again? A copy that still runs speaks at least once a second, so listen for a moment.
+	var epoch := _epoch
+	var asked := Time.get_ticks_msec()
+	while not seat.is_empty() and seat.peer_id != 1 and seat.connected and seat.heard <= asked and Time.get_ticks_msec() - seat.heard < STILL_THERE_MS:
+		await get_tree().process_frame
+		if epoch != _epoch or id not in (multiplayer as SceneMultiplayer).get_authenticating_peers():
+			return
+		seat = _seat_with_key(who.id)
+	if not seat.is_empty() and (seat.peer_id == 1 or seat.connected and seat.heard > asked):
+		seat = {}
 		who.id = (who.id + str(id)).sha256_text()
 	if seat.is_empty():
 		var policy: String = _setting("multiplayer/join_policy", "code")
@@ -1539,7 +1560,7 @@ func _ask_attempt(key: String, attempt: Dictionary) -> void:
 	if number < 1 or number > 100 or mine.has(number):
 		return
 	var checked := attempt.duplicate()
-	if not MarkCheck.is_possible(_current.id, attempt.get("mark"), attempt.get("status"), event_clock()):
+	if not MarkCheck.is_possible(_current.id, attempt.get("mark"), attempt.get("status"), event_clock() * clock_rate):
 		checked = {"mark": 0.0, "status": SportEvent.FOUL, "attempt": number}
 		_tell_all("%s's mark can't be right, so it doesn't count." % seat.name)
 	mine[number] = checked
@@ -1555,11 +1576,18 @@ func _ask_mark(key: String, mark: float, status: String) -> void:
 	var seat := _judged(key)
 	if seat.is_empty() or _marks.has(seat.id):
 		return
-	if MarkCheck.is_possible(_current.id, mark, status, event_clock()):
+	if MarkCheck.is_possible(_current.id, mark, status, event_clock() * clock_rate) and _agrees(seat.id, mark, status):
 		_settle(seat.id, mark, status)
 	else:
 		_tell_all("%s's mark can't be right, so it doesn't count." % seat.name)
 		_settle(seat.id, 0.0, SportEvent.DID_NOT_FINISH)
+
+
+## In a field event the final mark can't be better than the tries that led to it.
+func _agrees(id: int, mark: float, status: String) -> bool:
+	if Scoring.is_race(_current.id) or status != SportEvent.OK or not _attempts.has(id):
+		return true
+	return _attempts[id].values().any(func(a: Dictionary) -> bool: return a.status == SportEvent.OK and a.mark >= mark - 0.001)
 
 
 ## The sender's seat, if it takes part in this event and the event is still on.
@@ -1603,6 +1631,7 @@ static func _is_plain(args: Dictionary) -> bool:
 
 @rpc("authority", "call_remote", "reliable")
 func _welcome(about: Dictionary) -> void:
+	_welcomed = true
 	_ask_hello.rpc_id(1)
 	_my_id = about.id
 	if not _profile.is_empty():
@@ -1637,6 +1666,7 @@ func _enter_event(event: Dictionary) -> void:
 		return
 	_current = event
 	_loaded_key = ""
+	clock_rate = 1.0
 	_clock_told = false
 	_heard.clear()
 	_outbox.clear()
@@ -1809,6 +1839,7 @@ func _reset_session() -> void:
 func _shut_peer(gently: bool) -> void:
 	_client_nonce = PackedByteArray()
 	_connected = false
+	_welcomed = false
 	_time_samples.clear()  # the host may come back as another process, with another clock
 	_time_timer = 0.0
 	var peer := _peer

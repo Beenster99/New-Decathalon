@@ -113,11 +113,12 @@ class Relay:
 
 
 class Player:
-    def __init__(self, session, name, extra=()):
+    def __init__(self, session, name, extra=(), called=""):
+        plays_as, name = name, called or name   # called: a second copy of the game on somebody's computer
         self.dir, self.name, self.n = session.dir, name, 0
         self.log = open(self.dir / f"{name}.log", "w")
         self.proc = subprocess.Popen(["godot"] + SCREEN + [ "--path", str(ROOT), "--max-fps", "60", "--script",
-            "res://net/tests/peer.gd", "--", f"--dir={self.dir}", f"--name={name}", f"--player-id={name}", f"--player-name={name}",
+            "res://net/tests/peer.gd", "--", f"--dir={self.dir}", f"--name={name}", f"--player-id={plays_as}", f"--player-name={plays_as}",
             f"--introducer={session.box.url}", f"--stun={session.stun.address}"] + list(extra), stdout=self.log, stderr=self.log,
             env={**os.environ, "XDG_DATA_HOME": str(self.dir / ("home_" + name))})  # saves and settings of their own
         self.wait(lambda m: m.get("up"))
@@ -184,8 +185,7 @@ def gather(s, count, **bad):
     h = s.host()
     s.relay = Relay(("127.0.0.1", s.port), **bad)
     friends = [s.player(n) for n in FRIENDS[:count - 1]]
-    for p in friends: p.call("join_session", f"{s.code}@127.0.0.1:{s.relay.port}")
-    for p in friends: p.state("lobby")
+    for p in friends: p.call("join_session", f"{s.code}@127.0.0.1:{s.relay.port}"); p.state("lobby")
     h.until(lambda r: len(r["roster"]) == count)
     return [h] + friends
 
@@ -205,6 +205,7 @@ def same_results(players, marks, limit=60):
     contests = [p.report()["contest"] for p in players]
     for c in contests:
         for player in c["players"]: player.pop("kind")
+        c["done"] = {k: v for k, v in c["done"].items()}
     assert all(c == contests[0] for c in contests), contests
     return {r["id"]: r for r in lists[0]}
 
@@ -269,13 +270,49 @@ def test_race(s):
     done = same_results(players, marks)
     assert len(done) == 9 and all(r["status"] == "ok" for r in done.values()), done
     assert done[2]["mark"] < done[3]["mark"] < done[1]["mark"], done
-    r = [p.report() for p in players]
+    ends = lambda r: sorted(i for n, i in r["moments"] if n == "finish" and i < 100)
+    r = [p.until(lambda r: len(ends(r)) >= 3) for p in players]
+    time.sleep(1); r = [p.report() for p in players]
+    assert all(ends(x) == [1, 2, 3] for x in r), [ends(x) for x in r]
     guns = [x["gun"] for x in r]
     assert max(guns) - min(guns) < 0.05, f"the gun went {1000 * (max(guns) - min(guns)):.0f} ms apart"
-    for x in r:
-        finishes = sorted(i for n, i in x["moments"] if n == "finish" and i < 100)
-        assert finishes == [1, 2, 3], x["moments"]
+    # Where Bob is on Ann's screen, against where Bob really is at that moment.
+    errors = []
+    for i, x in enumerate(r):
+        for j, y in enumerate(r):
+            if i == j: continue
+            true, seen = r[j]["watched"][str(x_id(r[j]))], x["watched"][str(x_id(r[j]))]
+            for t, d in seen:
+                near = min(true, key=lambda q: abs(q[0] - t))
+                if 1.0 < t < 9.0 and abs(near[0] - t) < 0.06: errors.append(abs(d - (near[1] + 9.0 * (t - near[0]))))
+    errors.sort(); typical, worst = errors[len(errors) // 2], errors[int(len(errors) * 0.98)]
+    assert typical < 0.5 and worst < 1.5, (typical, worst)
+    print(f"    others are drawn within {typical:.2f} m typically, {worst:.2f} m at worst")
     print(f"    guns within {1000 * (max(guns) - min(guns)):.0f} ms over a poor link; marks {[done[i]['mark'] for i in (1, 2, 3)]}")
+
+
+def x_id(report): return report["id"]
+
+
+def test_real_events(s):
+    """Every event there is, played by three over a poor link, one after another as a contest."""
+    game = (ROOT / "core/game.gd").read_text()
+    order = ["100m", "long_jump", "shot_put", "high_jump", "400m", "110m_hurdles", "discus", "pole_vault", "javelin", "1500m"]
+    events = [e for e in order if (ROOT / game.split(f'"{e}": "res://')[1].split('"')[0]).exists()]
+    players = gather(s, 3, delay=0.05, jitter=0.04, loss=0.05)
+    for p in players: p.order(do="play", fake=False)
+    players[0].call("start_contest", {"rivals": 5, "seed": 3, "events": events})
+    wrong = []
+    for e in events:
+        marks = [p.mark() for p in players]; players[0].call("start_event")
+        done = same_results(players, marks, 400)
+        mine = {i: (done[i]["mark"], done[i]["status"]) for i in (1, 2, 3)}
+        print(f"    {e}: {mine}", flush=True)
+        if not all(done[i]["status"] == "ok" for i in (1, 2, 3)): wrong.append(e)
+        for p in players:
+            ends = [tuple(m) for m in p.report()["moments"] if m[0] == ("finish" if e.endswith("m") or "hurdles" in e else "landing") and m[1] < 100]
+            if len(ends) != len(set(ends)) and ends and ends[0][0] == "finish": wrong.append((e, p.name, ends))
+    assert not wrong, wrong
 
 
 def test_eight(s):
@@ -334,6 +371,10 @@ def test_dropout(s):
     for p in (a, b): p.until(lambda r: r["options"].get("note") == 1)
     r = h.until(lambda r: len(r["roster"]) == 3 and all(x["connected"] for x in r["roster"]))
     assert seat(r, "Bob")["id"] == 2, r["roster"]
+    # A second copy on the same computer is somebody else, and the first one stays.
+    twin = Player(s, "Bob", called="Twin"); s.players.append(twin)
+    twin.call("join_session", f"{s.code}@127.0.0.1:{s.port}"); twin.state("lobby")
+    r = h.until(lambda r: len(r["roster"]) == 4); assert sorted(x["id"] for x in r["roster"]) == [1, 2, 3, 4], r["roster"]
     # The host's computer dies.
     m = a.mark(); h.proc.kill(); a.state("reconnecting", 30, m)
 

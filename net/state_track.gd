@@ -73,6 +73,8 @@ func _replay(clock_s: float) -> Dictionary:
 			before = sample
 			continue
 		var share := clampf((clock_s - before[0]) / maxf(sample[0] - before[0], 0.001), 0.0, 1.0)
+		if before[1].size() != sample[1].size() or not before[1].has_all(sample[1].keys()):
+			return sample[1]   # another phase, with other keys: nothing to blend
 		var out: Dictionary = before[1].duplicate()
 		for key: String in out:
 			if _moves(out[key]) and typeof(sample[1].get(key)) == typeof(out[key]):

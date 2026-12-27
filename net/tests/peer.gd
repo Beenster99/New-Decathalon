@@ -12,6 +12,7 @@ var clock := 0.0
 var event: SportEvent
 var running := false
 var skill := 0.7
+var fake := true             # the long jump is a stand-in whose marks are known
 var plays := true            # false: stands still
 var load_s := 0.2
 var starts := 0
@@ -63,7 +64,7 @@ func _load_event(event_id: String, options: Dictionary) -> void:
 	running = false
 	if event != null:
 		event.queue_free()
-	event = load("res://net/tests/fake_field.gd" if event_id == "long_jump" else load("res://core/game.gd").EVENTS[event_id]).new()
+	event = load("res://net/tests/fake_field.gd" if fake and event_id == "long_jump" else load("res://core/game.gd").EVENTS[event_id]).new()
 	root.add_child(event)
 	event.setup(net.contest.field_for(event_id), options)
 	event.add_child(load("res://net/event_link.gd").new(event))
@@ -85,9 +86,9 @@ func _physics_process(delta: float) -> bool:
 	event.advance(delta)
 	if gun_at == 0.0 and event.clock_s >= 0.0:
 		gun_at = Time.get_unix_time_from_system() - event.clock_s
-	if event is Sprint100m and Engine.get_physics_frames() % 12 == 0:
+	if event is RaceEvent and Engine.get_physics_frames() % 12 == 0:
 		for id: int in event._runners:
-			watched.get_or_add(id, []).append([Time.get_unix_time_from_system() - gun_at, -event._runners[id].figure.position.z])
+			watched.get_or_add(id, []).append([Time.get_unix_time_from_system() - gun_at, event._runners[id].distance])
 	return false
 
 
@@ -121,6 +122,7 @@ func obey(order: Dictionary) -> void:
 			skill = order.get("skill", skill)
 			plays = order.get("plays", plays)
 			load_s = order.get("load_s", load_s)
+			fake = order.get("fake", fake)
 		"claim":  # a mark nobody ran
 			net.send_mark(order.mark, "ok")
 		"setting":

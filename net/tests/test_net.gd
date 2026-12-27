@@ -82,3 +82,27 @@ func test_windows_firewall() -> String:
 	if WindowsFirewall.read((rule % ["Block", "TRUE", 17, ""]).replace("games", "J?rg"), "C:\\Jörg\\NewDecathalon-v0.5.0.exe") != "blocked":
 		return "a folder with an unusual letter hides the rule"
 	return ""
+
+
+func test_targets() -> String:
+	var net := load("res://net/net_session.gd")
+	var good := {"192.168.1.5": ["192.168.1.5", 24652], "10.0.0.2:99": ["10.0.0.2", 99], "[2001:db8::1]:77": ["2001:db8::1", 77],
+		"ABCDE-23456@1.2.3.4": ["1.2.3.4", 24652], "abcde23456": ["", 24652]}
+	for text: String in good:
+		var got: Dictionary = net.parse_target(text)
+		if got.is_empty() or got.address != good[text][0] or got.port != good[text][1]:
+			return "%s gave %s" % [text, got]
+	for text: String in ["", "hello there", "1.2.3.4:99999", "XX@1.2.3.4", "no spaces. here"]:
+		if not net.parse_target(text).is_empty():
+			return "accepted " + text
+	return ""
+
+
+func test_words_for_versions() -> String:
+	var net := load("res://net/net_session.gd")
+	for case: Array in [["0.5.0", "0.4.1", "you should get 0.5.0"], ["0.4.1", "0.5.0", "the host should get 0.5.0"],
+			["0.10.0", "0.9.2", "you should get 0.10.0"], ["", "0.5.0", "The host has an older"]]:
+		var said: String = net._version_words(case[0], case[1])
+		if not said.contains(case[2]):
+			return "%s: %s" % [case, said]
+	return ""
