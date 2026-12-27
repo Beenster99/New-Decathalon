@@ -29,9 +29,49 @@ func test_equal_marks_share_a_place() -> String:
 	return "" if ranks == ["1", "2", "2", ""] and rows[3].cells[0] == "False start" and rows[1].mine else "Ranks %s, last %s" % [ranks, rows[3].cells]
 
 
+## Leaves a contest after one event and goes on with it from the menus, alone and then as a host.
+func test_saved_contest_by_buttons() -> String:
+	var usual := ContestStore.folder
+	ContestStore.folder = "user://test_menu_contests"
+	var screens := await _screens()
+	var fault := await _go_on(screens)
+	Net.leave_session()
+	for save: Dictionary in Net.saved_contests():
+		Net.forget_contest(save.file)
+	ContestStore.folder = usual
+	screens.free()
+	return fault
+
+
+func _go_on(screens: Screens) -> String:
+	screens.solo = true
+	screens.plan.rivals = 5
+	screens.plan.events = ["100m", "shot_put"]
+	screens.start_contest()
+	Net.report_loaded()
+	Net.send_result("100m", [{"id": 1, "mark": 11.0, "status": "ok", "points": 861}])
+	screens.leave()
+	await _press(screens, "Compete")
+	await _press(screens, "Go on with a saved contest")
+	if screens.page_name() != "saved":
+		return "The saved contests did not open"
+	await _press(screens, "2 events, 1 of 2 done")
+	if Net.get_state() != "loading" or Net.contest.done.size() != 1 or Net.contest.current_event() != "shot_put":
+		return "The contest did not go on with the shot put"
+	screens.leave()
+	await _press(screens, "Host friends")
+	await _press(screens, "Go on with a saved contest")
+	await _press(screens, "2 events, 1 of 2 done")
+	if screens.page_name() != "lobby" or not Net.is_host() or Net.contest == null:
+		return "The host did not get to the lobby with the contest"
+	# Opening the game to friends would use the network, so this only looks at what is offered.
+	var offered := screens.find_children("*", "Button", true, false).map(func(b: Button) -> String: return b.text)
+	return "" if "Go on with the contest" in offered and "Change the contest" not in offered else "The lobby offers %s" % [offered]
+
+
 func test_saved_contest_reads_well() -> String:
 	var page: GDScript = load("res://ui/screens/saved.gd")
-	var title: String = page.title_of({"events": Array(Scoring.ORDER), "events_done": 4})
+	var title: String = page.title_of({"events": 10, "events_done": 4})
 	return "" if title == "Decathlon, 4 of 10 done" and page.when_text(0).contains("1970") == false and page.when_text(86400 * 40).begins_with("on ") else title
 
 
