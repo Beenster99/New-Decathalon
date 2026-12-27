@@ -9,6 +9,7 @@ const START_LIMIT_S := 30.0         ## to start an attempt
 const THROW_LIMIT_S := 14.0         ## and then to let go
 const RESULT_S := 2.8               ## how long a result stays on show
 const SKIP_AFTER_S := 0.8           ## so that the key that made the throw does not also skip the next one
+const EASE_S := 0.8                 ## an athlete who walks off is posed until they have eased into standing
 const FOUL_TEXT := {"step": "Stepped out", "sector": "Outside the lines", "cage": "Into the net", "time": "Out of time",
 	"line": "Over the line"}
 
@@ -29,6 +30,7 @@ var _difficulty := "normal"
 var _implement: Node3D
 var _loose: Node3D
 var _trail := MeshInstance3D.new()
+var _trail_after_s := 0.0
 var _view := {"position": Vector3(3, 2, 5), "look_at": Vector3(0, 1, 0), "fov": 50.0}
 
 
@@ -68,7 +70,7 @@ func _pose(_who: Thrower) -> void:
 
 ## Where the implement is while it is in the hand.
 func _held(who: Thrower) -> Transform3D:
-	return Transform3D(Basis(), to_local(ThrowPose.hand(who.figure, &"r").origin))
+	return Transform3D(Basis(), to_local(who.figure.hand(&"r").origin))
 
 
 ## Where it is in the air.
@@ -143,7 +145,8 @@ func _waiting_corner() -> Vector3:
 func _send_home(who: Thrower) -> void:
 	who.figure.position = who.home
 	who.figure.rotation = Vector3(0, atan2(who.home.x, who.home.z) + 0.2 * sin(who.id), 0)
-	ThrowPose.apply(who.figure, &"stand", 0.0, 0.0)
+	who.figure.pose(&"stand", 0.0, 0.0)
+	who.easing_s = EASE_S
 
 
 func press(entrant_id: int, action: StringName, at_s: float) -> void:
@@ -177,6 +180,10 @@ func advance(delta: float) -> void:
 	for who: Thrower in _throwers.values():
 		if who.kind == "remote" or who == _shown or who == _mine:
 			_step(who, delta)
+	for who: Thrower in _throwers.values():
+		if who != _shown and who.easing_s > 0.0:
+			who.easing_s -= delta
+			who.figure.pose(&"stand", 0.0, 0.0)
 	for id: int in _due.keys():
 		if clock_s >= _due[id]:
 			_due.erase(id)
@@ -476,7 +483,7 @@ func _draw_trail(flight: Dictionary, t: float) -> void:
 	var mesh := _trail.mesh as ImmediateMesh
 	mesh.clear_surfaces()
 	var last := mini(int(t / ThrowFlight.STEP_S), flight.points.size() - 1)
-	var first := maxi(0, last - 40)
+	var first := maxi(int(_trail_after_s / ThrowFlight.STEP_S), last - 40)
 	if last - first < 2:
 		return
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)

@@ -12,6 +12,7 @@ const WEAKEST := 14.0             ## metres a second from a standing throw
 const STRONGEST := 28.4
 const HAND := Vector3(0.3, 2.0, -0.45)
 const LENGTH := 2.6
+const ARM_S := 0.11               ## the arm still has this far to come when Space goes up
 
 
 func event_id() -> String:
@@ -23,6 +24,7 @@ func _prepare() -> void:
 	ground.apex = Vector3(0, 0, 8)
 	ground.radius = 8.0
 	ground.half_angle = 14.48
+	_trail_after_s = 0.3
 	ground.build(40, 80, 10, 20)
 
 
@@ -64,10 +66,8 @@ func _loose_implement(who: Thrower, at: Vector3, _speed: Vector3) -> Node3D:
 		var pointing := turn * Basis(Vector3.RIGHT, steep + shake)
 		out.transform = Transform3D(pointing, at + pointing * Vector3(0, 0, LENGTH / 2.0 - 0.14))
 	lay.call(0.0)
-	var tween := create_tween()
-	tween.tween_method(func(t: float) -> void:
-		if is_instance_valid(out):
-			lay.call(0.07 * exp(-t * 4.0) * sin(t * 55.0)), 0.0, 1.4, 1.4)
+	out.ready.connect(func() -> void:
+		out.create_tween().tween_method(func(t: float) -> void: lay.call(0.07 * exp(-t * 4.0) * sin(t * 55.0)), 0.0, 1.4, 1.4))
 	return out
 
 
@@ -136,34 +136,39 @@ func _pose(who: Thrower) -> void:
 	match who.phase:
 		&"ready":
 			figure.position = Vector3(0, 0, START_M)
-			ThrowPose.apply(figure, &"javelin_run", 0.0, 0.0)
+			figure.pose(&"javelin_run", 0.0, 0.0)
 		&"build":
 			figure.position = Vector3(0, 0, START_M - who.way)
-			ThrowPose.apply(figure, &"javelin_run", who.way, who.drive.speed)
+			figure.pose(&"javelin_run", who.way, who.drive.speed)
 		&"go":
 			figure.position = Vector3(0, 0, START_M - who.way)
-			ThrowPose.apply(figure, &"javelin_draw", who.way, who.drive.speed)
+			figure.pose(&"javelin_draw", who.way, who.drive.speed)
 		&"flight":
 			# He stops within two metres, and never past the line.
 			var from: float = who.throw[5] - HAND.z
 			var to := maxf(from - 2.0, minf(from, 0.35))
 			figure.position = Vector3(0, 0, lerpf(from, to, 1.0 - exp(-who.t * 4.0)))
-			ThrowPose.apply(figure, &"javelin_throw", clampf(0.35 + who.t * 1.4, 0.0, 1.0) if who.t < 0.11 else 0.5 + 0.5 * smoothstep(0.11, 0.9, who.t), 0.0)
+			figure.pose(&"javelin_throw", clampf(0.35 + who.t * 1.4, 0.0, 1.0) if who.t < ARM_S else 0.5 + 0.5 * smoothstep(ARM_S, 0.9, who.t), 0.0)
 		&"down":
-			ThrowPose.apply(figure, &"slump" if who.last.get("status") == FOUL else &"cheer", clampf(who.t / 1.2, 0.0, 1.0), 0.0)
+			figure.pose(&"slump" if who.last.get("status") == FOUL else &"cheer", clampf(who.t / 1.2, 0.0, 1.0), 0.0)
 		_:
-			ThrowPose.apply(figure, &"stand", 0.0, 0.0)
+			figure.pose(&"stand", 0.0, 0.0)
 
 
 func _held(who: Thrower) -> Transform3D:
 	var up := deg_to_rad(who.lift if who.phase == &"go" else -4.0)
-	return Transform3D(Basis(Vector3.RIGHT, up), to_local(ThrowPose.hand(who.figure, &"r").origin))
+	return Transform3D(Basis(Vector3.RIGHT, up), to_local(who.figure.hand(&"r").origin))
 
 
-## The flight is worked out for the point, which reaches the ground first, but it leaves from the grip.
+## The flight is worked out for the point, which reaches the ground first, but it leaves from the grip. The flight has
+## already begun while the arm comes over, so the picture starts from the hand and catches up.
 func _flying(who: Thrower, t: float) -> Transform3D:
 	var out := super(who, t)
-	out.origin += out.basis * Vector3(0, 0, LENGTH / 2.0 * smoothstep(0.0, 0.6, t))
+	if t < ARM_S:
+		out.origin = to_local(who.figure.hand(&"r").origin)
+		return out
+	var behind: Vector3 = who.flight.points[0] - ThrowFlight.point_at(who.flight, ARM_S)
+	out.origin += behind * exp((ARM_S - t) * 6.0) + out.basis * Vector3(0, 0, LENGTH / 2.0 * smoothstep(ARM_S, 0.7, t))
 	return out
 
 

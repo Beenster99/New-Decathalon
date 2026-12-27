@@ -12,6 +12,8 @@ var look := {}
 var figure: Athlete
 var home := Vector3.ZERO            ## where they stand between throws
 
+var easing_s := 0.0
+
 var attempt := 0
 var phase := &"wait"
 var t := 0.0                        ## seconds in this phase
