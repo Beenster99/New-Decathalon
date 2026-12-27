@@ -3,6 +3,7 @@
 # The version comes from version.txt and the name from project.godot.
 set -e
 cd "$(dirname "$0")/.."
+audio/fetch_licensed.sh
 tools/check.sh
 v=$(cat version.txt); title=$(sed -n 's/^config\/name="\(.*\)"/\1/p' project.godot); n=${title// /}
 d=build/$n-v$v; rm -rf "$d" "$d-windows.zip"; mkdir -p "$d"

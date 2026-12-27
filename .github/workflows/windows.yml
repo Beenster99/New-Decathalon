@@ -1,5 +1,5 @@
 # Builds the game on a real Windows machine, runs a race with the exe and takes a picture.
-# Runs only when the lead pushes the branch ci/windows. Uses the account's Actions allowance; publishes nothing.
+# Runs only when the lead pushes the branch ci/windows. Publishes nothing, and has no licensed sounds.
 name: Windows start test
 on:
   push:

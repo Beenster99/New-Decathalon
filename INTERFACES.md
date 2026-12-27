@@ -5,8 +5,8 @@ The lead merges everything into `main`. If something here blocks you, message th
 ## Start
 
 ```
-git clone -b main https://github.com/Beenster99/<repository> ~/game && cd ~/game          # once it exists; needs add_repo first
-git clone -b main /mnt/project-files/source/new-decathalon.bundle ~/game && cd ~/game     # until then: the same history
+git clone https://github.com/Beenster99/New-Decathalon ~/game && cd ~/game    # attach it first: add_repo, access push
+audio/fetch_licensed.sh       # sounds that may not be in a public repository
 git config user.name "<area>"; git config user.email noreply@anthropic.com
 tools/check.sh                # import, tests, one race without a screen
 tools/get_main.sh             # later: rebase on the newest main
@@ -24,7 +24,8 @@ tools/shot.sh out.png 6 --auto   # a real picture; needs: apt-get install -y mes
 - The title lives in `project.godot` (`application/config/name`) and nowhere else in the code. Read it from ProjectSettings.
 - Text is plain, short British English. From stage 1, nothing a player sees in a delivered build is a placeholder.
 - Assets are made here or carry a licence that allows use in a game. List each one in `CREDITS.md`.
-- Keep the repository private: ElevenLabs sounds may not be handed out as loose files. Never commit keys or room codes.
+- **The repository is public.** Commit only our own work and assets whose licence allows redistribution. Never commit names, addresses, keys or room codes.
+- **ElevenLabs sounds never go into git.** Their terms forbid handing them out as loose files. Put them in `/mnt/project-files/audio-licensed/`, which `audio/fetch_licensed.sh` copies to `audio/licensed/`. Commit the script that makes them. Code must cope when they are missing.
 - **The person does not test or approve stages.** They asked for work to be merged and carried on without them. So the checks have to be good: tests for what can be measured, pictures for what can only be seen, and a frank look at both before you deliver.
 - ElevenLabs: about $11 at list price for the whole game. Stock voices only. Keep each prompt or line in a script beside the sound, so that it can be made again.
 - No single file over 95 MB.
