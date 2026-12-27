@@ -36,6 +36,23 @@ func test_heights_reward_skill() -> String:
 	return ""
 
 
+func test_holding_a_button_runs_through_the_heights() -> String:
+	var event := Shared.begin(HighJump)
+	event.advance(0.6)
+	var j: Jumper = event.jumpers[1]
+	event.press(1, &"step_right", event.clock_s)
+	var one := j.height
+	for i in 60:
+		event.advance(1.0 / 60.0)
+	var many := j.height
+	event.release(1, &"step_right", event.clock_s)
+	for i in 60:
+		event.advance(1.0 / 60.0)
+	var after := j.height
+	event.queue_free()
+	return "" if many > one + 0.15 and after == many else "%.2f, %.2f, %.2f" % [one, many, after]
+
+
 func test_three_misses_and_choosing() -> String:
 	var event := Shared.begin(HighJump)
 	event.advance(0.6)

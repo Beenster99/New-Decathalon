@@ -258,7 +258,7 @@ func _advance_jumper(j: Jumper, delta: float) -> void:
 
 func missed_take_off(j: Jumper) -> void:
 	j.ran_through = true
-	end_attempt(j, j.height, FOUL, "no_jump", "No jump", "Press and hold the action key before the line")
+	end_attempt(j, j.height, FOUL, "no_jump", "No jump", "Press and hold {action} before the line")
 
 
 ## For a mark along the way, such as the high jump's turn.
@@ -585,7 +585,7 @@ func hud(entrant_id: int) -> Dictionary:
 		out.title = shown.told.get("title", "")
 		if out.title == "":
 			out.title = "%s  %s" % [shown.called, shown.country]
-		out.hint = "Press the action key to go on" if j.phase == Jumper.Phase.REST else ""
+		out.hint = "{action} to go on" if j.phase == Jumper.Phase.REST else ""
 		return out
 	if not j.told.is_empty():
 		out.merge(j.told)

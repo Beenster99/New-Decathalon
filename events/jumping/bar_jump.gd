@@ -7,8 +7,12 @@ const MISSES := 3
 const BOLD := 0.8              ## how much of the room to spare goes into the next height offered
 const MOST_WATCHED := 2        ## turns of others shown in one contest, so that it does not drag
 const NO_CROSSING := 99.0
+const HOLD_S := 0.4            ## a held button starts to run through the heights after this
+const HOLD_STEP_S := 0.1
 
 var bar: JumpBar
+var _turning := &""            ## the button that is held to run through the heights
+var _turn_at := 0.0
 
 
 # --- What each event supplies ---
@@ -97,6 +101,30 @@ func choose(j: Jumper, action: StringName) -> void:
 		bar.set_up(j.height)
 
 
+func press(entrant_id: int, action: StringName, at_s: float) -> void:
+	var j: Jumper = jumpers.get(entrant_id)
+	if j != null and j.kind == "local" and j.phase == Jumper.Phase.CHOOSE and action != &"action":
+		_turning = action
+		_turn_at = clock_s + HOLD_S
+	super(entrant_id, action, at_s)
+
+
+func release(entrant_id: int, action: StringName, at_s: float) -> void:
+	if action == _turning:
+		_turning = &""
+	super(entrant_id, action, at_s)
+
+
+func _hold_to_choose() -> void:
+	if _turning == &"":
+		return
+	if focus == null or focus.phase != Jumper.Phase.CHOOSE:
+		_turning = &""
+	elif clock_s >= _turn_at:
+		_turn_at = clock_s + HOLD_STEP_S
+		choose(focus, _turning)
+
+
 func result_time(j: Jumper) -> float:
 	return RESULT_S if watch_now(j) else 1.6
 
@@ -112,6 +140,7 @@ func watch_now(j: Jumper) -> bool:
 
 func advance(delta: float) -> void:
 	super(delta)
+	_hold_to_choose()
 	bar.step(delta)
 
 
@@ -247,7 +276,7 @@ func hud(entrant_id: int) -> Dictionary:
 	if _begun and shown == j:
 		if j.phase == Jumper.Phase.CHOOSE:
 			out.title = "%.2f m" % j.height
-			out.hint = "Left and Right change the height. Press the action key to jump it"
+			out.hint = "{step_left} lower   {step_right} higher   {action} jump"
 		elif j.phase == Jumper.Phase.READY:
 			out.title = "%.2f m, try %d of %d" % [j.height, j.attempt, MISSES]
 			out.hint = how_to()

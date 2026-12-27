@@ -217,7 +217,7 @@ func auto_run(j: Jumper) -> void:
 # --- Screen ---
 
 func how_to() -> String:
-	return "Run, press the action key at the yellow line to curve, hold it to take off, then press again to arch"
+	return "Tap {step_left} and {step_right} to run, press {action} at the yellow line to curve, hold it to take off, then press again to arch"
 
 
 func run_meters(j: Jumper) -> Array:
