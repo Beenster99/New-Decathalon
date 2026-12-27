@@ -224,8 +224,10 @@ def test_code_only(s):
         p.call("join_session", s.code.lower()); p.state("lobby")
     r = h.until(lambda r: len(r["roster"]) == 3)
     assert sorted(x["id"] for x in r["roster"]) == [1, 2, 3] and len({x["lane"] for x in r["roster"]}) == 3, r["roster"]
-    a.call("set_ready", True); a.call("set_profile", {"country": "NOR"}); h.call("set_options", {"rivals": 5})
-    b.until(lambda r: seat(r, "Bob")["ready"] and seat(r, "Bob")["profile"] == {"country": "NOR"} and r["options"].get("rivals") == 5)
+    a.call("set_ready", True); a.order(do="setting", key="multiplayer/country", value="NOR"); a.call("set_profile", {"look": "tall", "id": 9}); h.call("set_options", {"rivals": 5})
+    b.until(lambda r: seat(r, "Bob")["ready"] and seat(r, "Bob")["country"] == "NOR" and seat(r, "Bob")["profile"] == {"country": "NOR", "look": "tall"} and r["options"].get("rivals") == 5)
+    h.call("start_contest", {"rivals": 1, "seed": 3})
+    b.until(lambda r: r["contest"] and next(p for p in r["contest"]["players"] if p["name"] == "Bob")["country"] == "NOR")
     b.call("leave_session"); h.until(lambda r: len(r["roster"]) == 2)
     b.until(lambda r: r["state"] == "offline")
     b.call("join_session", "ABCDE-ABCDE")

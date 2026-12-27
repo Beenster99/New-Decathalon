@@ -147,6 +147,11 @@ func _ready() -> void:
 	api.peer_disconnected.connect(_on_peer_disconnected)
 	api.connected_to_server.connect(func() -> void: _connected = true)
 	api.server_disconnected.connect(_on_server_lost)
+	var settings := get_node_or_null("/root/Settings")
+	if settings != null:
+		settings.connect("changed", func(key: String, _value: Variant) -> void:
+			if key == "multiplayer/country" and _state != "offline":
+				_to_host(_ask_profile, [_own_profile()]))
 
 
 # ---------------------------------------------------------------- What screens call
@@ -156,8 +161,8 @@ func get_state() -> String:
 	return _state
 
 
-## [{id, name, profile, lane, is_local, is_host, connected, ready, load_progress, waiting, ping_ms}]
-## id is from 1 to 99 and stays with a player who drops out and comes back. waiting: came in during an event and joins from the next one.
+## [{id, name, country, profile, lane, is_local, is_host, connected, ready, load_progress, waiting, ping_ms}]
+## country is a three-letter code or "", from the setting multiplayer/country. id is from 1 to 99 and stays with a player who drops out and comes back. waiting: came in during an event and joins from the next one.
 func get_roster() -> Array:
 	var out := _roster.duplicate(true)
 	for seat: Dictionary in out:
@@ -324,10 +329,25 @@ func get_options() -> Dictionary:
 	return _options.duplicate(true)
 
 
-## What others should know of this player besides the name, such as a country. Small and plain. Call it at any time.
+## What else others should know of this player, such as a look. Small and plain. It ends up in the player's row in the
+## contest, too. Call it at any time.
 func set_profile(profile: Dictionary) -> void:
 	_profile = profile.duplicate()
-	_to_host(_ask_profile, [_profile])
+	_to_host(_ask_profile, [_own_profile()])
+
+
+func _own_profile() -> Dictionary:
+	return _checked_profile(_profile.merged({"country": str(_setting("multiplayer/country", ""))}, true))
+
+
+## A country is always there, if only as "". What decides who a player is can't be set this way.
+static func _checked_profile(profile: Dictionary) -> Dictionary:
+	var out := profile.duplicate()
+	for key: String in ["id", "name", "kind", "away", "lane", "rival"]:
+		out.erase(key)
+	var country := str(out.get("country", ""))
+	out.country = country if RegEx.create_from_string("^[A-Z]{3}$").search(country) != null else ""
+	return out
 
 
 ## Host only. The player can't come back into this session.
@@ -737,7 +757,7 @@ func _add_seat(peer_id: int, key: String, player_name: String) -> Dictionary:
 		_known[key] = id
 	# In the middle of an event a newcomer waits for the next one.
 	var seat := {"peer_id": peer_id, "id": id, "key": key, "name": _unique_name(player_name), "ready": false, "connected": true,
-		"profile": _profile if peer_id == 1 else {}, "loaded": false, "playing": _state in ["lobby", "hosting", "offline"], "live": peer_id == 1, "heard": Time.get_ticks_msec(), "lane": 0}
+		"profile": _own_profile() if peer_id == 1 else _checked_profile({}), "loaded": false, "playing": _state in ["lobby", "hosting", "offline"], "live": peer_id == 1, "heard": Time.get_ticks_msec(), "lane": 0}
 	_seats.append(seat)
 	_seats.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.id < b.id)
 	return seat
@@ -773,7 +793,7 @@ func _push_roster() -> void:
 		for i in _seats.size():
 			_seats[i].lane = LANE_ORDER[i]
 	for seat in _seats:
-		out.append({"id": seat.id, "name": seat.name, "profile": seat.profile, "lane": seat.lane if seat.playing else 0, "is_local": false, "is_host": seat.peer_id == 1,
+		out.append({"id": seat.id, "name": seat.name, "country": seat.profile.country, "profile": seat.profile, "lane": seat.lane if seat.playing else 0, "is_local": false, "is_host": seat.peer_id == 1,
 			"connected": seat.connected, "ready": seat.ready, "load_progress": 1.0 if seat.loaded else 0.0, "waiting": not seat.playing, "ping_ms": 0})
 	_take_roster(out)
 	for seat in _friends():
@@ -1516,7 +1536,7 @@ func _ask_ready(ready: bool) -> void:
 func _ask_profile(profile: Dictionary) -> void:
 	var seat := _sender()
 	if not seat.is_empty() and _spend(seat) and _is_plain(profile):
-		seat.profile = profile
+		seat.profile = _checked_profile(profile)
 		_push_roster()
 
 
@@ -1634,8 +1654,7 @@ func _welcome(about: Dictionary) -> void:
 	_welcomed = true
 	_ask_hello.rpc_id(1)
 	_my_id = about.id
-	if not _profile.is_empty():
-		_ask_profile.rpc_id(1, _profile)
+	_ask_profile.rpc_id(1, _own_profile())
 	_options = about.options
 	options_changed.emit()
 	if not about.event.is_empty():
