@@ -382,6 +382,68 @@ def test_dropout(s):
     m = a.mark(); h.proc.kill(); a.state("reconnecting", 30, m)
 
 
+def test_another_day(s):
+    """The host's computer stops in the middle of an event, and the contest goes on from its save with the same code. Then
+    everyone goes home, and next day two of the three play it to the end, the places and points still theirs."""
+    players = gather(s, 3, delay=0.02); h, a, b = players
+    marks = begin(players, rivals=4, events=["100m", "long_jump", "shot_put"]); first = same_results(players, marks)
+    code = s.code; marks = [p.mark() for p in players]
+    h.call("start_event"); a.state("in_event", 20, marks[1])
+    crash(s, h); a.state("reconnecting", 30, marks[1]); m = [p.mark() for p in players]
+    h = s.player("Ann"); h.order(do="saved"); saved = h.wait(lambda m: "saved" in m)["saved"]
+    assert len(saved) == 1 and saved[0]["events_done"] == 1 and saved[0]["next_event"] == "long_jump" and saved[0]["players"] == ["Ann", "Bob", "Cat"], saved
+    h.call("host_session", {"resume": saved[0]["file"]})
+    assert h.wait(lambda m: m.get("state") == "lobby")["code"] == code
+    for p, x in zip((a, b), m[1:]): p.state("lobby", 90, x)
+    players = [h, a, b]; h.until(lambda r: len(r["roster"]) == 3)
+    marks = [p.mark() for p in players]; h.call("start_event"); same_results(players, marks)
+    m = a.mark(); h.call("leave_session"); said = a.wait(lambda m: "failed" in m, 20, m)["failed"]
+    assert "saved on their computer" in said and code in said, said
+    crash(s, h); crash(s, a); crash(s, b)
+    h = s.player("Ann"); h.order(do="saved"); saved = h.wait(lambda m: "saved" in m)["saved"]; assert saved[0]["events_done"] == 2, saved
+    h.call("host_session", {"resume": saved[0]["file"]}); h.state("lobby"); time.sleep(1)
+    b = s.player("Cat"); b.call("join_session", code); b.state("lobby")
+    r = b.report(); assert r["id"] == 3 and set(r["contest"]["done"]) == {"100m", "long_jump"}, r
+    players = [h, b]; marks = [p.mark() for p in players]
+    h.order(do="play", fake=False); b.order(do="play", fake=False)
+    h.call("start_event"); done = same_results(players, marks, 200)
+    assert 2 not in done and done[1]["status"] == done[3]["status"] == "ok", done
+    assert {x["id"]: x for x in b.report()["contest"]["done"]["100m"]} == {k: v for k, v in first.items()}
+    h.order(do="saved"); assert h.wait(lambda m: "saved" in m, 20, marks[0])["saved"] == [], "a finished contest is still offered"
+
+
+def test_whole_game(s):
+    """The complete game with its menus, from the title to the final standings: hosting, joining, a dropout in the race, and
+    somebody who comes in the middle."""
+    def open_game(name):
+        p = Player(s, name, ["--whole-game"]); s.players.append(p); return p
+    def page(p, name, limit=60): return p.until(lambda r: r["page"] == name, limit)
+    def ui(p, on, call, *args, **more): p.order(do="ui", on=on, call=call, args=list(args), **more)
+    h, a = open_game("Ann"), open_game("Bob")
+    page(h, "title"); ui(h, "screens", "show_page", "setup", set={"solo": False}); ui(h, "page", "_go")
+    s.code = h.wait(lambda m: m.get("state") == "lobby")["code"]; page(h, "lobby")
+    s.port = h.report()["port"]; relay = Relay(("127.0.0.1", s.port), delay=0.04, jitter=0.03, loss=0.03)
+    time.sleep(1); ui(a, "screens", "show_page", "join"); ui(a, "page", "_go", code=f"{s.code}@127.0.0.1:{relay.port}")
+    page(a, "lobby"); ui(a, "page", "_toggle_ready"); h.until(lambda r: seat(r, "Bob")["ready"])
+    marks = [h.mark(), a.mark()]
+    ui(h, "screens", "start_contest", set={"plan": {"rivals": 6, "difficulty": "normal", "seed": 3, "events": ["100m", "long_jump"]}})
+    a.until(lambda r: r["event_clock"] > 2 and r["page"] == "" and r["playing"])
+    relay.cut = True; m = a.mark(); a.state("reconnecting", 20, m); relay.cut = False
+    c = open_game("Cat"); ui(c, "screens", "show_page", "join"); ui(c, "page", "_go", code=s.code)
+    done = same_results([h, a], marks); assert done[1]["status"] == done[2]["status"] == "ok", done
+    for p in (h, a): page(p, "results")
+    c.until(lambda r: r["state"] == "lobby")
+    marks = [p.mark() for p in (h, a, c)]
+    ui(h, "screens", "next_event")
+    c.until(lambda r: r["playing"] and r["state"] == "in_event", 30)
+    done = same_results([h, a, c], marks, 200); assert all(done[i]["status"] == "ok" for i in (1, 2, 3)), done
+    for p in (h, a, c): page(p, "ceremony", 90); ui(p, "page", "back"); page(p, "results")
+    ui(h, "page", "_to_lobby")
+    for p in (h, a, c): page(p, "lobby")
+    ui(h, "screens", "leave")
+    for p in (a, c): page(p, "title")
+
+
 def test_gone_for_good(s):
     """Somebody leaves in the middle of a race, and another stands still. The race still ends, and the contest goes on without the first."""
     players = gather(s, 4, delay=0.02)

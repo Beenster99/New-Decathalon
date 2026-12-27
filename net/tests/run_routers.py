@@ -134,7 +134,8 @@ def race():
         inside("rb", "iptables -I FORWARD -p udp -j DROP"); time.sleep(12)
         inside("rb", "iptables -D FORWARD -p udp -j DROP"); inside("rb", "conntrack -F 2>/dev/null || true")
         done = online.same_results(players, marks, 60)
-        assert all(done[i]["status"] == "ok" for i in (1, 2, 3)), done
+        steps = [(m["at"], m.get("state") or m["progress"]) for m in b.said()[marks[1]:] if "progress" in m or "state" in m and "report" not in m]
+        assert all(done[i]["status"] == "ok" for i in (1, 2, 3)), (steps, done)
         guns = [p.report()["gun"] for p in players]; assert max(guns) - min(guns) < 0.05, guns
         return f"guns within {1000 * (max(guns) - min(guns)):.0f} ms, marks {[done[i]['mark'] for i in (1, 2, 3)]}"
 

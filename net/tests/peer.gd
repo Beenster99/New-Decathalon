@@ -1,7 +1,7 @@
 extends SceneTree
 ## One player in an automated online test, driven by net/tests/run_online.py through two text files.
 ## godot --headless --script res://net/tests/peer.gd -- --dir=<folder> --name=<name> --introducer=<url> --stun=<host:port>
-## Plays the real events through EventLink, without the stadium and the screens. Scripts that use the autoloads are loaded late,
+## Plays the real events through EventLink, without the stadium and the screens, or with --whole-game the complete game. Scripts that use the autoloads are loaded late,
 ## because this one is compiled before they exist.
 
 var net: Node
@@ -10,6 +10,7 @@ var me := ""
 var read_to := 0
 var clock := 0.0
 var event: SportEvent
+var game: Node               # the complete game, with its menus
 var running := false
 var skill := 0.7
 var fake := true             # the long jump is a stand-in whose marks are known
@@ -46,11 +47,21 @@ func _initialize() -> void:
 		if called in answers:
 			await create_timer(1.0).timeout
 			net.answer_join(id, answers[called]))
-	net.event_starting.connect(_load_event)
-	net.event_clock_set.connect(func(clock_s: float) -> void:
-		event.start_at(clock_s)
-		running = true
-		say({"clock": clock_s}))
+	if args.has("whole-game"):
+		game = load("res://core/game.tscn").instantiate()
+		root.add_child(game)
+		game._auto = true   # it plays by itself, but only what the menus start
+		net.event_starting.connect(func(_id: String, _options: Dictionary) -> void:
+			starts += 1
+			moments.clear()
+			event = game._event
+			event.moment.connect(func(called: StringName, data: Dictionary) -> void: moments.append([called, data.get("id", 0)])))
+	else:
+		net.event_starting.connect(_load_event)
+		net.event_clock_set.connect(func(clock_s: float) -> void:
+			event.start_at(clock_s)
+			running = true
+			say({"clock": clock_s}))
 	net.event_cancelled.connect(func() -> void:
 		running = false
 		say({"cancelled": true}))
@@ -93,6 +104,7 @@ func _physics_process(delta: float) -> bool:
 
 
 func say(what: Dictionary) -> void:
+	what["at"] = snappedf(Time.get_ticks_msec() / 1000.0, 0.1)
 	var path := dir.path_join(me + ".out")
 	var file := FileAccess.open(path, FileAccess.READ_WRITE if FileAccess.file_exists(path) else FileAccess.WRITE)
 	file.seek_end()
@@ -123,6 +135,17 @@ func obey(order: Dictionary) -> void:
 			plays = order.get("plays", plays)
 			load_s = order.get("load_s", load_s)
 			fake = order.get("fake", fake)
+		"ui":  # what a press in the menus does. on: "screens" or "page"
+			var screens: Node = game._screens
+			for key: String in order.get("set", {}):
+				screens.set(key, order.set[key])
+			var on: Object = screens if order.on == "screens" else screens.page()
+			if order.has("code"):
+				on._code.text = order.code
+				on._update()
+			on.callv(order.call, order.get("args", []))
+		"saved":
+			say({"saved": net.saved_contests()})
 		"claim":  # a mark nobody ran
 			net.send_mark(order.mark, "ok")
 		"setting":
@@ -137,7 +160,7 @@ func obey(order: Dictionary) -> void:
 			quit()
 		"report":
 			say({"report": order.id, "state": net.get_state(), "roster": net.get_roster(), "options": net.get_options(), "port": net._port,
-				"id": net.local_entrant_id(), "starts": starts, "states": states, "moments": moments, "gun": gun_at, "watched": watched,
+				"id": net.local_entrant_id(), "starts": starts, "page": game._screens.page_name() if game != null else "", "playing": game != null and is_instance_valid(game._event), "states": states, "moments": moments, "gun": gun_at, "watched": watched,
 				"contest": net.contest.to_data() if net.contest != null else {},
-				"event_clock": event.clock_s if event != null else 0.0,
-				"attempts": event.attempts if event != null and "attempts" in event else {}})
+				"event_clock": event.clock_s if is_instance_valid(event) else 0.0,
+				"attempts": event.attempts if is_instance_valid(event) and "attempts" in event else {}})

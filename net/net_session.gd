@@ -42,12 +42,13 @@ const STATE_INTERVAL := 0.05
 
 const REJOIN_LIMIT_S := 1200.0    ## long enough for the host to start the computer again
 const STILL_THERE_MS := 3500
-const QUICK_TRIES := 3           ## calls to the same address before looking for the host anew
+const QUICK_TRIES := 2           ## calls to the same address before looking for the host anew
 const HOST_GONE_S := 25.0         ## after this it is more than a hiccup, and the friends are told so
 const LOAD_LIMIT_S := 60.0
 const AUTH_LIMIT_S := 10.0
 const SILENCE_S := 20.0           ## the introduction service may be quiet this long before the host hears of it
 const RENEW_WAY_S := 10800.0
+const FREE_KNOCKS := 3            ## a dropout is mostly over soon, and the host must hear of our new port
 const KNOCK_AGAIN_MS := 60000
 const ASK_LIMIT_S := 60.0
 const RETURN_LIMIT_S := 25.0      ## how long finished players wait for somebody who dropped out
@@ -85,6 +86,8 @@ var _peer: ENetMultiplayerPeer
 var _port := 0
 var _banned := {}
 var _challenges := {}
+var _contest_file := ""           # host: where this contest is saved
+var _kept_code := ""              # host: the code of a contest that goes on
 var _known := {}                  # host: player id -> entrant id, so that points stay with whoever earned them
 var _budget := {}
 var _asking := {}                 # newcomers waiting for the host's yes
@@ -120,6 +123,7 @@ var _connected := false
 var _welcomed := false            # the host knows us. Before that, quick messages could overtake the handshake
 var _last_route := {}
 var _knocked_at := -1000000
+var _knocks := 0                  # since the link was lost
 var _knocked_for := 0.0           # the host's introduction that the last knock answered
 var _progress_quiet := false      # the steps of calling again would hide what matters more
 var _time_samples: Array = []     # [round trip, host clock minus ours] in microseconds
@@ -220,15 +224,42 @@ func stop_connection_check() -> void:
 		_check = null
 
 
-## options: solo, and whatever the lobby shows everyone (see set_options). With solo set, nothing touches the network.
+## Contests on this computer that can go on, newest first: [{file, when, players: [names], rivals, events_done, events, next_event}].
+## To go on with one: host_session({"resume": file}), with solo or without, and then start_event().
+func saved_contests() -> Array:
+	return ContestStore.list()
+
+
+func forget_contest(file: String) -> void:
+	ContestStore.forget(file)
+
+
+## options: solo, resume, and whatever the lobby shows everyone (see set_options). With solo set, nothing touches the network.
+## With resume, a file from saved_contests, Net.contest is there at once, friends join with the code they had, and everyone
+## who was in it gets their own place back. Returns ERR_FILE_CORRUPT when that file can't be read.
 func host_session(options := {}) -> Error:
 	if _state != "offline":
 		return ERR_ALREADY_IN_USE
+	var kept := ContestStore.open(str(options.resume)) if options.has("resume") else {}
+	if options.has("resume") and kept.is_empty():
+		return ERR_FILE_CORRUPT
 	stop_connection_check()
 	_epoch += 1
 	_hosting = true
 	_reset_session()
 	_options = options.duplicate(true)
+	_options.erase("resume")
+	if not kept.is_empty():
+		contest = Contest.from_data(kept.contest)
+		_contest_file = options.resume
+		_known = kept.places
+		for key: String in _known.keys():
+			if _known[key] == 1:
+				_known.erase(key)  # the host is number 1, even on a new computer
+		_known[player_id] = 1
+		_options.merge(kept.get("options", {}))
+		_kept_code = str(kept.get("code", ""))
+		contest_changed.emit()
 	_solo = _options.get("solo", false)
 	_options.erase("solo")
 	if _solo:
@@ -378,6 +409,7 @@ func start_contest(options := {}) -> void:
 	contest = Contest.create([], int(options.get("rivals", 0)), int(options.get("seed", randi() & 0x7fffffff)), options.get("difficulty", "normal"),
 		PackedStringArray(options.get("events", Scoring.ORDER)))
 	contest = Contest.from_data(contest.to_data())  # the rivals in the same order as friends will have them, or lanes differ
+	_contest_file = ContestStore.new_name()
 	_enter_players()
 	for seat in _friends():
 		_take_contest.rpc_id(seat.peer_id, contest.to_data())
@@ -526,6 +558,7 @@ func send_result(event_id: String, results: Array) -> void:
 	if contest != null:
 		contest.add_results(event_id, results)
 		results = contest.done[event_id]
+		_save_contest()
 	_last_result = {"key": _current.key, "id": event_id, "results": results.duplicate(true)}
 	for seat in _friends():
 		_take_result.rpc_id(seat.peer_id, _last_result)
@@ -533,11 +566,22 @@ func send_result(event_id: String, results: Array) -> void:
 	result_received.emit(event_id, results)
 
 
+## Host: after every event. A finished contest needs no saving.
+func _save_contest() -> void:
+	if contest.current_event() == "":
+		ContestStore.forget(_contest_file)
+	elif not ContestStore.save(_contest_file, {"contest": contest.to_data(), "places": _known, "options": _options,
+			"code": _code.text if _code != null else _kept_code}):
+		notice.emit("The contest could not be saved. Is the disk full?")
+
+
 # ---------------------------------------------------------------- Hosting
 
 
 func _open_session(epoch: int) -> void:
-	_code = RoomCode.generate()
+	_code = RoomCode.from_text(_kept_code)
+	if _code == null:
+		_code = RoomCode.generate()
 	_add_seat(1, player_id, _player_name())
 	await get_tree().process_frame
 	_port = _free_port()
@@ -546,11 +590,18 @@ func _open_session(epoch: int) -> void:
 	_silence = 0.0
 	_finding_way = false
 	_set_host_link("checking", "Asking your router to open port %d." % _port)
-	var outside := await finder.look_up_public(_port)
-	if epoch != _epoch:
-		return
-	var peer := ENetMultiplayerPeer.new()
-	if _port == 0 or peer.create_server(_port, MAX_PLAYERS + 4) != OK:
+	var outside := {}
+	var peer: ENetMultiplayerPeer
+	for attempt in 3:  # another program may take the port while the address servers answer
+		outside = await finder.look_up_public(_port)
+		if epoch != _epoch:
+			return
+		peer = ENetMultiplayerPeer.new()
+		if _port != 0 and peer.create_server(_port, MAX_PLAYERS + 4) == OK:
+			break
+		peer = null
+		_port = _free_port()
+	if peer == null:
 		_fail("The game could not open a network port. Another copy may be running.")
 		return
 	_peer = peer
@@ -694,7 +745,11 @@ func _describe_way() -> void:
 
 ## The host's last words to friends.
 func _farewell() -> String:
-	return "%s has closed the game." % _name_of_host()
+	var host := _name_of_host()
+	if contest == null or contest.done.is_empty() or contest.current_event() == "":
+		return "%s has closed the game." % host
+	return "%s has closed the game. The contest is saved on their computer. When it goes on, join again with the same code: %s." \
+		% [host, _code.display()]
 
 
 func _name_of_host() -> String:
@@ -1040,8 +1095,9 @@ func _find_and_connect(epoch: int) -> String:
 		# The service takes a limited number of messages a day from each home, so a long wait for the host knocks sparingly.
 		# Nobody waits for the knock to be taken: with an open port the host can be reached without it.
 		var news: float = inbox.offer.get("t", 0.0)
-		if _state != "reconnecting" or news != _knocked_for or Time.get_ticks_msec() - _knocked_at > KNOCK_AGAIN_MS:
+		if _state != "reconnecting" or _knocks < FREE_KNOCKS or news != _knocked_for or Time.get_ticks_msec() - _knocked_at > KNOCK_AGAIN_MS:
 			_knocked_at = Time.get_ticks_msec()
+			_knocks += 1
 			_knocked_for = news
 			introducer.send({"type": "knock", "ver": _version(), "t": Time.get_unix_time_from_system(), "c": mine})
 		_progress("Calling the host")
@@ -1134,7 +1190,7 @@ func _try_route(epoch: int, address: String, port: int, local_port: int, wait_s:
 		if epoch != _epoch:
 			return ""
 		if _connected:
-			_last_route = {"address": address, "port": port, "from": peer.host.get_local_port()}
+			_last_route = {"address": address, "port": port}
 			_set_patience(1)
 			return "ok"
 		if _auth_reply.has("no"):
@@ -1159,6 +1215,7 @@ func _on_server_lost() -> void:
 	if _hosting or _state in ["offline", "joining", "reconnecting"]:
 		return
 	_epoch += 1
+	_knocks = 0
 	_shut_peer(false)
 	_progress_quiet = false
 	_set_state("reconnecting")  # an event goes on meanwhile: this computer runs its own athlete
@@ -1174,10 +1231,10 @@ func _reconnect(epoch: int) -> void:
 		_progress(("%s's game has stopped answering. Stay here and you'll be let in again when it comes back. "
 			+ "If you'd rather leave, the same code will let you back in.") % host if gone else "Connection lost. Calling the host again")
 		var result := ""
-		# Most dropouts are short, and somebody may be in the middle of a race. Calling from the same port as before, the
-		# routers may still know us.
+		# Most dropouts are short, and somebody may be in the middle of a race. Never call from the same port as before: the
+		# host may still be sending to the old link, and those packets would be taken for the new one's.
 		for i in 0 if _last_route.is_empty() else QUICK_TRIES if pause == 0.5 else 1:
-			result = await _try_route(epoch, _last_route.address, _last_route.port, _last_route.get("from", 0), 3.0)
+			result = await _try_route(epoch, _last_route.address, _last_route.port, 0, 2.5)
 			if epoch != _epoch or result == "ok":
 				return
 			if not result.is_empty():
@@ -1829,6 +1886,8 @@ func _reset_session() -> void:
 	_roster = []
 	_my_id = 1
 	contest = null
+	_contest_file = ""
+	_kept_code = ""
 	_code = null
 	_code_ready = false
 	_solo = false
