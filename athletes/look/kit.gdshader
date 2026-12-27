@@ -8,12 +8,10 @@ uniform vec3 shoe : source_color = vec3(0.9, 0.95, 0.2);
 uniform vec3 shoe_trim : source_color = vec3(0.08);
 uniform vec3 shorts : source_color = vec3(0.1);
 uniform int pattern = 0;               // 0 side panels, 1 sash, 2 chest band, 3 hoops, 4 halves, 5 chevron, 6 pinstripe, 7 shoulders, 8 fade
-uniform sampler2D bib : hint_default_transparent, source_color, repeat_disable, filter_linear_mipmap_anisotropic;
-uniform sampler2D badge : hint_default_transparent, source_color, repeat_disable, filter_linear_mipmap_anisotropic;
-uniform float bib_shown = 0.0;
-uniform vec4 bib_front = vec4(0.0, 3.55, 1.35, 0.95);   // middle, then size
-uniform vec4 bib_back = vec4(0.0, 3.75, 1.35, 0.95);
-uniform vec4 badge_at = vec4(0.42, 4.55, 0.42, 0.28);
+uniform sampler2D print_map : hint_default_transparent, source_color, repeat_disable, filter_linear_mipmap_anisotropic;
+uniform vec4 country_at = vec4(0.0, 4.42, 0.98, 0.49);  // middle, then size
+uniform vec4 front_at = vec4(0.0, 3.42, 1.5, 0.75);
+uniform vec4 back_at = vec4(0.0, 3.75, 1.5, 0.75);
 uniform sampler2D grain : hint_default_white, repeat_enable, filter_linear_mipmap_anisotropic;
 
 float band(float x, float a, float b) {
@@ -21,10 +19,12 @@ float band(float x, float a, float b) {
 	return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x));
 }
 
-vec4 stuck(sampler2D what, vec2 p, vec4 place, float way) {
+// The top half of the print is the country, the bottom half the number.
+vec4 stuck(vec2 p, vec4 place, float way, float half_) {
 	vec2 q = (p - place.xy) / place.zw * vec2(way, -1.0) + 0.5;
-	vec4 c = texture(what, q);
-	return (all(greaterThan(q, vec2(0.0))) && all(lessThan(q, vec2(1.0)))) ? c : vec4(0.0);
+	bool on = all(greaterThan(q, vec2(0.0))) && all(lessThan(q, vec2(1.0)));
+	vec4 c = texture(print_map, vec2(q.x, clamp(q.y, 0.01, 0.99) * 0.5 + half_));
+	return on ? c : vec4(0.0);
 }
 
 void fragment() {
@@ -49,12 +49,12 @@ void fragment() {
 		c = mix(c, trim, m);
 		c = mix(c, third, 1.0 - smoothstep(0.52, 0.62, COLOR.g));
 		if (front) {
-			vec4 mark = stuck(badge, p, badge_at, -1.0);
+			vec4 mark = stuck(p, country_at, 1.0, 0.0);
 			c = mix(c, mark.rgb, mark.a);
 		}
-		vec4 paper = front ? stuck(bib, p, bib_front, -1.0) : stuck(bib, p, bib_back, 1.0);
-		c = mix(c, paper.rgb, paper.a * bib_shown);
-		rough = mix(rough, 0.55, paper.a * bib_shown);
+		vec4 paper = front ? stuck(p, front_at, 1.0, 0.5) : stuck(p, back_at, -1.0, 0.5);
+		c = mix(c, paper.rgb, paper.a);
+		rough = mix(rough, 0.55, paper.a);
 	} else if (part == 1) {
 		c = mix(shorts, trim, band(abs(UV2.x - 0.22), -1.0, 0.27) * step(1.0, side));
 		c = mix(c, trim, (1.0 - smoothstep(0.4, 0.5, COLOR.g)) * step(p.y, 0.8));
@@ -64,10 +64,10 @@ void fragment() {
 		float around = abs(UV.y);
 		c = mix(shoe, shoe_trim, band(UV.x - around * 0.35, 0.12, 0.17) + band(UV.x - around * 0.35, 0.22, 0.27));
 		// laces
-		float lace = band(UV.x, 0.42, 0.72) * smoothstep(0.86, 0.9, around);
+		float lace = band(UV.x, 0.42, 0.7) * smoothstep(0.86, 0.9, around);
 		c = mix(c, mix(shoe_trim, vec3(0.95), band(fract(UV.x * 26.0), 0.3, 0.7)), lace);
 		c = mix(c, vec3(0.93), band(around, 0.3, 0.42));
-		c = mix(c, shoe_trim, 1.0 - step(0.3, around));
+		c = mix(c, shoe_trim, (1.0 - step(0.3, around)) * step(UV.x, 0.9));
 		c = mix(c, vec3(0.03), smoothstep(0.965, 0.98, around) * band(UV.x, -1.0, 0.44));
 		rough = 0.5;
 	}

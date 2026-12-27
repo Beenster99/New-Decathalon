@@ -5,7 +5,7 @@ extends RefCounted
 
 const STEPS := 48
 const CLIPS := {
-	&"stand": [[0.0, {"l_out": 1, "r_out": 1, "ground": 1, "l_palm": 10, "r_palm": 10}]],
+	&"stand": [[0.0, {"l_out": -2, "r_out": -2, "ground": 1, "l_palm": 10, "r_palm": 10}]],
 
 	# ---- races
 	&"marks": [[0.0, {"y": 0.52, "z": 0.1, "pitch": -52, "back": -34, "head": -6, "l_hip": 136, "l_knee": 126, "l_foot": 12, "r_hip": 58, "r_knee": 98,

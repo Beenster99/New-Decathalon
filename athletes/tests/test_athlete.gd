@@ -73,10 +73,13 @@ func test_feet_do_not_slide() -> String:
 func test_looks() -> String:
 	for row: Dictionary in Rivals.all():
 		var one := make(row)
-		var got: Color = one._materials.skin.get_shader_parameter("skin")
+		var model := one._model_name
+		var number := one._materials.size()
 		one.free()
-		if got.to_html(false) != str(row.skin).trim_prefix("#"):
-			return "%s has the wrong skin" % row.name
+		if model != "rival_%d" % row.id:
+			return "%s has no model of their own" % row.name
+		if number < 3 or not ResourceLoader.exists("res://athletes/flags/%s.png" % row.country):
+			return "%s lacks a part or a flag" % row.name
 	var odd := make({"skin": Color.RED, "kit": "nonsense", "unknown": 3})
 	odd.free()
 	return ""

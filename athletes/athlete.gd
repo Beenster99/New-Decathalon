@@ -76,17 +76,33 @@ static func _color(value: Variant, otherwise: Color) -> Color:
 	return value if value is Color else (Color.html(value) if value is String and Color.html_is_valid(value) else otherwise)
 
 
+## Skin colours are picked as they look in a photograph. What the light falls on is deeper and warmer than that, most of all in fair skin.
+static func _tone(skin: Color) -> Color:
+	var light := skin.get_luminance()
+	return Color.from_hsv(skin.h, minf(skin.s * lerpf(1.0, 1.6, light), 1.0), skin.v * lerpf(1.12, 0.78, smoothstep(0.0, 0.65, light)))
+
+
 func _dress() -> void:
 	var kit := _color(look.get("kit"), Color(0.93, 0.3, 0.12))
 	var trim := _color(look.get("trim"), Color(0.97, 0.97, 0.95))
 	var hair := _color(look.get("hair_color"), Color(0.075, 0.05, 0.035))
-	_put("skin", {"skin": _color(look.get("skin"), Color("a8744f")), "hair": hair, "scalp_hair": float(look.get("scalp", 0.85)),
+	_put("skin", {"skin": _tone(_color(look.get("skin"), Color("b9835c"))), "hair": hair, "scalp_hair": float(look.get("scalp", 0.85)),
 		"stubble": float(look.get("stubble", 0.0)), "brow": float(look.get("brow", 1.0)), "freckles": float(look.get("freckles", 0.0))})
 	_put("kit", {"kit": kit, "trim": trim, "third": _color(look.get("third"), trim), "shorts": _color(look.get("shorts_color"), kit.darkened(0.55)),
 		"shoe": _color(look.get("shoes"), Color(0.86, 0.95, 0.2)), "shoe_trim": _color(look.get("shoe_trim"), Color(0.06, 0.06, 0.08)),
 		"pattern": int(look.get("pattern", 0))})
+	# The letters take whichever of the kit's colours stands out most.
+	var third := _color(look.get("third"), trim)
+	var ink := Color.WHITE if kit.get_luminance() < 0.36 else Color(0.06, 0.06, 0.08)
+	for choice: Color in [third, trim]:
+		if absf(choice.get_luminance() - kit.get_luminance()) > 0.38:
+			ink = choice
+	var short_top: bool = body.mesh.get_meta("short_top", false)
+	_put("kit", {"front_at": Vector4(0.0, 3.62, 1.2, 0.6) if short_top else Vector4(0.0, 3.42, 1.5, 0.75)})
+	var kit_material: ShaderMaterial = _materials.kit
+	AthletePrint.of(look, ink, func(made: Texture2D) -> void: kit_material.set_shader_parameter("print_map", made))
 	_put("eyes", {"iris": _color(look.get("eyes"), Color(0.2, 0.1, 0.05)), "hair": hair})
-	_put("hair", {"hair": hair, "curl": float(look.get("curl", 0.0))})
+	_put("hair", {"hair": hair, "band": trim, "curl": float(look.get("curl", 0.0))})
 
 
 func _put(part: String, values: Dictionary) -> void:
@@ -196,7 +212,7 @@ func _show_face(now: int) -> void:
 	body.set_blend_shape_value(0, _angles[AthleteRig.EFFORT])
 	body.set_blend_shape_value(1, _angles[AthleteRig.JOY])
 	var beat := (now + get_instance_id() % 3000) % 3700
-	body.set_blend_shape_value(2, clampf(1.0 - absf(beat - 90.0) / 90.0, 0.0, 1.0) * (1.0 - 0.5 * _angles[AthleteRig.EFFORT]))
+	body.set_blend_shape_value(2, clampf(1.0 - absf(beat - 90.0) / 90.0, 0.12, 1.0) * (1.0 - 0.5 * _angles[AthleteRig.EFFORT]))
 
 
 ## Where the "l" or "r" hand grips, in the world, after the last pose. y runs along what is held, towards the thumb.

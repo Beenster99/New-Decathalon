@@ -3,6 +3,7 @@ render_mode cull_disabled;
 // Hair. Layers over the scalp: UV and UV2.x are the place on the head, UV2.y the height from 0 to 1. Locks have UV2.x below -90
 // and UV along and around them. COLOR: r shade, g distance from the hairline, b length.
 uniform vec3 hair : source_color = vec3(0.05, 0.035, 0.025);
+uniform vec3 band : source_color = vec3(0.9, 0.2, 0.15);
 uniform float curl = 0.0;              // 0 straight strands, 1 small coils
 uniform float strands = 34.0;          // to a decimetre
 uniform sampler2D grain : hint_default_white, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -30,14 +31,15 @@ void fragment() {
 			float d = distance(at, f);
 			if (d < best) { best = d; id = hash(r + 3.3); }
 		}
-		float tall = mix(0.55, 1.0, id);
-		float width = mix(0.85, 0.3, h / tall);
+		float tall = mix(0.75, 1.0, id);
+		float width = mix(0.9, 0.42, h / tall);
 		if (h > tall || best > width) discard;
 		c *= mix(0.75, 1.3, id);
 		shade *= mix(0.55, 1.0, h);
 	} else {
-		float s = texture(grain, vec2(UV.y * 3.0, UV.x * 0.25)).r;
-		c *= mix(0.6, 1.4, s);
+		float s = texture(grain, vec2(UV.y * 1.7, UV.x * 0.06)).r;
+		c *= mix(0.45, 1.6, s);
+		if (COLOR.a > 0.5 && COLOR.g < 0.01 && COLOR.b > 0.9) c = band;
 	}
 	ALBEDO = c * shade;
 	ROUGHNESS = 0.55;
