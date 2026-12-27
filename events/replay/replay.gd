@@ -292,10 +292,10 @@ func view() -> Dictionary:
 		width = RACE_WIDTH
 		out.anchor = Vector2(0.42, 0.74)
 	elif event.has_method(&"_view_of") and clip.keys.size() > 1 and not clip.focus.times.is_empty():
-		# A throw knows best how to follow its flight. Before the release it is given the thrower.
+		# A throw knows best how to follow its flight. Before the release it is given the thrower. It counts from its own circle.
 		var through := clampf(inverse_lerp(clip.keys[0], clip.keys[-1], _at), 0.0, 1.0)
 		var thing: Vector3 = clip.focus.at(minf(_at, clip.keys[-1] - SAMPLE_S * 2.0)).origin
-		var flight: Dictionary = event.call(&"_view_of", spot.lerp(thing, smoothstep(0.0, 0.25, through)), through)
+		var flight: Dictionary = event.call(&"_view_of", event.to_local(spot.lerp(thing, smoothstep(0.0, 0.25, through))), through)
 		look = flight.look_at
 		width = flight.width
 		out.anchor = flight.anchor

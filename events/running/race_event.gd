@@ -25,6 +25,7 @@ var drain_power := 3.0
 var tired_speed := 0.6          ## the share of top speed left with nothing in the store
 var auto_rate := 7.5            ## autoplay's steps a second
 var most_width := 24.0         ## as far as the picture widens to keep the leader on it
+var middle_m := TrackPlan.LANES * TrackPlan.LANE_WIDTH / 2.0   ## this far out from the inside edge is the middle of the picture
 var how_to := "Tap Left and Right in turn. An even rhythm is a fast one"
 
 var _runners := {}              # entrant id -> RaceRunner
@@ -351,7 +352,7 @@ func view() -> Dictionary:
 		return super()
 	var opening := smoothstep(-3.0, 0.0, clock_s)
 	var after := smoothstep(0.3, 2.5, clock_s - _over_at) if _over_at < INF else 0.0
-	return {"look_at": _on_course(TrackPlan.LANES * TrackPlan.LANE_WIDTH / 2.0, runner.distance).origin,
+	return {"look_at": _on_course(middle_m, runner.distance).origin,
 		"width": lerpf(lerpf(START_WIDTH, _wide, opening), START_WIDTH + 1.0, after),
 		"anchor": Vector2(lerpf(0.5, 0.36, opening * (1.0 - after)), 0.75), "course": &"straight" if chute else &"track"}
 

@@ -32,6 +32,7 @@ func _init() -> void:
 	drain_power = 4.0
 	tired_speed = 0.5
 	auto_rate = 2.8
+	middle_m = 4.0
 	how_to = "Tap a steady pace and stay close behind someone. Press Action once for your final kick"
 
 

@@ -5,7 +5,7 @@ extends Node2D
 
 const TALL := 46.0
 const GAP := 8.0
-const BOARD_BOTTOM := 540.0     ## the display's table ends above this
+const BOARD_BOTTOM := 350.0     ## the display's table ends above this
 const LOWEST := 860.0           ## and the meters begin below this
 
 var event: RaceEvent
@@ -61,7 +61,7 @@ func _draw() -> void:
 		if not told.has(key):
 			continue
 		var runner: RaceRunner = told[key]
-		var y := clampf(view.point(runner.figure.global_position).y - view.scale() * 0.9, BOARD_BOTTOM + TALL, LOWEST)
+		var y := clampf(view.point(runner.figure.global_position).y - view.scale() * 2.3, BOARD_BOTTOM + TALL, LOWEST)
 		_was[key] = lerpf(_was.get(key, y), y, 0.08)
 		y = _was[key]
 		if key == "ahead" and absf(y - taken) < TALL + GAP:
@@ -79,10 +79,10 @@ func _slip(runner: RaceRunner, metres: float, key: String, y: float, wide: float
 	var long := Look.font("strong").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x + 78.0
 	var right := key != "behind"
 	var x := wide - long + 14.0 if right else -14.0
-	Look.stripe(self, Rect2(x, y - TALL / 2.0, long, TALL), Color(Look.INK, 0.82))
+	Look.sheet(self, Look.slanted(Rect2(x, y - TALL / 2.0, long, TALL)), hash(key), Look.PAPER, 4.0)
 	var tip := wide - 12.0 if right else 12.0
 	var back := -13.0 if right else 13.0
-	draw_colored_polygon(PackedVector2Array([Vector2(tip, y), Vector2(tip + back, y - 10), Vector2(tip + back, y + 10)]), Look.AMBER)
+	draw_colored_polygon(PackedVector2Array([Vector2(tip, y), Vector2(tip + back, y - 10), Vector2(tip + back, y + 10)]), Look.CORAL)
 	var from := x + 20.0 if right else 34.0
 	Look.kit_mark(self, Rect2(from, y - 12, 9, 24), runner.kit, 1.0)
-	Look.write(self, text, from + 20.0, y, 28, Look.CHALK, "strong")
+	Look.write(self, text, from + 20.0, y, 28, Look.INK, "strong")

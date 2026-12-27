@@ -12,7 +12,9 @@ func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		told[arg.get_slice("=", 0).trim_prefix("--")] = arg.get_slice("=", 1)
 	var game: GDScript = load("res://core/game.gd")   # not earlier: it needs the autoloads
-	root.add_child(load("res://stadium/stadium.tscn").instantiate())
+	var arena: Node = load("res://stadium/stadium.tscn").instantiate()
+	root.add_child(arena)
+	arena.set_ground(told.event)
 	root.disable_3d = true
 	var eye := FlatView.new()
 	root.add_child(eye)
