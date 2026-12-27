@@ -279,7 +279,7 @@ func _race_lines() -> void:
 		if event_id == "110m_hurdles":
 			start = finish - 110.0
 		elif event_id == "400m":
-			start = FlatView.flat_on(TrackPlan.on_lane(lane, 400.0).origin, &"track").x
+			start = finish      # one lap, and all level: on the unrolled lap a stagger would show gaps that are not there
 		_line_across(Vector3(start, 0, far - TrackPlan.LANE_WIDTH / 2.0), Vector3(start, 0, far + TrackPlan.LANE_WIDTH / 2.0))
 		_painted(start - 1.5, far, str(lane), 0.75, FlatStyle.LINE)
 		if not is_long:
