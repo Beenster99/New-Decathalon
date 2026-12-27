@@ -126,11 +126,11 @@ class Face extends Control:
 			hint = "Watching %s.  %s" % [told.watching, hint]
 		if title != "":
 			var wide := Look.font("display").get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 104).x
-			Look.stripe(self, Rect2(middle - wide / 2.0 - 52, 44, wide + 90, 122), Color(Look.INK, 0.72))
+			Look.stripe(self, Rect2(middle - wide / 2.0 - 52, 44, wide + 90, 122), Color(Look.INK, 0.84))
 			Look.write(self, title, middle - 4, 103, 104, Look.CHALK, "display", HORIZONTAL_ALIGNMENT_CENTER)
 		if hint != "":
 			var wide := Look.font("strong").get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x
-			Look.stripe(self, Rect2(middle - wide / 2.0 - 36, 178, wide + 66, 54), Color(Look.INK, 0.72))
+			Look.stripe(self, Rect2(middle - wide / 2.0 - 36, 178, wide + 66, 54), Color(Look.INK, 0.84))
 			Look.write(self, hint, middle, 205, 32, Look.CHALK, "strong", HORIZONTAL_ALIGNMENT_CENTER)
 		var meters: Array = told.get("meters", [])
 		for i in meters.size():
@@ -157,7 +157,7 @@ class Face extends Control:
 			var good: bool = mark.status == SportEvent.OK
 			var shown := "%.2f" % mark.mark if good else "Foul"
 			var box := Look.font("strong").get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x + 36
-			Look.stripe(self, Rect2(x, 110, box, 46), Color(Look.INK, 0.78))
+			Look.stripe(self, Rect2(x, 110, box, 46), Color(Look.INK, 0.84))
 			Look.write(self, shown, x + box / 2.0 + 4, 133, 30, Look.CHALK if good else Look.BAD, "strong", HORIZONTAL_ALIGNMENT_CENTER)
 			x += box + 12
 
@@ -193,7 +193,7 @@ class Face extends Control:
 		var wide := 720.0
 		var tall := 34.0
 		var left := (size.x - wide) / 2.0
-		Look.stripe(self, Rect2(left - 24, y - 16, wide + 44, tall + 32), Color(Look.INK, 0.72))
+		Look.stripe(self, Rect2(left - 24, y - 16, wide + 44, tall + 32), Color(Look.INK, 0.84))
 		Look.stripe(self, Rect2(left, y, wide - 8, tall), Color(Look.CHALK, 0.16))
 		var value := clampf(float(meter.get("value", 0.0)), 0.0, 1.0)
 		var ranged := meter.has("good_from") and meter.has("good_to")
@@ -209,5 +209,5 @@ class Face extends Control:
 		if text == "":
 			text = str(meter.get("id", "")).capitalize()
 		var label_wide := Look.font("strong").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
-		Look.stripe(self, Rect2(left - 58 - label_wide, y - 6, label_wide + 30, tall + 12), Color(Look.INK, 0.72))
+		Look.stripe(self, Rect2(left - 58 - label_wide, y - 6, label_wide + 30, tall + 12), Color(Look.INK, 0.84))
 		Look.write(self, text, left - 42, y + tall / 2.0, 30, Look.CHALK, "strong", HORIZONTAL_ALIGNMENT_RIGHT)

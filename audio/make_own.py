@@ -20,7 +20,7 @@ def save(name, s, peak=0.5):
     s = s / np.abs(s).max() * peak
     pcm = (s * 32767).astype("<i2")
     channels = 1 if s.ndim == 1 else 2
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "s16le", "-ar", str(RATE), "-ac", str(channels), "-i", "-", "-map_metadata", "-1", "-c:a", "libvorbis", "-q:a", "5", OUT / f"{name}.ogg"], input=pcm.tobytes(), check=True)
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "s16le", "-ar", str(RATE), "-ac", str(channels), "-i", "-", "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact", "-c:a", "libvorbis", "-q:a", "5", OUT / f"{name}.ogg"], input=pcm.tobytes(), check=True)
     print(f"{name}: {len(s) / RATE:.2f} s")
 
 
@@ -65,7 +65,20 @@ def step():
     return band(rng.normal(size=len(t)), 70, 420) * np.exp(-t / 0.018) + 0.12 * band(rng.normal(size=len(t)), 1800, 5000) * np.exp(-t / 0.008)
 
 
+def rain():
+    """Eight seconds of steady rain on a roof and a track, made to loop."""
+    long = 8 * RATE
+    out = np.stack([band(rng.normal(size=long), 900, 7000) + 0.8 * band(rng.normal(size=long), 150, 700) for _ in range(2)], 1) * 0.5
+    for _ in range(2600):   # single drops
+        hz, n, side = rng.uniform(1500, 6000), int(rng.uniform(60, 400)), rng.uniform(0, np.pi / 2)
+        drop = np.sin(2 * np.pi * hz * np.arange(n) / RATE) * np.exp(-np.arange(n) / (n / 4)) * rng.uniform(0.1, 0.9) ** 2
+        where = np.arange(n) + rng.integers(long)
+        out[where % long] += drop[:, None] * [np.cos(side), np.sin(side)]
+    return out
+
+
 OUT.mkdir(exist_ok=True)
+save("rain", rain(), 0.3)
 save("ui_move", tone(1150, 0.05, 0.010), 0.16)
 save("ui_choose", np.concatenate([tone(660, 0.055, 0.03), tone(990, 0.16, 0.045)]), 0.3)
 save("ui_back", np.concatenate([tone(660, 0.055, 0.03), tone(440, 0.14, 0.04)]), 0.25)

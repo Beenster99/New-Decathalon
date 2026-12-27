@@ -15,11 +15,15 @@ func test_every_cue_can_be_made() -> String:
 	var known: Array = listed.effects.keys()
 	for who: String in listed.voices:
 		known += listed.voices[who].lines.keys().map(func(line: String) -> String: return who + "_" + line)
-	var wanted: Array = Audio.BY_EVENT.landing.values() + Audio.BY_EVENT.plant.values() + Audio.LOOPS + ["step_1", "step_2", "crowd_roar", "crowd_applause", "crowd_groan"]
+	var wanted: Array = Audio.BY_EVENT.landing.values() + Audio.BY_EVENT.plant.values() + Audio.LOOPS + Audio.MUSIC + ["step_1", "step_2", "crowd_roar", "crowd_applause", "crowd_groan"]
 	for parts: Array in Audio.CUES.values():
 		wanted += parts.map(func(part: Dictionary) -> String: return part.sound)
 	for event_id: String in Scoring.ORDER:
 		wanted.append("announcer_event_" + event_id)
+		wanted.append("commentator_start_" + event_id)
+	for group: String in ["gun", "field", "race_great", "race_good", "race_poor", "field_great", "field_good", "field_poor", "foul", "clear", "miss", "hurdle",
+			"bell", "kick", "me_lead", "me_win", "total_first", "total_close", "total_mid", "total_last", "champion"]:
+		wanted.append("commentator_%s_1" % group)
 	for sound_name: String in wanted:
 		if sound_name not in known and not ResourceLoader.exists("res://audio/own/%s.ogg" % sound_name):
 			return "Nothing makes " + sound_name
@@ -57,3 +61,36 @@ func test_options_change_the_loudness() -> String:
 	var low := AudioServer.get_bus_volume_db(bus)
 	Settings.set_value("audio/crowd", before)
 	return "" if silent and absf(normal) < 0.01 and low < -8.0 and not AudioServer.is_bus_mute(bus) else "Crowd volume: silent %s, 8 is %.1f dB, 3 is %.1f dB" % [silent, normal, low]
+
+
+## A made-up race: the lead changes hands, a rival wins, and the player is judged after that, not over it.
+func test_commentary_takes_turns() -> String:
+	if Audio.sound("commentator_gun_1") == null:
+		return ""       # the voices are not on this machine
+	var speech := Speech.new()
+	var event := SprintLike.new()
+	speech.open(event)
+	speech.hear(&"gun", {}, false)
+	_wait(speech, 4.0)
+	event.clock_s = 4.0
+	speech.hear(&"lead_change", {"id": 103}, false)
+	_wait(speech, 4.0)
+	speech.hear(&"finish", {"id": 103, "mark": 10.5}, false)
+	speech.hear(&"finish", {"id": 104, "mark": 10.6}, false)
+	speech.hear(&"finish", {"id": 1, "mark": 10.7}, true)
+	_wait(speech, 6.0)
+	var said := speech.spoken.duplicate()
+	event.free()
+	speech.free()
+	var good: bool = said.size() == 4 and said[0].begins_with("commentator_gun") and said[1] == "commentator_lead_103" and said[2] == "commentator_win_103" and said[3].begins_with("commentator_race_great")
+	return "" if good else "It went: %s" % [said]
+
+
+func _wait(speech: Speech, seconds: float) -> void:
+	for i in int(seconds * 30):
+		speech.step(1.0 / 30.0)
+
+
+class SprintLike extends SportEvent:
+	func event_id() -> String:
+		return "100m"

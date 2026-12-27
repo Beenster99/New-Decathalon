@@ -1,38 +1,233 @@
 {
 	"effects": {
-		"gun": {"s": 1.5, "text": "Single starting pistol shot at an outdoor athletics stadium, sharp dry crack with a short echo from the stands"},
-		"crowd_calm": {"s": 20, "loop": true, "db": -27, "text": "Large outdoor athletics stadium crowd waiting between events, relaxed murmur of thousands of people, no music, no announcer, no whistles"},
-		"crowd_excited": {"s": 16, "loop": true, "db": -20, "text": "Steady constant loud cheering of a huge stadium crowd, same level from start to end, dense excited roar with no swells and no pauses, no music, no announcer, no horns, no whistles"},
-		"crowd_roar": {"s": 7, "db": -18, "text": "Stadium crowd erupts in a huge roar and applause as a race is won, then slowly settles, no music, no announcer"},
-		"crowd_applause": {"s": 6, "db": -21, "text": "Warm polite applause from a large outdoor stadium crowd, a few cheers, fading out, no music"},
-		"crowd_groan": {"s": 3, "db": -21, "text": "Large stadium crowd groans together in disappointment, a long falling ohhh, then murmur, no music"},
-		"step_1": {"s": 0.5, "db": -20, "text": "One single light running shoe footfall on a rubber athletics track, close, dry, no reverb"},
-		"step_2": {"s": 0.5, "db": -20, "text": "One single quick sprinter spike footstep on a synthetic running track, close, dry, soft thud with slight scratch"},
-		"take_off": {"s": 0.7, "db": -17, "text": "One hard single foot stamp on a hollow wooden take-off board, close, dry"},
-		"land_sand": {"s": 1.2, "db": -18, "text": "Athlete lands in a long jump sand pit, heavy soft thump and spray of sand"},
-		"land_mat": {"s": 1.2, "db": -18, "text": "Athlete falls onto a big thick foam high jump mat, deep soft whump of air"},
-		"land_heavy": {"s": 1.0, "db": -17, "text": "Heavy iron ball drops onto firm grass turf, one deep dull thud"},
-		"land_stick": {"s": 1.0, "db": -19, "text": "Metal javelin point stabs into grass turf, one short thunk with a faint shaft wobble"},
-		"plant": {"s": 0.8, "db": -18, "text": "Fibreglass vaulting pole slams into a metal box, one dull hollow knock, then a flex creak"},
-		"bar_down": {"s": 1.6, "db": -19, "text": "Light fibreglass high jump bar falls and clatters on metal supports and the ground"},
-		"hurdle_down": {"s": 1.2, "db": -18, "text": "Running shoe hits an athletics hurdle, wooden knock, the hurdle topples onto a rubber track"},
-		"bell": {"s": 2.5, "db": -20, "text": "Hand-rung brass last-lap bell at an athletics track, several quick bright strikes"}
+		"gun": {
+			"s": 1.5,
+			"text": "Single starting pistol shot at an outdoor athletics stadium, sharp dry crack with a short echo from the stands"
+		},
+		"crowd_calm": {
+			"s": 20,
+			"loop": true,
+			"db": -27,
+			"text": "Large outdoor athletics stadium crowd waiting between events, relaxed murmur of thousands of people, no music, no announcer, no whistles"
+		},
+		"crowd_excited": {
+			"s": 16,
+			"loop": true,
+			"db": -20,
+			"text": "Steady constant loud cheering of a huge stadium crowd, same level from start to end, dense excited roar with no swells and no pauses, no music, no announcer, no horns, no whistles"
+		},
+		"crowd_roar": {
+			"s": 7,
+			"db": -18,
+			"text": "Stadium crowd erupts in a huge roar and applause as a race is won, then slowly settles, no music, no announcer"
+		},
+		"crowd_applause": {
+			"s": 6,
+			"db": -21,
+			"text": "Warm polite applause from a large outdoor stadium crowd, a few cheers, fading out, no music"
+		},
+		"crowd_groan": {
+			"s": 3,
+			"db": -21,
+			"text": "Large stadium crowd groans together in disappointment, a long falling ohhh, then murmur, no music"
+		},
+		"step_1": {
+			"s": 0.5,
+			"db": -20,
+			"text": "One single light running shoe footfall on a rubber athletics track, close, dry, no reverb"
+		},
+		"step_2": {
+			"s": 0.5,
+			"db": -20,
+			"text": "One single quick sprinter spike footstep on a synthetic running track, close, dry, soft thud with slight scratch"
+		},
+		"take_off": {
+			"s": 0.7,
+			"db": -17,
+			"text": "One hard single foot stamp on a hollow wooden take-off board, close, dry"
+		},
+		"land_sand": {
+			"s": 1.2,
+			"db": -18,
+			"text": "Athlete lands in a long jump sand pit, heavy soft thump and spray of sand"
+		},
+		"land_mat": {
+			"s": 1.2,
+			"db": -18,
+			"text": "Athlete falls onto a big thick foam high jump mat, deep soft whump of air"
+		},
+		"land_heavy": {
+			"s": 1.0,
+			"db": -17,
+			"text": "Heavy iron ball drops onto firm grass turf, one deep dull thud"
+		},
+		"land_stick": {
+			"s": 1.0,
+			"db": -19,
+			"text": "Metal javelin point stabs into grass turf, one short thunk with a faint shaft wobble"
+		},
+		"plant": {
+			"s": 0.8,
+			"db": -18,
+			"text": "Fibreglass vaulting pole slams into a metal box, one dull hollow knock, then a flex creak"
+		},
+		"bar_down": {
+			"s": 1.6,
+			"db": -19,
+			"text": "Light fibreglass high jump bar falls and clatters on metal supports and the ground"
+		},
+		"hurdle_down": {
+			"s": 1.2,
+			"db": -18,
+			"text": "Running shoe hits an athletics hurdle, wooden knock, the hurdle topples onto a rubber track"
+		},
+		"bell": {
+			"s": 2.5,
+			"db": -20,
+			"text": "Hand-rung brass last-lap bell at an athletics track, several quick bright strikes"
+		}
 	},
 	"voices": {
-		"starter": {"voice": "George", "db": -18, "lines": {
-			"marks": "On your marks.",
-			"set": "Set!"}},
-		"announcer": {"voice": "Alice", "db": -19, "lines": {
-			"event_100m": "The next event is the one hundred metres.",
-			"event_long_jump": "The next event is the long jump.",
-			"event_shot_put": "The next event is the shot put.",
-			"event_high_jump": "The next event is the high jump.",
-			"event_400m": "The next event is the four hundred metres.",
-			"event_110m_hurdles": "The next event is the one hundred and ten metres hurdles.",
-			"event_discus": "The next event is the discus.",
-			"event_pole_vault": "The next event is the pole vault.",
-			"event_javelin": "The next event is the javelin.",
-			"event_1500m": "And now, the final event. The fifteen hundred metres.",
-			"false_start": "False start."}}
+		"starter": {
+			"voice": "George",
+			"db": -18,
+			"lines": {
+				"marks": "On your marks.",
+				"set": "Set!"
+			}
+		},
+		"announcer": {
+			"voice": "Alice",
+			"db": -19,
+			"lines": {
+				"event_100m": "The next event is the one hundred metres.",
+				"event_long_jump": "The next event is the long jump.",
+				"event_shot_put": "The next event is the shot put.",
+				"event_high_jump": "The next event is the high jump.",
+				"event_400m": "The next event is the four hundred metres.",
+				"event_110m_hurdles": "The next event is the one hundred and ten metres hurdles.",
+				"event_discus": "The next event is the discus.",
+				"event_pole_vault": "The next event is the pole vault.",
+				"event_javelin": "The next event is the javelin.",
+				"event_1500m": "And now, the final event. The fifteen hundred metres.",
+				"false_start": "False start.",
+				"podium_3": "In third place,",
+				"podium_2": "In second place,",
+				"podium_1": "Ladies and gentlemen, your champion!"
+			},
+			"rivals": {
+				"name": [
+					"{name}, of {country}!"
+				]
+			}
+		},
+		"commentator": {
+			"voice": "Daniel",
+			"db": -18,
+			"style": 0.55,
+			"stability": 0.3,
+			"lines": {
+				"gun_1": "And they're away!",
+				"gun_2": "The gun goes, and we're racing!",
+				"gun_3": "A clean start. Off they go!",
+				"gun_4": "They're up and running!",
+				"start_100m": "Eight lanes, one hundred metres, and nowhere to hide.",
+				"start_400m": "One lap of the track. Go too fast now, and the last bend will hurt.",
+				"start_110m_hurdles": "Ten hurdles stand between them and the line. Rhythm is everything.",
+				"start_1500m": "The last event, and the hardest. Three and three quarter laps to settle it all.",
+				"start_long_jump": "The long jump. All that speed, and one narrow board.",
+				"start_shot_put": "Into the circle for the shot put. Power, and timing.",
+				"start_high_jump": "The high jump now, where nerves count as much as spring.",
+				"start_discus": "The discus. Slow, then fast, then gone.",
+				"start_pole_vault": "The pole vault. The bravest event of the ten.",
+				"start_javelin": "The javelin. A long run, and one perfect moment.",
+				"field_1": "All eyes on the runway.",
+				"field_2": "Here we go again.",
+				"field_3": "The crowd are clapping. They want a big one.",
+				"field_4": "Plenty to play for here.",
+				"race_great_1": "What a run! That is a superb time!",
+				"race_great_2": "Oh, that is quick! That is very, very quick!",
+				"race_great_3": "Brilliant running, right through the line!",
+				"race_good_1": "A strong run, and good points to go with it.",
+				"race_good_2": "That will do very nicely.",
+				"race_good_3": "Well run. A solid time.",
+				"race_poor_1": "Not the time they wanted, but there are points on the board.",
+				"race_poor_2": "That was hard work today.",
+				"race_poor_3": "They ran out of road, and out of legs.",
+				"field_great_1": "Oh, that's enormous!",
+				"field_great_2": "What an effort! The crowd are on their feet!",
+				"field_great_3": "Magnificent! They may not beat that today.",
+				"field_good_1": "That's a good one.",
+				"field_good_2": "Nicely done. Useful points.",
+				"field_good_3": "Solid. Very solid.",
+				"field_poor_1": "There's more to come than that.",
+				"field_poor_2": "Safe, but short.",
+				"field_poor_3": "They won't be happy with that one.",
+				"foul_1": "Oh no. The flag is red.",
+				"foul_2": "No mark! They'll have to do it again.",
+				"foul_3": "A foul. What a waste of a good effort.",
+				"clear_1": "Over! And the bar never moved!",
+				"clear_2": "Cleared it! Lovely technique.",
+				"clear_3": "Up, and over!",
+				"miss_1": "The bar comes down.",
+				"miss_2": "So close! Just clipped it.",
+				"miss_3": "No, not this time.",
+				"false_1": "Too eager! That's a false start.",
+				"hurdle_1": "Clattered that one!",
+				"hurdle_2": "Oh, they've hit the hurdle!",
+				"bell_1": "There's the bell! One lap to go!",
+				"bell_2": "The last lap! Who has anything left?",
+				"kick_1": "And there's the kick!",
+				"kick_2": "Here comes the sprint for home!",
+				"me_lead_1": "And look who's gone to the front!",
+				"me_lead_2": "Into the lead! What a move!",
+				"me_win_1": "They've won it! What a finish!",
+				"me_win_2": "First across the line! Fantastic!",
+				"me_win_3": "Victory! And didn't they earn it!",
+				"total_first_1": "And that puts them top of the table.",
+				"total_first_2": "The overall lead is theirs. Can they keep it?",
+				"total_close_1": "They're in the medals, with everything still to play for.",
+				"total_mid_1": "Some ground to make up, but there's time.",
+				"total_last_1": "It's a long way back from here.",
+				"champion_1": "Champion! Two days, ten events, and nobody could catch them!",
+				"champion_2": "What a performance, from the first gun to the last!"
+			},
+			"rivals": {
+				"lead": [
+					"{name} hits the front!",
+					"It's {name} who leads!",
+					"{name} takes over at the front!",
+					"Here comes {name}!"
+				],
+				"win": [
+					"{name} wins it!",
+					"And it's {name}, first across the line!",
+					"Victory for {name}!",
+					"{name} takes it, and takes the points!"
+				]
+			}
+		}
+	},
+	"countries": {
+		"ARG": "Argentina",
+		"AUS": "Australia",
+		"BEL": "Belgium",
+		"BRA": "Brazil",
+		"CAN": "Canada",
+		"DEN": "Denmark",
+		"ESP": "Spain",
+		"FRA": "France",
+		"GBR": "Great Britain",
+		"GER": "Germany",
+		"IND": "India",
+		"JAM": "Jamaica",
+		"JPN": "Japan",
+		"KEN": "Kenya",
+		"MAR": "Morocco",
+		"NGA": "Nigeria",
+		"NZL": "New Zealand",
+		"POL": "Poland",
+		"SWE": "Sweden",
+		"USA": "the United States"
 	}
 }

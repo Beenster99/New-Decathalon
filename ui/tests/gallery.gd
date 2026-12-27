@@ -18,6 +18,7 @@ func _ready() -> void:
 	_net = root.get_node("Net")
 	_game = load("res://core/game.tscn").instantiate()
 	root.add_child(_game)
+	get_viewport().disable_3d = true
 	get_viewport().scaling_3d_scale = 0.4   # the stadium is only a backdrop here, and software drawing is slow
 	_screens = _game._screens
 	_screens.plan.seed = 7
@@ -104,8 +105,12 @@ func _take(picture: String) -> void:
 	if not _wanted.is_empty() and picture not in _wanted:
 		return
 	await _wait(0.35)
+	get_viewport().disable_3d = false      # drawn only for the picture itself, because software drawing is slow
+	for i in 3:
+		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_jpg(_folder.path_join(picture + ".jpg"), 0.9)
+	get_viewport().disable_3d = true
 
 
 func _wait(seconds: float) -> void:

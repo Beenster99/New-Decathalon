@@ -14,4 +14,4 @@ Everything in the game that was not made for it is listed here, with its source 
 | Lettering on kits, `athletes/look/Oswald.ttf` | [Oswald](https://github.com/google/fonts/tree/main/ofl/oswald), licence beside it | SIL Open Font Licence 1.1 |
 | National flags in `athletes/flags/` | [country-flags](https://github.com/hampusborgos/country-flags), drawings from Wikimedia Commons, made smaller by `athletes/make/flags.py` | Public domain |
 | Starting gun, crowd, footsteps, landings and voices | Made with [ElevenLabs](https://elevenlabs.io) from `audio/sounds.json`, with stock voices | ElevenLabs terms: inside the game, not as loose files, so they are not in this repository |
-| `audio/own/`: menu sounds, rhythmic clapping, throws, stand-in gun and step | Calculated by `audio/make_own.py` | Our own work |
+| `audio/own/`: music, menu sounds, rhythmic clapping, rain, throws, stand-in gun and step | Composed and calculated by `audio/make_music.py` and `audio/make_own.py` | Our own work |
