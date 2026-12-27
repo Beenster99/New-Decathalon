@@ -495,9 +495,15 @@ func _seat(index: int) -> Vector3:
 	return Vector3(-2.5 - 0.8 * (index % 2), 0, 6.0 + 0.75 * index)
 
 
+## The height of the ground, or of the mat, below a place in the event's own space.
+func ground_under(_at: Vector3) -> float:
+	return 0.0
+
+
 ## Only a few wait in the picture, so that the eye stays on the jumper.
 func _sit(j: Jumper) -> void:
 	j.pivot.visible = j.seated
+	j.figure.set("ground", 0.0)
 	j.pivot.transform = Transform3D(Basis(Vector3.UP, -PI / 2.0), j.seat)
 	j.figure.pose(&"stand", 0.0, 0.0)
 
@@ -515,8 +521,10 @@ func _place(j: Jumper) -> void:
 			now = landed(j.flight, (t - j.flight.end) / PACE, now)
 		j.pivot.transform = hips_transform(j, now.basis, now.hips)
 		j.figure.pose(now.move, now.progress, 0.0)
+		j.figure.set("ground", ground_under(now.hips))   # where the shadow falls
 		flight_drawn(j, t)
 		return
+	j.figure.set("ground", 0.0)
 	var spot := run_spot(j)
 	j.pivot.transform = Transform3D(Basis(Vector3.UP, spot.yaw) * Basis(Vector3.BACK, spot.lean), spot.pos)
 	if j.drive.speed > 0.05:
