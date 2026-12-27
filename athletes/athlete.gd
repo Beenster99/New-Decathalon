@@ -1,103 +1,208 @@
 class_name Athlete
 extends Node3D
-## Stage 0 stand-in: a plain jointed figure. Owned by the athletes thread from stage 1, which keeps pose() and set_look().
-## The origin is on the ground between the feet, and the figure faces -Z.
+## One athlete: a model from athletes/models, its colours, and every move. The origin is on the ground between the feet and the
+## figure faces -Z. Whoever runs the event places and turns the figure; pose() only shapes the body.
 
-const STRIDE_M := 4.4        ## metres for a left and a right step at full speed
+const MODELS := "res://athletes/models/%s.glb"
+const LOOK := "res://athletes/look/"
+const BLEND_S := 0.14           ## how long one move takes to melt into the next
 
-var _kit := StandardMaterial3D.new()
-var _skin := StandardMaterial3D.new()
-var _hips := Node3D.new()
-var _chest := Node3D.new()
-var _joints := {}
+const RUNS := [&"run", &"tired_run", &"pv_run", &"javelin_run", &"javelin_draw"]
+const OVER_RUN := [&"dip", &"stumble"]
+
+var look := {}
+var rig: AthleteRig
+var body: MeshInstance3D
+var _model: Node3D
+var _model_name := ""
+var _materials := {}
+var _move := &""
+var _phase := 0.0
+var _from_phase := 0.0
+var _run_at := 0.0
+var _was: Array[Quaternion] = []
+var _was_hips := Vector3()
+var _changed_ms := -100000
+var _angles := AthleteRig.empty()
 
 
 func _ready() -> void:
-	set_look({})
-	_hips.position.y = 0.95
-	add_child(_hips)
-	_hips.add_child(_chest)
-	_limb(_chest, 0.155, 0.62, Vector3(0, 0.3, 0), _kit)
-	var head := MeshInstance3D.new()
-	head.mesh = SphereMesh.new()
-	head.mesh.radius = 0.115
-	head.mesh.height = 0.27
-	head.material_override = _skin
-	head.position.y = 0.76
-	_chest.add_child(head)
-	for side: String in ["l", "r"]:
-		var s := -1.0 if side == "l" else 1.0
-		var hip := _joint(_hips, "hip_" + side, Vector3(s * 0.1, 0, 0))
-		_limb(hip, 0.08, 0.5, Vector3(0, -0.23, 0), _kit)
-		var knee := _joint(hip, "knee_" + side, Vector3(0, -0.46, 0))
-		_limb(knee, 0.055, 0.5, Vector3(0, -0.22, 0), _skin)
-		_limb(knee, 0.045, 0.24, Vector3(0, -0.45, -0.06), _kit).rotation.x = PI / 2
-		var shoulder := _joint(_chest, "shoulder_" + side, Vector3(s * 0.2, 0.52, 0))
-		_limb(shoulder, 0.05, 0.34, Vector3(0, -0.14, 0), _skin)
-		var elbow := _joint(shoulder, "elbow_" + side, Vector3(0, -0.29, 0))
-		_limb(elbow, 0.04, 0.32, Vector3(0, -0.13, 0), _skin)
+	if rig == null:
+		set_look(look)
 
 
-## Colours for now: {skin: Color, kit: Color}. More keys come with the finished athlete; unknown ones are ignored.
-func set_look(look: Dictionary) -> void:
-	_kit.albedo_color = look.get("kit", Color(0.95, 0.35, 0.16))
-	_skin.albedo_color = look.get("skin", Color(0.55, 0.36, 0.25))
+static func has_move(move: StringName) -> bool:
+	return AthleteMoves.has(move)
 
 
-## move is "stand", "set" or "run" today; every event thread adds its own names to INTERFACES.md.
-## progress is what drives the movement, for a run the metres covered, so that every computer draws the same step.
+## Takes a row of rivals.json as it is, or any part of one: {id or model, skin, hair_color, eyes, kit, trim, third, shorts_color, shoes,
+## pattern, country, name, number}. Colours may be "#rrggbb" or Color. Missing keys keep a sensible value; unknown ones are ignored.
+func set_look(new_look: Dictionary) -> void:
+	look = new_look.duplicate()
+	var wanted: String = look.get("model", "")
+	if wanted == "" and int(look.get("id", 0)) > 100:
+		wanted = "rival_%d" % int(look.id)
+	if wanted == "" or not ResourceLoader.exists(MODELS % wanted):
+		wanted = "player_f" if look.get("figure", "m") == "f" else "player_m"
+	if wanted != _model_name:
+		_load_model(wanted)
+	_dress()
+
+
+func _load_model(model_name: String) -> void:
+	if _model != null:
+		_model.free()
+	_model_name = model_name
+	_model = load(MODELS % model_name).instantiate()
+	add_child(_model)
+	var skeleton: Skeleton3D = _model.find_children("*", "Skeleton3D", true, false)[0]
+	body = _model.find_children("*", "MeshInstance3D", true, false)[0]
+	rig = AthleteRig.new(skeleton)
+	_materials.clear()
+	for i in body.mesh.get_surface_count():
+		var part: String = body.mesh.surface_get_material(i).resource_name
+		var material := ShaderMaterial.new()
+		material.shader = load(LOOK + part + ".gdshader")
+		material.set_shader_parameter("grain", load(LOOK + "grain.png"))
+		_materials[part] = material
+		body.set_surface_override_material(i, material)
+	_materials.skin.set_shader_parameter("grain_normal", load(LOOK + "grain_normal.png"))
+	_materials.skin.set_shader_parameter("face_map", load(LOOK + "face_map.png"))
+	_move = &""
+	pose(&"stand", 0.0, 0.0)
+
+
+static func _color(value: Variant, otherwise: Color) -> Color:
+	return value if value is Color else (Color.html(value) if value is String and Color.html_is_valid(value) else otherwise)
+
+
+func _dress() -> void:
+	var kit := _color(look.get("kit"), Color(0.93, 0.3, 0.12))
+	var trim := _color(look.get("trim"), Color(0.97, 0.97, 0.95))
+	var hair := _color(look.get("hair_color"), Color(0.075, 0.05, 0.035))
+	_put("skin", {"skin": _color(look.get("skin"), Color("a8744f")), "hair": hair, "scalp_hair": float(look.get("scalp", 0.85)),
+		"stubble": float(look.get("stubble", 0.0)), "brow": float(look.get("brow", 1.0)), "freckles": float(look.get("freckles", 0.0))})
+	_put("kit", {"kit": kit, "trim": trim, "third": _color(look.get("third"), trim), "shorts": _color(look.get("shorts_color"), kit.darkened(0.55)),
+		"shoe": _color(look.get("shoes"), Color(0.86, 0.95, 0.2)), "shoe_trim": _color(look.get("shoe_trim"), Color(0.06, 0.06, 0.08)),
+		"pattern": int(look.get("pattern", 0))})
+	_put("eyes", {"iris": _color(look.get("eyes"), Color(0.2, 0.1, 0.05)), "hair": hair})
+	_put("hair", {"hair": hair, "curl": float(look.get("curl", 0.0))})
+
+
+func _put(part: String, values: Dictionary) -> void:
+	if _materials.has(part):
+		for key: String in values:
+			_materials[part].set_shader_parameter(key, values[key])
+
+
+## Shapes the body. progress drives the movement: metres covered for runs, 0 to 1 for most other moves. speed is metres a second.
+## INTERFACES.md lists the moves. An unknown one stands still.
 func pose(move: StringName, progress: float, speed: float) -> void:
-	if not is_node_ready():
-		await ready
+	if rig == null:
+		set_look(look)
+	if not has_move(move):
+		move = &"stand"
+	var now := Time.get_ticks_msec()
+	if move != _move:
+		if _move != &"":
+			_was = rig.rotations.duplicate()
+			_was_hips = rig.hips_place
+			_changed_ms = now
+		if move in RUNS:
+			_run_at = progress
+			if _move not in RUNS and _move not in OVER_RUN:
+				_phase = 0.0
+		_from_phase = _phase
+		_move = move
+	if move in RUNS:
+		_run(progress, speed, move)
+	elif move in OVER_RUN:
+		_over_run(move, clampf(progress, 0.0, 1.0), speed)
+	elif move in [&"discus_ready", &"discus_spin"]:
+		AthleteMoves.whirl(move, progress, _angles)
+	else:
+		AthleteMoves.sample(move, progress, _angles)
+	rig.solve(_angles)
+	var share := (now - _changed_ms) / 1000.0 / BLEND_S
+	if share < 1.0:
+		var t := smoothstep(0.0, 1.0, share)
+		for i in _was.size():
+			rig.rotations[i] = _was[i].slerp(rig.rotations[i], t)
+		rig.hips_place = _was_hips.lerp(rig.hips_place, t)
+	rig.show(_angles[AthleteRig.L_GRIP], _angles[AthleteRig.R_GRIP])
+	_show_face(now)
+
+
+## Finishes any melting between moves at once, for tests and stills.
+func settle() -> void:
+	_changed_ms = -100000
+
+
+func _run(progress: float, speed: float, move: StringName) -> void:
+	var gone := progress - _run_at
+	if absf(gone) > 4.0 or gone < -0.5:      # placed somewhere else: any step will do, but the same one everywhere
+		_phase = fposmod(progress / RunCycle.stride(speed), 1.0)
+	else:
+		_phase = fposmod(_phase + gone / RunCycle.stride(speed), 1.0)
+	_run_at = progress
+	# Speed gained in a short distance means a hard push, and a body that leans into it.
+	var push := speed * speed / (2.0 * maxf(progress, 0.35))
+	var lean := 3.0 + clampf((push - 0.6) * 6.5, 0.0, 40.0) * clampf(speed / 1.5, 0.0, 1.0)
+	_fill_run(speed, lean, 1.0 if move == &"tired_run" else 0.0)
 	match move:
-		&"run":
-			var effort := clampf(speed / 11.0, 0.0, 1.0)
-			var phase := progress / lerpf(1.6, STRIDE_M, effort) * TAU
-			_hips.position.y = 0.95 + 0.035 * effort * absf(sin(phase))
-			_hips.rotation.x = 0.0
-			_chest.rotation = Vector3(lerpf(-0.45, -0.1, effort), 0.12 * sin(phase), 0)
-			for side: String in ["l", "r"]:
-				var p := phase + (PI if side == "r" else 0.0)
-				var swing := sin(p)
-				_turn("hip_" + side, lerpf(0.3, 0.85, effort) * swing + 0.2 * effort)
-				_turn("knee_" + side, -(0.25 + lerpf(0.5, 1.5, effort) * maxf(0.0, cos(p))))
-				_turn("shoulder_" + side, -lerpf(0.4, 0.95, effort) * swing)
-				_turn("elbow_" + side, 1.5)
-		&"set":
-			_hips.position.y = 0.78
-			_chest.rotation = Vector3(-1.45, 0, 0)
-			_turn("hip_l", 1.05)
-			_turn("knee_l", -1.35)
-			_turn("hip_r", 0.1)
-			_turn("knee_r", -0.95)
-			for side: String in ["l", "r"]:
-				_turn("shoulder_" + side, 1.5)
-				_turn("elbow_" + side, 0.05)
-		_:
-			_hips.position.y = 0.95
-			_chest.rotation = Vector3.ZERO
-			for joint: String in _joints:
-				_turn(joint, 0.12 if joint.begins_with("elbow") else 0.0)
+		&"pv_run":       # right hand by the hip, left hand in front of the ribs, both on the pole
+			_put_angles({"r_arm": -26, "r_wide": 20, "r_roll": 0, "r_elbow": 86, "r_palm": 30, "l_arm": 40, "l_wide": -16, "l_roll": -10, "l_elbow": 96, "l_palm": 40, "l_grip": 1, "r_grip": 1})
+			_angles[AthleteRig.TWIST] *= 0.35
+		&"javelin_run":  # the hand above the shoulder, palm up
+			_put_angles({"r_arm": 92, "r_wide": 34, "r_roll": 52, "r_elbow": 112, "r_palm": 60, "r_wrist": 0, "r_grip": 0.9})
+			_angles[AthleteRig.TWIST] *= 0.5
+		&"javelin_draw": # side on, arm straight back, eyes ahead
+			_put_angles({"r_arm": 4, "r_wide": 100, "r_roll": 0, "r_elbow": 6, "r_palm": 100, "r_grip": 0.9, "l_arm": 78, "l_wide": -4, "l_elbow": 52, "back": 8, "look": 58})
+			_angles[AthleteRig.TWIST] = -48.0
 
 
-func _turn(joint: String, angle: float) -> void:
-	_joints[joint].rotation.x = angle
+## The legs run on underneath while the body does something else for a moment.
+func _over_run(move: StringName, t: float, speed: float) -> void:
+	_phase = fposmod(_from_phase + t * (0.5 if move == &"dip" else 1.0), 1.0)
+	_fill_run(speed, 5.0, 0.0)
+	if move == &"dip":
+		var s := smoothstep(0.0, 0.7, t)
+		_mix_angles({"back": -44, "head": 14, "twist": -12, "l_arm": -58, "r_arm": -58, "l_elbow": 22, "r_elbow": 22, "l_wide": 24, "r_wide": 24, "effort": 1}, s)
+		_angles[AthleteRig.PITCH] -= 12.0 * s
+	else:
+		var s := sin(PI * t)
+		_mix_angles({"back": -34, "head": 24, "l_arm": 74, "r_arm": 60, "l_elbow": 40, "r_elbow": 34, "l_wide": 52, "r_wide": 64, "effort": 1}, s)
+		_angles[AthleteRig.PITCH] -= 12.0 * s
+		_angles[AthleteRig.SIDE] += 16.0 * sin(TAU * t)
 
 
-func _joint(parent: Node3D, joint_name: String, at: Vector3) -> Node3D:
-	var out := Node3D.new()
-	out.position = at
-	parent.add_child(out)
-	_joints[joint_name] = out
-	return out
+func _fill_run(speed: float, lean: float, tired: float) -> void:
+	for i: int in [AthleteRig.GROUND, AthleteRig.HIP_X, AthleteRig.HIP_Z, AthleteRig.JOY]:
+		_angles[i] = 0.0
+	RunCycle.fill(_angles, rig, _phase, speed, lean, tired)
 
 
-func _limb(parent: Node3D, radius: float, length: float, at: Vector3, material: Material) -> MeshInstance3D:
-	var out := MeshInstance3D.new()
-	out.mesh = CapsuleMesh.new()
-	out.mesh.radius = radius
-	out.mesh.height = length
-	out.material_override = material
-	out.position = at
-	parent.add_child(out)
-	return out
+func _put_angles(values: Dictionary) -> void:
+	_mix_angles(values, 1.0)
+
+
+func _mix_angles(values: Dictionary, share: float) -> void:
+	for key: String in values:
+		var i: int = AthleteRig.NAMES[key]
+		_angles[i] = lerpf(_angles[i], values[key], share)
+
+
+func _show_face(now: int) -> void:
+	body.set_blend_shape_value(0, _angles[AthleteRig.EFFORT])
+	body.set_blend_shape_value(1, _angles[AthleteRig.JOY])
+	var beat := (now + get_instance_id() % 3000) % 3700
+	body.set_blend_shape_value(2, clampf(1.0 - absf(beat - 90.0) / 90.0, 0.0, 1.0) * (1.0 - 0.5 * _angles[AthleteRig.EFFORT]))
+
+
+## Where the "l" or "r" hand grips, in the world, after the last pose. y runs along what is held, towards the thumb.
+func hand(side: StringName) -> Transform3D:
+	return rig.skeleton.global_transform * rig.grip(0 if side == &"l" else 1)
+
+
+func hand_position(side: StringName) -> Vector3:
+	return hand(side).origin
