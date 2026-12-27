@@ -12,6 +12,7 @@ const PAD := {
 const FILE := "user://settings.cfg"
 const DEFAULTS := {
 	"multiplayer/player_name": "Player", "multiplayer/host_port": 24652,
+	"gameplay/show_ghost": true,          ## your best run beside you in the races
 	"gameplay/light_tapping": false,      ## fewer taps a second for the same speed. Read by the running code.
 	"contest/rivals": 7, "contest/difficulty": "normal",
 	"audio/everything": 8, "audio/effects": 8, "audio/crowd": 7, "audio/voices": 8, "audio/music": 6,   ## 0 to 10

@@ -21,6 +21,10 @@ var _screen_next := 0
 var _on_big_screen := []
 
 
+## Set by the game: starts the replay and gives true if there is one. The game calls show_results() after it.
+var before_results: Callable
+
+
 func _init() -> void:
 	layer = 10
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -198,6 +202,11 @@ func _on_state(state: String) -> void:
 
 
 func _on_result(_event_id: String, _results: Array) -> void:
+	if not (before_results.is_valid() and before_results.call()):
+		show_results()
+
+
+func show_results() -> void:
 	hud.close()
 	Audio.close(Net.contest.current_event())
 	show_page("results")

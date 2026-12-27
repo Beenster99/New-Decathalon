@@ -10,6 +10,7 @@ func build() -> void:
 	_switch(column, "Full screen", "video/fullscreen")
 	_switch(column, "V-Sync, for a steady picture", "video/vsync")
 	_switch(column, "Lighter tapping", "gameplay/light_tapping")
+	_switch(column, "Race your best run", "gameplay/show_ghost")
 	gap(column, 8)
 	var row := MarginContainer.new()
 	row.add_theme_constant_override("margin_left", 28)

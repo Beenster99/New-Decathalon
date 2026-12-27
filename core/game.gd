@@ -15,6 +15,7 @@ const EVENTS := {
 var _screens := Screens.new()
 var _camera := Camera3D.new()
 var _event: SportEvent
+var _replay: Replay
 var _running := false
 var _tick_at_usec := 0
 var _auto := false
@@ -27,6 +28,7 @@ func _ready() -> void:
 	add_child(load("res://stadium/stadium.tscn").instantiate())
 	add_child(_camera)
 	add_child(_screens)
+	_screens.before_results = _start_replay
 	Net.event_starting.connect(_load_event)
 	Net.event_clock_set.connect(_begin)
 	Net.result_received.connect(_on_result)
@@ -68,6 +70,10 @@ func _load_event(event_id: String, options: Dictionary) -> void:
 	_event.setup(entrants, options)
 	if ResourceLoader.exists("res://net/event_link.gd"):
 		_event.add_child(load("res://net/event_link.gd").new(_event))
+	_replay = Replay.attach(_event, Net.local_entrant_id())
+	_replay.ended.connect(_screens.show_results)
+	if not _auto:
+		Ghost.attach(_event, Net.local_entrant_id(), Settings.get_value("gameplay/show_ghost") != false)
 	_event.moment.connect(_on_moment)
 	_event.finished.connect(func(results: Array) -> void: Net.send_result(event_id, results))
 	_screens.event_opened(_event, entrants)
@@ -90,6 +96,17 @@ func _physics_process(delta: float) -> void:
 	_tick_at_usec = Time.get_ticks_usec()
 	if Net.get_state() == "in_event":
 		_screens.hud.show_event(_event.hud(Net.local_entrant_id()))
+	elif _replaying():
+		_screens.hud.show_event(_replay.hud())
+
+
+## The player's best attempt again, before the results.
+func _start_replay() -> bool:
+	return not _smoke and _event != null and _replay.play()
+
+
+func _replaying() -> bool:
+	return _event != null and _replay.playing
 
 
 func _process(delta: float) -> void:
@@ -101,7 +118,9 @@ func _aim_camera(share: float) -> void:
 	if wanted.is_empty():
 		if _event == null:
 			return
-		wanted = _event.camera()
+		wanted = _replay.camera() if _replay.playing else _event.camera()
+		if _replay.playing and wanted.get("cut", false):
+			share = 1.0
 	var there := Transform3D(Basis(), wanted.position).looking_at(wanted.look_at)
 	_camera.transform = there if share >= 1.0 else _camera.transform.interpolate_with(there, share)
 	_camera.fov = wanted.fov
@@ -109,6 +128,11 @@ func _aim_camera(share: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_echo():
+		return
+	if _replaying():
+		if event.is_action_pressed("action") or event.is_action_pressed("menu"):
+			_replay.stop()
+			get_viewport().set_input_as_handled()
 		return
 	if _running and not _auto and _screens.playing():
 		for action: StringName in [&"step_left", &"step_right", &"action"]:
