@@ -25,7 +25,7 @@ func build() -> void:
 		gap(column, 16)
 		column.add_child(Look.note(screens.message, 0, 28, Look.BAD))
 	spring(column)
-	keys(column, "Enter goes on with a contest.  Delete removes it for good.")
+	keys(column, "{accept} go on   {remove} delete for good   {back} back")
 	if _saves.is_empty():
 		return
 	var side := plate(0.57)
@@ -69,7 +69,8 @@ func _go_on(at: int) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_DELETE and not _saves.is_empty():
+	var wanted: bool = event is InputEventKey and event.keycode == KEY_DELETE and not event.echo or event is InputEventJoypadButton and event.button_index == JOY_BUTTON_X
+	if wanted and event.is_pressed() and not _saves.is_empty():
 		get_viewport().set_input_as_handled()
 		Net.call("forget_contest", _saves[_at].file)
 		screens.show_page("saved")

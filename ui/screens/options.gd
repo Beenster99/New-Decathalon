@@ -7,6 +7,9 @@ func build() -> void:
 	heading(column, "Options")
 	for pair: Array in [["All sound", "audio/everything"], ["Effects", "audio/effects"], ["Crowd", "audio/crowd"], ["Voices", "audio/voices"], ["Music", "audio/music"]]:
 		choice(column, pair[0], range(11), Settings.get_value(pair[1]), func(i: int) -> void: Settings.set_value(pair[1], i), true)
+	choice(column, "Rumble", range(11), Settings.get_value("gameplay/rumble"), func(i: int) -> void:
+		Settings.set_value("gameplay/rumble", i)
+		Pads.now.shake([0.5, 0.8, 0.25]), true)
 	_switch(column, "Full screen", "video/fullscreen")
 	_switch(column, "V-Sync, for a steady picture", "video/vsync")
 	_switch(column, "Lighter tapping", "gameplay/light_tapping")
@@ -19,7 +22,7 @@ func build() -> void:
 	gap(column, 20)
 	lane(column, "Back", back, 0, 40)
 	spring(column)
-	keys(column, "To run, tap Left and Right in turn, or A and D.  Action is Space.\nOn a gamepad: X and B to run, A for action.")
+	keys(column, "{back} back")
 
 
 func _switch(column: Container, title: String, key: String) -> void:

@@ -69,6 +69,126 @@ func _go_on(screens: Screens) -> String:
 	return "" if "Go on with the contest" in offered and "Change the contest" not in offered else "The lobby offers %s" % [offered]
 
 
+func test_prompts_show_the_device() -> String:
+	if Pads.brand("Sony DualSense") != "playstation" or Pads.brand("Nintendo Switch Pro Controller") != "nintendo" or Pads.brand("XInput Gamepad") != "xbox":
+		return "Gamepads are not told apart"
+	var parts := Prompts.parts("Hold {action} at {place}, {step_left}")
+	return "" if Array(parts) == ["Hold ", "{action}", " at {place}", ", ", "{step_left}"] else str(parts)
+
+
+## The name, the nation, an event, the pause and a room code with a gamepad alone.
+func test_everything_by_gamepad() -> String:
+	var name_before: String = Settings.get_value("multiplayer/player_name")
+	var nation_before: String = Settings.get_value("multiplayer/country")
+	Settings.set_value("multiplayer/player_name", "Player")
+	Settings.set_value("multiplayer/country", "GBR")
+	var screens := await _screens()
+	var fault := await _by_gamepad(screens)
+	Net.leave_session()
+	screens.free()
+	Settings.set_value("multiplayer/player_name", name_before)
+	Settings.set_value("multiplayer/country", nation_before)
+	return fault
+
+
+func _by_gamepad(screens: Screens) -> String:
+	const UP := JOY_BUTTON_DPAD_UP
+	const DOWN := JOY_BUTTON_DPAD_DOWN
+	const RIGHT := JOY_BUTTON_DPAD_RIGHT
+	const A := JOY_BUTTON_A
+	const B := JOY_BUTTON_B
+	screens.open_title()
+	await _pad(screens, [A])
+	if screens.page_name() != "setup" or Prompts.kind() != "xbox":
+		return "A did not open the set-up page"
+	screens.plan.rivals = 3
+	screens.plan.events = ["100m"]
+	# Up from Start: the nation, then the name.
+	await _pad(screens, [UP, UP, A, RIGHT, A, DOWN, A, JOY_BUTTON_START])
+	if Settings.get_value("multiplayer/player_name") != "Bl":
+		return "Writing a name gave '%s'" % Settings.get_value("multiplayer/player_name")
+	await _pad(screens, [DOWN, A, JOY_BUTTON_RIGHT_SHOULDER, RIGHT, A])
+	var nation := Flags.name_of(Settings.get_value("multiplayer/country"))
+	if nation == "Great Britain" or not nation.begins_with("H"):
+		return "The next letter after Great Britain led to %s" % nation
+	await _pad(screens, [DOWN, A])
+	if Net.get_state() != "loading":
+		return "Start did not start"
+	var event := SportEvent.new()
+	screens.add_child(event)
+	event.setup(Net.contest.field_for("100m"), {})
+	screens.event_opened(event, event.entrants)
+	Net.report_loaded()
+	await _pad(screens, [JOY_BUTTON_START])
+	if screens.page_name() != "pause":
+		return "Start on the gamepad does not pause"
+	await _pad(screens, [B])
+	if not screens.playing():
+		return "B does not carry on"
+	await _pad(screens, [B])
+	if not screens.playing():
+		return "B is for running during an event"
+	Input.joy_connection_changed.emit(0, false)
+	if screens.page_name() != "pause" or not screens.get_tree().paused:
+		return "The event does not wait when the gamepad is lost"
+	await _pad(screens, [UP, A])
+	if screens.page_name() != "title":
+		return "Up from the first line of the pause should come to Leave, not %s" % screens.page_name()
+	await _pad(screens, [DOWN, DOWN, A, A, A, RIGHT, A, JOY_BUTTON_X, B])
+	if screens.page_name() != "join":
+		return "Join friends did not open"
+	var code := RoomCode.generate().text
+	var field := screens.page().find_children("*", "LineEdit", true, false)[-1] as LineEdit
+	await _pad(screens, [A])
+	var grid := screens.page().get_child(-1) as LetterGrid
+	if grid == null:
+		return "A on the room code does not open the letters"
+	for letter in code.replace("-", ""):
+		grid.at = RoomCode.ALPHABET.find(letter)
+		await _pad(screens, [A])
+	await _pad(screens, [A])
+	if RoomCode.from_text(field.text) == null or RoomCode.from_text(field.text).text != code:
+		return "The room code %s came out as %s" % [code, field.text]
+	await _pad(screens, [B])
+	return "" if screens.page_name() == "title" else "B did not go back"
+
+
+func _pad(screens: Screens, buttons: Array) -> void:
+	for index: JoyButton in buttons:
+		for down: bool in [true, false]:
+			var event := InputEventJoypadButton.new()
+			event.button_index = index
+			event.pressed = down
+			Input.parse_input_event(event)
+			await screens.get_tree().process_frame
+
+
+func test_triggers_and_rumble() -> String:
+	var heard := []
+	var ear := func(event: InputEvent) -> void:
+		if event is InputEventAction:
+			heard.append([event.action, event.pressed])
+	var root := (Engine.get_main_loop() as SceneTree).root
+	root.window_input.connect(ear)
+	for value: float in [0.2, 0.7, 0.9, 0.6, 0.1]:
+		var pull := InputEventJoypadMotion.new()
+		pull.axis = JOY_AXIS_TRIGGER_RIGHT
+		pull.axis_value = value
+		Input.parse_input_event(pull)
+		await root.get_tree().process_frame
+	await root.get_tree().process_frame
+	root.window_input.disconnect(ear)
+	if heard != [[&"action", true], [&"action", false]]:
+		return "One pull of a trigger gave %s" % [heard]
+	Pads.now.in_menus = false
+	Pads.now.last_shake = []
+	Audio.cue(&"foul", {"id": 99})
+	var others: Array = Pads.now.last_shake
+	Audio.cue(&"gun")
+	Pads.now.in_menus = true
+	return "" if others.is_empty() and Pads.now.last_shake.size() == 3 else "Rumble: %s then %s" % [others, Pads.now.last_shake]
+
+
 func test_saved_contest_reads_well() -> String:
 	var page: GDScript = load("res://ui/screens/saved.gd")
 	var title: String = page.title_of({"events": 10, "events_done": 4})
