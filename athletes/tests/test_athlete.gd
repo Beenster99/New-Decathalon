@@ -39,8 +39,8 @@ func test_every_move_shapes_a_body() -> String:
 func test_feet_do_not_slide() -> String:
 	var worst := 0.0
 	var where := ""
-	for model: String in ["m", "f"]:
-		var one := make({"figure": model})
+	for height: float in [1.76, 1.96]:
+		var one := make({"height_m": height})
 		var ball: float = one.rig.ankle_height + one.rig.ball_from_ankle.y
 		for speed: float in [2.0, 4.0, 6.0, 8.0, 10.0, 11.5]:
 			one.pose(&"run", 60.0, speed)
@@ -60,11 +60,11 @@ func test_feet_do_not_slide() -> String:
 						var slip := maxf(absf(z - held[k]), absf(foot.y - ball))
 						if slip > worst:
 							worst = slip
-							where = "%s at %.0f m/s" % [model, speed]
+							where = "%.2f m tall at %.0f m/s" % [height, speed]
 					else:
 						held[k] = INF
 			if OS.has_environment("SLIDES"):
-				print("%s %.1f worst so far %.3f" % [model, speed, worst])
+				print("%.2f %.1f worst so far %.3f" % [height, speed, worst])
 		one.free()
 	print("  feet slide at most %.1f cm (%s)" % [worst * 100.0, where])
 	return "" if worst < 0.03 else "a foot slides %.0f cm: %s" % [worst * 100.0, where]
@@ -156,6 +156,8 @@ func test_nations() -> String:
 	if Flags.of("XXX") != null or Flags.name_of("XXX") != "XXX" or not Flags.colours("XXX").is_empty():
 		return "an unknown code is said to be a nation"
 	for row: Dictionary in Rivals.all():
+		if row.figure != "m":
+			return "%s is no man, and this is a men's competition" % row.name
 		if row.country not in codes:
 			return "%s competes for %s, which is no nation" % [row.name, row.country]
 	return ""

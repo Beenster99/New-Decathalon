@@ -16,7 +16,7 @@ const LIPS := 12
 const STUBBLE := 13
 const MOUTH := 14
 const SHORT_HAIR := 15
-enum {PLAIN = 0, LINE = 1, TORSO = 2, LEG_OF_SHORTS = 3, FOOTWEAR = 4, HEAD = 10, HEAD_FLAT = 11}
+enum {PLAIN = 0, LINE = 1, TORSO = 2, LEG_OF_SHORTS = 3, FOOTWEAR = 4, THROAT = 5, HEAD = 10, HEAD_FLAT = 11}
 
 # Where each chain of joints begins in the shader's list. Left first, then right.
 const BODY := 0             # crotch, waist, ribs, top
@@ -38,8 +38,6 @@ const ARM_M := [[0.0, 0.05, 0.055, 0.055], [0.2, 0.055, 0.058, 0.056], [0.45, 0.
 	[1.2, 0.045, 0.044, 0.04], [1.5, 0.037, 0.035, 0.034], [1.8, 0.026, 0.025, 0.025], [2.0, 0.025, 0.024, 0.024]]
 const BODY_M := [[0.0, 0.125, 0.07, 0.1], [0.4, 0.158, 0.082, 0.118], [0.75, 0.146, 0.083, 0.092], [1.0, 0.134, 0.083, 0.076], [1.4, 0.148, 0.104, 0.092], [1.8, 0.17, 0.125, 0.112],
 	[2.1, 0.18, 0.127, 0.12], [2.4, 0.186, 0.112, 0.116], [2.65, 0.17, 0.088, 0.1], [2.85, 0.115, 0.066, 0.082], [3.0, 0.066, 0.052, 0.062]]
-const BODY_F := [[0.0, 0.13, 0.066, 0.105], [0.4, 0.16, 0.078, 0.125], [0.75, 0.136, 0.076, 0.085], [1.0, 0.116, 0.073, 0.067], [1.4, 0.124, 0.084, 0.075], [1.8, 0.136, 0.124, 0.09],
-	[2.1, 0.146, 0.13, 0.102], [2.4, 0.15, 0.097, 0.1], [2.65, 0.138, 0.074, 0.086], [2.85, 0.092, 0.056, 0.068], [3.0, 0.053, 0.044, 0.05]]
 const FOOT_M := [[0.0, 0.034, 0.05, 0.042], [0.35, 0.036, 0.05, 0.04], [1.0, 0.045, 0.034, 0.031], [2.0, 0.036, 0.021, 0.024]]
 const HAND_M := [[0.0, 0.023, 0.026, 0.026], [0.5, 0.022, 0.04, 0.036], [1.0, 0.021, 0.041, 0.037], [2.0, 0.014, 0.03, 0.03]]
 
@@ -84,7 +82,7 @@ func _init(look: Dictionary, colours: Array, rig: AthleteRig) -> void:
 	var style: String = look.get("hair", "short")
 	tail = {"ponytail": "ponytail", "plait": "plait", "braids": "braids"}.get(style, "")
 	var shape := {}
-	for key: String in ["figure", "hair", "beard", "stubble", "scalp", "top", "shorts", "muscle", "weight", "face", "freckles", "brow", "curl", "height_m"]:
+	for key: String in ["band", "hair", "beard", "stubble", "scalp", "top", "shorts", "muscle", "weight", "face", "freckles", "brow", "curl", "height_m"]:
 		shape[key] = look.get(key)
 	var key := str(shape)
 	if not _known.has(key):
@@ -208,6 +206,7 @@ func _order(on: Flat, rig: AthleteRig, turn: Basis, away: float) -> void:
 			_put(on, limb[1] + "_under")
 	if tail != "" and away <= 0.3:
 		_put(on, "tail")
+	_put(on, "head_under")
 	_put(on, "body")
 	_put(on, "head")
 	if tail != "" and away > 0.3:
@@ -240,11 +239,10 @@ func _hang(rig: AthleteRig, skull: Vector3) -> void:
 
 func _make(look: Dictionary) -> void:
 	parts = {}
-	var woman: bool = look.get("figure", "m") == "f"
 	var strong: float = float(look.get("muscle", 0.72)) - 0.75
 	var heavy: float = float(look.get("weight", 0.42)) - 0.42
-	var limb := (0.89 if woman else 1.0) * (1.0 + 0.42 * strong + 0.22 * heavy) * _body
-	var arm := (0.8 if woman else 1.0) * (1.0 + 0.62 * strong + 0.2 * heavy) * _body
+	var limb := (1.0 + 0.42 * strong + 0.22 * heavy) * _body
+	var arm := (1.0 + 0.62 * strong + 0.2 * heavy) * _body
 	var ink := FlatStyle.CONTOUR_M * 0.62      # the other half of the line lies under the colour's edge
 	var shorts: String = look.get("shorts", "half")
 	var hem: float = {"short": 0.3, "half": 0.62, "loose": 0.5}.get(shorts, 0.55)
@@ -281,7 +279,7 @@ func _make(look: Dictionary) -> void:
 			_tube(from, ARM_M, arm * 1.1, 0.0, 0.5, PLAIN, 2, 0.0, true, false)
 		_done("arm%d" % k)
 	var body := []
-	for row: Array in BODY_F if woman else BODY_M:
+	for row: Array in BODY_M:
 		var middle := smoothstep(0.2, 0.8, row[0]) * (1.0 - smoothstep(1.2, 1.9, row[0]))
 		var chest := smoothstep(1.4, 2.1, row[0])
 		var more := 1.0 + heavy * (0.25 + 0.6 * middle) + strong * 0.45 * chest
@@ -290,7 +288,7 @@ func _make(look: Dictionary) -> void:
 		_tube(COLLARS[k], [[0.0, 0.05, 0.055, 0.06], [1.0, 0.046, 0.05, 0.05]], arm, 0.0, 1.0, LINE, INK, ink, false, true)
 	_tube(BODY, body, _body, 0.0, 0.7, LINE, INK, ink, true, false)
 	_done("under")
-	var throat := (0.047 if woman else 0.06) * (1.0 + 0.6 * strong + 0.4 * heavy)
+	var throat := 0.06 * (1.0 + 0.6 * strong + 0.4 * heavy)
 	var neck := [[0.0, throat * 1.15, throat * 1.05, throat * 1.1], [1.0, throat, throat * 0.95, throat]]
 	_tube(NECK, neck, _body, 0.0, 1.0, LINE, INK, ink, false, false)
 	var collar := [[0.0, 0.05, 0.055, 0.06], [1.0, 0.046, 0.05, 0.05]]
@@ -298,9 +296,9 @@ func _make(look: Dictionary) -> void:
 		_tube(COLLARS[k], collar, arm, 0.0, 1.0, PLAIN, SKIN, 0.0, true, true)
 	_tube(BODY, body, _body, 0.45, 3.0, LINE, INK, ink, false, true, 0.2)
 	_tube(BODY, body, _body, 0.0, 3.0, TORSO, 2, 0.0, true, true)
-	_tube(NECK, neck, _body, 0.0, 1.0, PLAIN, SKIN)
+	_tube(NECK, neck, _body, 0.0, 1.0, THROAT, SKIN)
 	_done("body")
-	_draw_head(look, woman)
+	_draw_head(look)
 	_done("head")
 	if tail != "":
 		var thick: Array = {"ponytail": [[0.0, 0.026, 0.026, 0.026], [0.8, 0.046, 0.044, 0.044], [2.0, 0.036, 0.034, 0.034], [3.0, 0.008, 0.008, 0.008]],
@@ -495,16 +493,16 @@ static func _line(front: Array, side: Array, back: Array = [], moods: Array = []
 	return out
 
 
-func _draw_head(look: Dictionary, woman: bool) -> void:
+func _draw_head(look: Dictionary) -> void:
 	var face: Dictionary = look.get("face") if look.get("face") is Dictionary else {}
 	var get_it := func(key: String) -> float: return float(face.get(key, 0.0))
 	var square: float = get_it.call("head-square") + 0.7 * get_it.call("head-rectangular") + 0.5 * get_it.call("chin-width") + 0.4 * get_it.call("chin-bones") - 0.6 * get_it.call("head-triangular") \
-		- 0.5 * get_it.call("head-invertedtriangular") - 0.35 * get_it.call("head-oval") + (-0.25 if woman else 0.1)
+		- 0.5 * get_it.call("head-invertedtriangular") - 0.35 * get_it.call("head-oval") + 0.1
 	var full: float = 0.8 * get_it.call("head-round") + 1.2 * get_it.call("head-fat") + 0.3 * get_it.call("cheek-volume") + 0.35 * get_it.call("cheek-inner")
 	var long: float = get_it.call("head-rectangular") - 0.6 * get_it.call("head-round") + 0.4 * get_it.call("forehead-scale-vert") + 0.4 * get_it.call("chin-height")
-	var nose: float = 0.9 * get_it.call("nose-scale-depth") + 0.6 * get_it.call("nose-point") + 0.5 * get_it.call("nose-volume") + 0.35 * get_it.call("nose-scale-vert") + (-0.3 if woman else 0.05)
+	var nose: float = 0.9 * get_it.call("nose-scale-depth") + 0.6 * get_it.call("nose-point") + 0.5 * get_it.call("nose-volume") + 0.35 * get_it.call("nose-scale-vert") + 0.05
 	var hump: float = get_it.call("nose-hump") + 0.5 * get_it.call("nose-curve")
-	var chin: float = get_it.call("chin-prominent") + 0.5 * get_it.call("chin-bones") + 0.3 * get_it.call("chin-width") + (-0.25 if woman else 0.15)
+	var chin: float = get_it.call("chin-prominent") + 0.5 * get_it.call("chin-bones") + 0.3 * get_it.call("chin-width") + 0.15
 	var points := []
 	for i in FACE_FRONT.size():
 		var f := Vector2(FACE_FRONT[i][0], FACE_FRONT[i][1])
@@ -514,7 +512,7 @@ func _draw_head(look: Dictionary, woman: bool) -> void:
 		f.y *= 1.0 + 0.06 * long
 		s.y *= 1.0 + 0.06 * long
 		if i == 5:
-			s.x += 0.06 * nose
+			s.x += 0.035 * nose
 			s.y -= 0.03 * get_it.call("nose-scale-vert")
 		elif i == 4:
 			s.x += 0.035 * hump
@@ -526,15 +524,19 @@ func _draw_head(look: Dictionary, woman: bool) -> void:
 	points = _smooth(points, true)
 	var ink := 0.066
 	var ears := [_oval(Vector4(-0.335, 0.0, 0.055, 0.1), Vector4(-0.055, -0.005, 0.052, 0.088), Vector4(0.335, 0.0, 0.05, 0.1)), _oval(Vector4(0.335, 0.0, 0.055, 0.1), Vector4(-0.05, 0.0, 0.0, 0.0), Vector4(-0.335, 0.0, 0.05, 0.1))]
+	# The outline is a part of its own, drawn before the neck. So it runs round head and neck together, without a line along the jaw.
 	for ear: Array in ears:
 		_ink_line(ear, true, 0.02, ink * 0.8)
-		_fill(ear, SKIN)
 	_ink_line(points, true, 0.02, ink)
+	_beard(look, true)
+	_done("head_under")
+	for ear: Array in ears:
+		_fill(ear, SKIN)
 	_fill(points, SKIN, HEAD)
-	_beard(look)
+	_beard(look, false)
 	# Eyes. The far one slips behind the nose as the head turns.
 	var bright: float = 1.0 + 0.18 * get_it.call("eye-scale")
-	var brow := (0.034 if woman else 0.046) * clampf(float(look.get("brow", 1.0)), 0.6, 1.3)
+	var brow := 0.046 * clampf(float(look.get("brow", 1.0)), 0.6, 1.3)
 	for k in 2:
 		var m := -1.0 if k == 0 else 1.0
 		var near := 1.0 if k == 0 else 0.0
@@ -543,8 +545,8 @@ func _draw_head(look: Dictionary, woman: bool) -> void:
 		var hidden := Vector4(0.1 * -m, 0.035, 0.0, 0.0)
 		_fill(_oval(eye, eye_side, hidden, 0.85), WHITE)
 		_fill(_oval(Vector4(0.137 * m, 0.032, 0.037, 0.046), Vector4(0.25 if k == 0 else 0.33, 0.032, 0.026 * near, 0.045 * near), hidden, 0.85, 10), IRIS)
-		var lid := _line([[(0.137 - 0.085) * m, 0.05], [0.12 * m, 0.09], [0.165 * m, 0.085], [(0.137 + 0.085) * m, 0.045 + (0.02 if woman else 0.0)]],
-			[[0.275, 0.05], [0.25, 0.088], [0.21, 0.085], [0.165, 0.045 + (0.018 if woman else 0.0)]] if k == 0 else [[0.33, 0.05], [0.33, 0.05], [0.33, 0.05], [0.33, 0.05]],
+		var lid := _line([[(0.137 - 0.085) * m, 0.05], [0.12 * m, 0.09], [0.165 * m, 0.085], [(0.137 + 0.085) * m, 0.045]],
+			[[0.275, 0.05], [0.25, 0.088], [0.21, 0.085], [0.165, 0.045]] if k == 0 else [[0.33, 0.05], [0.33, 0.05], [0.33, 0.05], [0.33, 0.05]],
 			[[-0.1 * m, 0.05], [-0.1 * m, 0.05], [-0.1 * m, 0.05], [-0.1 * m, 0.05]], [Vector3(0, 0, -0.03), Vector3(0, 0, -0.07), Vector3(0, 0, -0.07), Vector3(0, 0, -0.03)])
 		_ink_line(_smooth(lid, false), false, 0.016, 0.016, INK, Vector3(1, near, 0))
 		var tilt: float = 0.03 * get_it.call("eyebrows-angle")
@@ -555,7 +557,7 @@ func _draw_head(look: Dictionary, woman: bool) -> void:
 	_ink_line(_smooth(_line([[-wing * 0.4, -0.05], [-wing, -0.1], [0.0, -0.128], [wing, -0.1]], [[0.3, -0.07], [0.29, -0.115], [0.325, -0.13], [0.36, -0.135]]), false), false, 0.011, 0.011, INK, Vector3(1, 1, 0), true)
 	# The mouth: a line that smiles, and an opening behind it with teeth.
 	var broad: float = 0.1 + 0.022 * get_it.call("mouth-scale-horiz")
-	var lip: float = 0.02 + (0.016 if woman else 0.004) + 0.02 * get_it.call("mouth-scale-vert") + 0.015 * get_it.call("mouth-upperlip-volume")
+	var lip: float = 0.02 + 0.004 + 0.02 * get_it.call("mouth-scale-vert") + 0.015 * get_it.call("mouth-upperlip-volume")
 	var upper := _smooth(_line([[-broad, -0.235], [-broad * 0.5, -0.232], [0, -0.236], [broad * 0.5, -0.232], [broad, -0.235]], [[0.235, -0.24], [0.27, -0.236], [0.305, -0.234], [0.34, -0.232], [0.372, -0.23]],
 		[], [Vector3(0.055, 0.0, 0), Vector3(0.012, 0.025, 0), Vector3(-0.005, 0.03, 0), Vector3(0.012, 0.025, 0), Vector3(0.055, 0.0, 0)]), false)
 	var lower := []
@@ -586,14 +588,14 @@ func _draw_head(look: Dictionary, woman: bool) -> void:
 	_ink_line(lower, false, 0.008, 0.008, INK, Vector3(1, 1, 0), true)
 	# The near ear lies over the cheek from the side; hair may cover its top.
 	var ear_in := _smooth(_line([[-0.35, 0.05], [-0.365, 0.0], [-0.345, -0.05]], [[-0.035, 0.04], [-0.078, 0.02], [-0.058, -0.04]], [[0.35, 0.05], [0.36, 0.0], [0.345, -0.05]]), false)
-	_hair(look, woman)
+	_hair(look)
 	if look.get("hair", "short") != "bob":
-		_ink_line(ears[0], true, 0.0, 0.026)
+		_ink_line(ears[0], true, 0.0, 0.02)
 		_fill(ears[0], SKIN)
 		_ink_line(ear_in, false, 0.012, 0.012, INK, Vector3.ONE, true)
 
 
-func _beard(look: Dictionary) -> void:
+func _beard(look: Dictionary, line: bool) -> void:
 	var full: bool = float(look.get("beard", 0.0)) > 0.0
 	if not full and float(look.get("stubble", 0.0)) < 0.22:
 		return
@@ -604,12 +606,14 @@ func _beard(look: Dictionary) -> void:
 		[[0.36, -0.16], [0.34, -0.17], [0.31, -0.165], [0.26, -0.18], [0.19, -0.2], [0.11, -0.19], [0.05, -0.14], [0.02, -0.06], [0.01, 0.02]]), false)
 	for point: Array in outer + inner:
 		point[2] = Vector2(-point[0].x, minf(point[0].y, -0.3)) * 0.8
-	if full:
-		_ink_line(outer.slice(6, -4), false, 0.0, 0.05, INK, Vector3(1, 1, 0))
+	if line:
+		if full:
+			_ink_line(outer.slice(6, -4), false, 0.0, 0.05, INK, Vector3(1, 1, 0))
+		return
 	_band(outer, inner, HAIR if full else STUBBLE)
 
 
-func _hair(look: Dictionary, woman: bool) -> void:
+func _hair(look: Dictionary) -> void:
 	var style: String = look.get("hair", "short")
 	if style == "bald":
 		return
@@ -674,7 +678,7 @@ func _hair(look: Dictionary, woman: bool) -> void:
 				var b: Array = inner[i]
 				strand.append(_spot(a[0].lerp(b[0], t), a[1].lerp(b[1], t), a[2].lerp(b[2], t * 0.8)))
 			_ink_line(_smooth(strand, false, 2), false, 0.007, 0.007, INK, Vector3(1, 1, 1), true)
-	if woman and style != "bob":           # a thin band keeps it out of the eyes
+	if look.get("band", false):            # a thin band keeps it out of the eyes
 		var low := []
 		var high := []
 		for i in range(2, outer.size() - 9):

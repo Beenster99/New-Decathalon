@@ -30,14 +30,10 @@ const NAMES := {
 const LEG := L_TOES - L_HIP + 1
 const ARM := L_WRIST - L_ARM + 1
 
-## Where the joints of a man of 1.88 m and a woman of 1.74 m are when standing straight. Left side; the right mirrors it.
-const REST := {
-	"m": {"tall": 1.876, "hips": Vector3(0, 1.02, 0.044), "spine": Vector3(0, 1.108, 0.06), "belly": Vector3(0, 1.173, 0.06), "chest": Vector3(0, 1.237, 0.06),
+## Where the joints of a man of 1.88 m are when standing straight. Left side; the right mirrors it.
+const REST := {"tall": 1.876, "hips": Vector3(0, 1.02, 0.044), "spine": Vector3(0, 1.108, 0.06), "belly": Vector3(0, 1.173, 0.06), "chest": Vector3(0, 1.237, 0.06),
 		"neck": Vector3(0, 1.585, 0.036), "head": Vector3(0, 1.69, 0.012), "collar": Vector3(-0.024, 1.524, 0.023), "arm": Vector3(-0.208, 1.494, 0.03),
-		"upper": 0.272, "fore": 0.262, "thigh": Vector3(-0.1, 1.011, 0.05), "thigh_long": 0.458, "shin_long": 0.472, "ankle": 0.088, "ball": Vector3(0, -0.068, -0.136), "hand": 0.095},
-	"f": {"tall": 1.738, "hips": Vector3(0, 0.936, 0.04), "spine": Vector3(0, 1.01, 0.06), "belly": Vector3(0, 1.075, 0.058), "chest": Vector3(0, 1.165, 0.052),
-		"neck": Vector3(0, 1.47, 0.045), "head": Vector3(0, 1.572, 0.02), "collar": Vector3(-0.026, 1.408, 0.036), "arm": Vector3(-0.165, 1.391, 0.037),
-		"upper": 0.258, "fore": 0.236, "thigh": Vector3(-0.092, 0.922, 0.044), "thigh_long": 0.408, "shin_long": 0.436, "ankle": 0.083, "ball": Vector3(0, -0.061, -0.114), "hand": 0.085}}
+		"upper": 0.272, "fore": 0.262, "thigh": Vector3(-0.1, 1.011, 0.05), "thigh_long": 0.458, "shin_long": 0.472, "ankle": 0.088, "ball": Vector3(0, -0.068, -0.136), "hand": 0.095}
 
 var size := 1.0                   ## metres here for one metre of REST
 var stand_height := 0.95          ## hips above the ground when standing straight
@@ -76,8 +72,8 @@ var _fore := 0.26
 var _hand := 0.095
 
 
-func _init(figure := "m", height := 0.0, broad := 1.0) -> void:
-	var rest: Dictionary = REST[figure]
+func _init(height := 0.0, broad := 1.0) -> void:
+	var rest := REST
 	size = height / rest.tall if height > 0.5 else 1.0
 	var from := "hips"
 	for to: String in ["spine", "belly", "chest", "neck", "head"]:

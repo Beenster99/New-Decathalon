@@ -7,7 +7,7 @@ const BLEND_S := 0.14           ## how long one move takes to melt into the next
 
 const RUNS := [&"run", &"tired_run", &"pv_run", &"javelin_run", &"javelin_draw"]
 const OVER_RUN := [&"dip", &"stumble"]
-const HEIGHT_M := {"m": 1.83, "f": 1.74}
+const HEIGHT_M := 1.83
 const SHADOW := Color(0.114, 0.141, 0.2, 0.22)
 
 var look := {}
@@ -33,20 +33,14 @@ static func has_move(move: StringName) -> bool:
 	return AthleteMoves.has(move)
 
 
-## Takes a row of rivals.json as it is, or any part of one: {id, figure, height_m, muscle, weight, skin, hair, hair_color, eyes, face, kit, trim,
+## Takes a row of rivals.json as it is, or any part of one: {id, height_m, muscle, weight, skin, hair, hair_color, eyes, face, kit, trim,
 ## third, shorts_color, shoes, pattern, top, shorts, country, name, number}. Colours may be "#rrggbb" or Color. Missing keys keep a sensible
 ## value, a missing kit takes the country's colours, and unknown keys are ignored.
 func set_look(new_look: Dictionary) -> void:
 	look = new_look.duplicate()
 	if not look.has("kit"):      # a player runs in the colours of the nation they picked
 		look.merge(Flags.colours(str(look.get("country", ""))), true)
-	var sex := "f" if look.get("figure", "m") == "f" or look.get("model", "") == "player_f" else "m"
-	look.figure = sex
-	if not look.has("hair"):
-		look.hair = "ponytail" if sex == "f" else "short"
-	if not look.has("top"):
-		look.top = "racer" if sex == "f" else "singlet"
-	rig = AthleteRig.new(sex, float(look.get("height_m", HEIGHT_M[sex])), 1.0 + 0.14 * (float(look.get("muscle", 0.72)) - 0.72))
+	rig = AthleteRig.new(float(look.get("height_m", HEIGHT_M)), 1.0 + 0.14 * (float(look.get("muscle", 0.72)) - 0.72))
 	rig.set_style(int(look.get("id", 0)))
 	figure = AthleteFigure.new(look, _palette(), rig)
 	_print()
@@ -73,7 +67,7 @@ func _palette() -> Array:
 	var lips := skin.lerp(Color("a8323a"), 0.34)
 	return [FlatStyle.INK, skin, kit, trim, third, _color(look.get("shorts_color"), kit.darkened(0.3)), _color(look.get("shoes"), Color("d5f03c")), _color(look.get("shoe_trim"), Color(0.12, 0.13, 0.2)),
 		hair, trim if absf(trim.get_luminance() - hair.get_luminance()) > 0.2 else kit, Color(0.98, 0.97, 0.94), _color(look.get("eyes"), Color(0.2, 0.1, 0.05)).darkened(0.35), lips,
-		skin.lerp(hair, 0.16 + 0.24 * float(look.get("stubble", 0.0))), Color("5c1f2a"), skin.lerp(hair, 0.62)]
+		skin.lerp(hair, 0.08 + 0.16 * float(look.get("stubble", 0.0))), Color("5c1f2a"), skin.lerp(hair, 0.62)]
 
 
 ## Country, flag, name and number, on the vest and the shorts.
