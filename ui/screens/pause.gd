@@ -1,0 +1,24 @@
+extends Page
+## Over the event. Alone the event stands still; with friends it goes on.
+
+
+func build() -> void:
+	var column := panel(0.42)
+	heading(column, "Paused" if screens.solo else "Menu", "" if screens.solo else "The event goes on while this is open.")
+	lane(column, "Carry on", back)
+	if screens.solo:
+		lane(column, "Start the contest again", screens.again)
+	elif Net.is_host() and Net.has_method("cancel_event"):
+		lane(column, "Stop waiting for the others", _do.bind("end_waiting"), 0, 36)
+		lane(column, "Call this event off", _do.bind("cancel_event"), 0, 36)
+		lane(column, "End the contest for everyone", _do.bind("return_to_lobby"), 0, 36)
+	lane(column, "Leave", screens.leave, 0, 44 if screens.solo else 36)
+
+
+func _do(what: String) -> void:
+	screens.close_page()
+	Net.call(what)
+
+
+func back() -> void:
+	screens.close_page()

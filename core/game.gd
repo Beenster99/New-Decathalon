@@ -1,5 +1,5 @@
 extends Node3D
-## The main scene: opens the stadium, runs an event from start to result, and starts it again.
+## The main scene: opens the stadium and runs events. Screens has the menus around them and the display during them.
 ## Arguments after "--": --event=<id> (100m unless given), --rivals=<0 to 20>, --smoke (plays it by itself, prints a line and quits),
 ## --auto (the same, but stays open),
 ## --shot=<file> --after=<seconds> (saves a picture and quits).
@@ -12,7 +12,7 @@ const EVENTS := {
 	"discus": "res://events/throwing/discus.gd", "pole_vault": "res://events/jumping/pole_vault.gd",
 	"javelin": "res://events/throwing/javelin.gd", "1500m": "res://events/running/run_1500m.gd"}
 
-var _hud := Hud.new()
+var _screens := Screens.new()
 var _camera := Camera3D.new()
 var _event: SportEvent
 var _running := false
@@ -26,10 +26,11 @@ var _rivals := 0
 func _ready() -> void:
 	add_child(load("res://stadium/stadium.tscn").instantiate())
 	add_child(_camera)
-	add_child(_hud)
+	add_child(_screens)
 	Net.event_starting.connect(_load_event)
 	Net.event_clock_set.connect(_begin)
-	Net.result_received.connect(_show_results)
+	Net.result_received.connect(_on_result)
+	Net.state_changed.connect(_on_state)
 	var shot := ""
 	var after := 3.0
 	for arg in OS.get_cmdline_user_args():
@@ -47,22 +48,17 @@ func _ready() -> void:
 		print("SMOKE BAD there is no event ", _chosen)
 		get_tree().quit(1)
 		return
-	Net.host_session({"solo": true})
-	Net.start_contest({"rivals": _rivals, "seed": 1, "events": [_chosen]})
 	if _auto:
+		Net.host_session({"solo": true})
+		Net.start_contest({"rivals": _rivals, "seed": 1, "events": [_chosen]})
 		Net.start_event(_chosen)
 	else:
-		_load_event(_chosen, {}, false)
-		_hud.say(str(ProjectSettings.get_setting("application/config/name")), "First build, version %s.  Press Enter to start" % _version())
+		_screens.open_title()
 	if shot != "":
 		_take_shot(shot, after)
 
 
-static func _version() -> String:
-	return str(ProjectSettings.get_setting("application/config/version", ""))
-
-
-func _load_event(event_id: String, options: Dictionary, then_report := true) -> void:
+func _load_event(event_id: String, options: Dictionary) -> void:
 	if _event != null:
 		_event.queue_free()
 	_running = false
@@ -74,9 +70,9 @@ func _load_event(event_id: String, options: Dictionary, then_report := true) -> 
 		_event.add_child(load("res://net/event_link.gd").new(_event))
 	_event.moment.connect(_on_moment)
 	_event.finished.connect(func(results: Array) -> void: Net.send_result(event_id, results))
+	_screens.event_opened(_event, entrants)
 	_aim_camera(1.0)
-	if then_report:
-		Net.report_loaded()
+	Net.report_loaded()
 
 
 func _begin(event_clock_s: float) -> void:
@@ -93,16 +89,19 @@ func _physics_process(delta: float) -> void:
 	_event.advance(delta)
 	_tick_at_usec = Time.get_ticks_usec()
 	if Net.get_state() == "in_event":
-		_hud.show_event(_event.hud(Net.local_entrant_id()))
+		_screens.hud.show_event(_event.hud(Net.local_entrant_id()))
 
 
 func _process(delta: float) -> void:
-	if _event != null:
-		_aim_camera(1.0 - exp(-delta * 9.0))
+	_aim_camera(1.0 - exp(-delta * 9.0))
 
 
 func _aim_camera(share: float) -> void:
-	var wanted := _event.camera()
+	var wanted := _screens.view()
+	if wanted.is_empty():
+		if _event == null:
+			return
+		wanted = _event.camera()
 	var there := Transform3D(Basis(), wanted.position).looking_at(wanted.look_at)
 	_camera.transform = there if share >= 1.0 else _camera.transform.interpolate_with(there, share)
 	_camera.fov = wanted.fov
@@ -111,11 +110,7 @@ func _aim_camera(share: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_echo():
 		return
-	if event.is_action_pressed("start") and Net.get_state() == "lobby":
-		Net.start_event(_chosen)
-	elif event.is_action_pressed("menu"):
-		get_tree().quit()
-	elif _running and not _auto:
+	if _running and not _auto and _screens.playing():
 		for action: StringName in [&"step_left", &"step_right", &"action"]:
 			if event.is_action(action):
 				# When the key went down, not when the next step of the game notices it.
@@ -130,21 +125,21 @@ func _on_moment(moment_name: StringName, data: Dictionary) -> void:
 	Audio.cue(moment_name, data)
 
 
-func _show_results(event_id: String, results: Array) -> void:
-	_hud.show_event({})
-	var found := results.filter(func(r: Dictionary) -> bool: return r.id == Net.local_entrant_id())
-	if found.is_empty():   # joined while it was going on
-		_hud.say("Event over", "You are in the next one")
+## Back at the menus: the event goes, so that it can't report a result to nobody.
+func _on_state(state: String) -> void:
+	if state == "offline" and _event != null:
+		_running = false
+		_event.queue_free()
+		_event = null
+
+
+func _on_result(event_id: String, results: Array) -> void:
+	if not _smoke:
 		return
-	var mine: Dictionary = found[0]
-	if mine.status == SportEvent.OK:
-		_hud.say(Scoring.mark_text(event_id, mine.mark), "%d points.  Press Enter to go again" % mine.points)
-	else:
-		_hud.say("No mark", "Press Enter to try again")
-	if _smoke:
-		var good: bool = mine.status == SportEvent.OK and mine.points > 400 and mine.points < 1300
-		print("SMOKE %s %s %s, %d points" % ["OK" if good else "BAD", event_id, Scoring.mark_text(event_id, mine.mark), mine.points])
-		get_tree().quit(0 if good else 1)
+	var mine: Dictionary = results.filter(func(r: Dictionary) -> bool: return r.id == Net.local_entrant_id())[0]
+	var good: bool = mine.status == SportEvent.OK and mine.points > 400 and mine.points < 1300
+	print("SMOKE %s %s %s, %d points" % ["OK" if good else "BAD", event_id, Scoring.mark_text(event_id, mine.mark), mine.points])
+	get_tree().quit(0 if good else 1)
 
 
 func _take_shot(path: String, after: float) -> void:

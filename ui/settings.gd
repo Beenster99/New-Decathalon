@@ -1,5 +1,6 @@
 extends Node
-## Autoload "Settings". Every input action and every option. Owned by the screens and sound thread.
+## Autoload "Settings". Every input action and every option, kept in user://settings.cfg. Owned by the screens and sound
+## thread. Read with get_value("group/name"); changed says when one changes.
 
 signal changed(key: String, value: Variant)
 
@@ -8,8 +9,16 @@ const KEYS := {
 	"start": [KEY_ENTER, KEY_KP_ENTER], "menu": [KEY_ESCAPE]}
 const PAD := {
 	"step_left": JOY_BUTTON_X, "step_right": JOY_BUTTON_B, "action": JOY_BUTTON_A, "start": JOY_BUTTON_START, "menu": JOY_BUTTON_BACK}
+const FILE := "user://settings.cfg"
+const DEFAULTS := {
+	"multiplayer/player_name": "Player", "multiplayer/host_port": 24652,
+	"gameplay/light_tapping": false,      ## fewer taps a second for the same speed. Read by the running code.
+	"contest/rivals": 7, "contest/difficulty": "normal",
+	"audio/everything": 8, "audio/effects": 8, "audio/crowd": 7, "audio/voices": 8, "audio/music": 6,   ## 0 to 10
+	"video/fullscreen": true, "video/vsync": true}
 
-var _values := {"multiplayer/player_name": "Player", "multiplayer/host_port": 24652}
+var _values := DEFAULTS.duplicate()
+var _file := FILE
 
 
 func _ready() -> void:
@@ -23,6 +32,12 @@ func _ready() -> void:
 		button.device = -1
 		button.button_index = PAD[action]
 		InputMap.action_add_event(action, button)
+	load_from(FILE)
+	# Checks and pictures choose their own window, and must not change what a player has saved.
+	if DisplayServer.get_name() == "headless" or not OS.get_cmdline_user_args().is_empty():
+		_file = ""
+	else:
+		_apply_video()
 
 
 func get_value(key: String) -> Variant:
@@ -30,6 +45,34 @@ func get_value(key: String) -> Variant:
 
 
 func set_value(key: String, value: Variant) -> void:
-	if _values.get(key) != value:
-		_values[key] = value
-		changed.emit(key, value)
+	if _values.get(key) == value:
+		return
+	_values[key] = value
+	if key.begins_with("video/") and _file != "":
+		_apply_video()
+	changed.emit(key, value)
+	if _file != "":
+		save_to(_file)
+
+
+func save_to(path: String) -> Error:
+	var file := ConfigFile.new()
+	for key: String in _values:
+		file.set_value(key.get_slice("/", 0), key.get_slice("/", 1), _values[key])
+	return file.save(path)
+
+
+## Takes only options that exist and have the right type, so that a damaged or edited file does no harm.
+func load_from(path: String) -> void:
+	var file := ConfigFile.new()
+	if file.load(path) != OK:
+		return
+	for key: String in DEFAULTS:
+		var value: Variant = file.get_value(key.get_slice("/", 0), key.get_slice("/", 1), DEFAULTS[key])
+		if typeof(value) == typeof(DEFAULTS[key]):
+			_values[key] = value
+
+
+func _apply_video() -> void:
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if get_value("video/fullscreen") else DisplayServer.WINDOW_MODE_WINDOWED)
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if get_value("video/vsync") else DisplayServer.VSYNC_DISABLED)
