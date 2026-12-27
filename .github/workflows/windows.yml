@@ -40,7 +40,10 @@ jobs:
           cat headless.log; grep -q 'SMOKE OK' headless.log
       - name: Take a picture on the software renderer
         continue-on-error: true
-        run: timeout 600 build/game.exe --windowed --resolution 1280x720 --rendering-driver d3d12 --audio-driver Dummy -- --auto --shot="$(pwd -W)/window.png" --after=9 > window.log 2>&1
+        run: |
+          start=$SECONDS
+          code=0; timeout 600 build/game.exe --windowed --resolution 1280x720 --rendering-driver d3d12 --audio-driver Dummy --fixed-fps 60 -- --auto --rivals=20 --shot="$(pwd -W)/window.png" --after=9 > window.log 2>&1 || code=$?
+          echo "exit $code after $((SECONDS - start)) s; the picture was saved at $(stat -c %y window.png), now $(date)" | tee -a window.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:

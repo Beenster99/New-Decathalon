@@ -142,8 +142,13 @@ func _on_result(event_id: String, results: Array) -> void:
 	get_tree().quit(0 if good else 1)
 
 
+## The stadium is left out of the frames nobody sees, because drawing it without a graphics card takes a second each.
+## tools/shot.sh runs with --fixed-fps 60, so the wait is game time and passes quickly.
 func _take_shot(path: String, after: float) -> void:
+	get_viewport().disable_3d = true
 	await get_tree().create_timer(after).timeout
-	await RenderingServer.frame_post_draw
+	get_viewport().disable_3d = false
+	for i in 3:
+		await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(path)
 	get_tree().quit()

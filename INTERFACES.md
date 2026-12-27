@@ -99,6 +99,8 @@ Races: a false start holds the runner for 0.7 s after the gun. Whoever is still 
 
 One stadium is built at the start and kept for the whole contest. It is in group `stadium`. `show_on_screen(title, rows)` writes up to eight short rows on the big screen, `crowd.excite(level, seconds)` and `crowd.start_wave()` move the crowd, which also reacts by itself to moments passed to `Audio.cue()`.
 
+The stadium also has `set_time(name)`, `set_weather(grey, rain)` and `set_quality(0, 1 or 2)`. It picks time and weather itself from the contest's seed, and weather never changes a mark. `Audio.cue("rain", {level})` arrives at every event start, 0 when dry.
+
 ## Contest
 
 `Contest` in `core/contest.gd` holds the whole competition: players, rivals, the next event, results and `standings()`. `to_data()` and `from_data()` are what the host saves after each event and sends to a returning player. `Net.contest` is the one under way, the same on every computer: the host calls `Net.start_contest(options)`, then `Net.start_event()` for each event in turn, and results are already in it when `result_received` fires. An event only ever sees `field_for(event)` and `options_for(event)`.
