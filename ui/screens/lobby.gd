@@ -25,7 +25,7 @@ func build() -> void:
 	else:
 		column.add_child(Look.note("You are in. The host starts the contest when everyone is ready."))
 	gap(column, 22)
-	_plan = Look.note("", 0, 32, Look.CHALK)
+	_plan = Look.note("", 0, 32, Look.INK)
 	column.add_child(_plan)
 	gap(column, 22)
 	if host:
@@ -80,10 +80,10 @@ func _refresh() -> void:
 				state = "Coming back"
 			elif seat.get("waiting", false):
 				state = "Joins next"
-			rows.append({"rank": i + 1, "name": seat.name, "kit": Look.PLAYER_KIT[i], "mine": seat.is_local, "faint": not seat.connected,
+			rows.append({"rank": i + 1, "name": seat.name, "country": seat.get("country", ""), "mine": seat.is_local, "faint": not seat.connected,
 				"cells": ["%d ms" % seat.ping_ms if int(seat.get("ping_ms", 0)) > 0 else "", state]})
 		else:
-			rows.append({"rank": i + 1, "name": "Free lane", "kit": Look.LINE, "faint": true})
+			rows.append({"rank": i + 1, "name": "Free lane", "faint": true})
 	_board.show_rows(rows, [{"title": "Delay", "width": 130}, {"title": "", "width": 170}])
 	var plan: Dictionary = screens.plan
 	if not Net.is_host() and Net.has_method("get_options"):

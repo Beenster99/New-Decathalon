@@ -18,8 +18,6 @@ func _ready() -> void:
 	_net = root.get_node("Net")
 	_game = load("res://core/game.tscn").instantiate()
 	root.add_child(_game)
-	get_viewport().disable_3d = true
-	get_viewport().scaling_3d_scale = 0.4   # the stadium is only a backdrop here, and software drawing is slow
 	_screens = _game._screens
 	_screens.plan.seed = 7
 	await _take("title")
@@ -41,7 +39,7 @@ func _ready() -> void:
 	var seats := []
 	var people := ["Host Player", "Åse Ødegård", "WWWWWWWWWWWWWWWW", "Jo", "Friend Four", "Maximilian Longo", "Z", "Ola"]
 	for i in 8:
-		seats.append({"id": i + 1, "name": people[i], "lane": i + 1, "is_local": i == 0, "is_host": i == 0, "connected": i != 4, "ready": i % 3 != 1, "ping_ms": 0 if i == 0 else 23 * i})
+		seats.append({"id": i + 1, "name": people[i], "lane": i + 1, "country": ["GBR", "SWE", "USA", "KEN", "", "ARG", "JPN", "POL"][i], "is_local": i == 0, "is_host": i == 0, "connected": i != 4, "ready": i % 3 != 1, "ping_ms": 0 if i == 0 else 23 * i})
 	_net._roster = seats.slice(0, 5)
 	_net._state = "lobby"
 	_screens.solo = false
@@ -51,13 +49,14 @@ func _ready() -> void:
 
 	# A race with a full track, stopped part way.
 	_screens.solo = true
-	_net._roster = seats.slice(0, 1)
+	_net._roster = []
+	_net._state = "offline"
 	_screens.plan.rivals = 7
 	_screens.start_contest()
 	await _wait(2.0)
 	await _take("marks")
 	var event: SportEvent = _game._event
-	while event.clock_s < 6.0:
+	while event != null and event.clock_s < 6.0:
 		event.autoplay(1)
 		event.advance(1.0 / 120.0)
 	await _take("race")
@@ -76,7 +75,9 @@ func _ready() -> void:
 	for many: int in [7, 20]:
 		if many == 20:
 			_net._roster = seats
-		_net.start_contest({"rivals": many, "seed": 4, "events": ["100m"] if many == 7 else Array(Scoring.ORDER)})
+		var players := seats.slice(0, _net._roster.size()).map(func(seat: Dictionary) -> Dictionary:
+			return {"id": seat.id, "name": seat.name, "country": seat.country, "kind": "local" if seat.is_local else "remote", "away": false})
+		_net.contest = Contest.create(players, many, 4, "normal", PackedStringArray(["100m"] if many == 7 else Scoring.ORDER))
 		var contest: Contest = _net.contest
 		_screens.names = Screens.names_from(contest.entrants())
 		var events := ["100m"] if many == 7 else Array(Scoring.ORDER)
@@ -90,6 +91,12 @@ func _ready() -> void:
 			if many == 20 and event_id == "100m":
 				_screens.solo = false
 				await _page("results", "results_28")
+		if many == 20 and (_wanted.is_empty() or "ceremony" in _wanted or "ceremony_early" in _wanted):
+			_screens.show_page("ceremony")
+			_screens.podium.clock = 2.0
+			await _take("ceremony_early")
+			_screens.podium.clock = 7.6
+			await _take("ceremony")
 		await _page("results", "results_solo" if many == 7 else "final_28")
 	get_tree().quit()
 
@@ -105,12 +112,10 @@ func _take(picture: String) -> void:
 	if not _wanted.is_empty() and picture not in _wanted:
 		return
 	await _wait(0.35)
-	get_viewport().disable_3d = false      # drawn only for the picture itself, because software drawing is slow
 	for i in 3:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_jpg(_folder.path_join(picture + ".jpg"), 0.9)
-	get_viewport().disable_3d = true
 
 
 func _wait(seconds: float) -> void:

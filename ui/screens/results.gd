@@ -13,7 +13,7 @@ func build() -> void:
 	_event_id = contest.done.keys()[-1]
 	var over := contest.current_event() == ""
 	var several := contest.events.size() > 1
-	var column := panel(1.0, 0.86)
+	var column := panel(1.0)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 80)
 	row.size_flags_vertical = SIZE_EXPAND_FILL
@@ -111,7 +111,7 @@ static func event_rows(contest: Contest, event_id: String, names: Dictionary) ->
 			rank = out[-1].rank
 		var who: Dictionary = names.get(int(result.id), {"name": "Athlete", "country": "", "kit": Look.QUIET, "mine": false})
 		out.append({"id": result.id, "rank": rank if good else "", "mark": result.mark, "good": good, "points": result.points, "name": who.name,
-			"country": who.country, "kit": who.kit, "mine": who.mine, "faint": not good,
+			"country": who.country, "mine": who.mine, "faint": not good,
 			"cells": [Scoring.mark_text(event_id, result.mark) if good else no_mark(event_id, result.status), str(result.points)]})
 	return out
 
@@ -122,7 +122,7 @@ static func total_rows(contest: Contest, names: Dictionary) -> Array:
 	for standing: Dictionary in contest.standings():
 		best = maxi(best, standing.total)
 		var who: Dictionary = names.get(int(standing.id), {"kit": Look.QUIET, "mine": false})
-		out.append({"id": standing.id, "rank": standing.place, "name": standing.name, "country": standing.country, "kit": who.kit, "mine": who.mine, "faint": standing.get("away", false),
+		out.append({"id": standing.id, "rank": standing.place, "name": standing.name, "country": standing.country, "mine": who.mine, "faint": standing.get("away", false),
 			"cells": ["" if standing.total == best else "−" + Look.thousands(best - standing.total), Look.thousands(standing.total)]})
 	return out
 

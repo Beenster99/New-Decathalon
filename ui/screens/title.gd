@@ -3,14 +3,12 @@ extends Page
 
 
 func build() -> void:
-	var column := panel(0.45, 0.9)
-	var words := str(ProjectSettings.get_setting("application/config/name")).to_upper().split(" ")
-	gap(column, 24)
-	if words.size() > 1:
-		column.add_child(Look.label(" ".join(words.slice(0, -1)), 60, "display", Look.QUIET))
-	column.add_child(Look.label(words[-1], 138, "display"))
+	var column := panel(0.45)
+	gap(column, 8)
+	column.add_child(TitleSign.new())
+	gap(column, 14)
 	var told := screens.message != ""
-	column.add_child(Look.note(screens.message if told else "Ten events. Two days. One total.", 0, 32, Look.CHALK if told else Look.QUIET))
+	column.add_child(Look.note(screens.message if told else "Ten events. Two days. One total.", 0, 32, Look.INK if told else Look.QUIET))
 	gap(column, 46)
 	lane(column, "Compete", _set_up.bind(true), 1)
 	lane(column, "Host friends", _set_up.bind(false), 2)
@@ -28,3 +26,26 @@ func _set_up(alone: bool) -> void:
 
 func back() -> void:
 	pass
+
+
+## The game's name, lettered by hand.
+class TitleSign extends Control:
+	func _init() -> void:
+		custom_minimum_size = Vector2(640, 216)
+
+	func _draw() -> void:
+		var words := str(ProjectSettings.get_setting("application/config/name")).to_upper().split(" ")
+		var first := " ".join(words.slice(0, -1))
+		var face := Look.font("display")
+		if first != "":
+			var wide := face.get_string_size(first, HORIZONTAL_ALIGNMENT_LEFT, -1, 58).x
+			Look.inked(self, Look.slanted(Rect2(4, 4, wide + 46, 66)), Look.SUN, 21, 4.0)
+			Look.write(self, first, 32, 37, 58, Look.INK, "display")
+		var last := words[-1]
+		var size_px := 150
+		while face.get_string_size(last, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x > size.x - 14 and size_px > 40:
+			size_px -= 2
+		var line := 78.0 + face.get_ascent(size_px) * 0.86
+		draw_string_outline(face, Vector2(-4, line + 9), last, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, 18, Look.INK)
+		draw_string_outline(face, Vector2(4, line), last, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, 18, Look.INK)
+		draw_string(face, Vector2(4, line), last, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, Look.CORAL)
