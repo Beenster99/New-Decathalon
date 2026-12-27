@@ -2,6 +2,8 @@ extends SceneTree
 ## Pictures of a race at chosen moments, without waiting for it. For whoever works on the races; the game never loads it.
 ## xvfb-run -a godot --windowed --resolution 1280x720 --audio-driver Dummy --script res://events/running/preview.gd -- \
 ##   --event=400m --rivals=7 --at=-3,5,20.5,49 --out=/tmp/400
+## --replay=1,3,5 shows the replay instead, so many seconds in. It works for every event.
+## --ghost=/tmp/ghosts/ keeps and shows the best run in that folder. --skill=0 to 1 is how well the player taps.
 
 
 func _initialize() -> void:
@@ -19,11 +21,20 @@ func _initialize() -> void:
 	var contest := Contest.create([{"id": 1, "name": "You", "kind": "local", "look": {}}], int(told.rivals), int(told.seed))
 	event.setup(contest.field_for(told.event), contest.options_for(told.event))
 	event.start_at(-4.0)
+	if told.has("ghost"):
+		Ghost.attach(event, 1, true, told.ghost).set_physics_process(false)
+	if told.has("replay"):
+		await _replay(event, eye, told)
+		quit()
+		return
 	for when: String in told.at.split(","):
 		var count := 0
 		while event.clock_s < float(when):
-			event.autoplay(1)
+			event.autoplay(1, float(told.get("skill", "0.7")))
 			event.advance(1.0 / 120.0)
+			for child in event.get_children():
+				if child is Ghost:
+					child.step()
 			count += 1
 			if count % 20 == 0:
 				await physics_frame   # lets knocked hurdles fall
@@ -36,3 +47,33 @@ func _initialize() -> void:
 		root.get_texture().get_image().save_png("%s_%s.png" % [told.out, when])
 		print(when, " ", event.hud(1))
 	quit()
+
+
+func _replay(event: SportEvent, eye: Camera3D, told: Dictionary) -> void:
+	var replay := Replay.attach(event, 1)
+	replay.set_physics_process(false)
+	replay.set_process(false)
+	var left := 240
+	var count := 0
+	while left > 0:
+		event.autoplay(1, 0.9)
+		event.advance(1.0 / 120.0)
+		replay.record()
+		count += 1
+		if count % 40 == 0:
+			await physics_frame
+		if event.results().size() == event.entrants.size():
+			left -= 1
+	replay.play()
+	var shown := 0.0
+	for when: String in told.replay.split(","):
+		while shown < float(when):
+			replay.step(1.0 / 60.0)
+			shown += 1.0 / 60.0
+		var wanted := replay.camera()
+		eye.look_at_from_position(wanted.position, wanted.look_at)
+		eye.fov = wanted.fov
+		for i in 3:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("%s_r%s.png" % [told.out, when])
