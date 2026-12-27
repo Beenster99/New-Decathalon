@@ -111,3 +111,24 @@ func test_speed() -> String:
 	one.free()
 	print("  a pose takes %.0f microseconds" % each)
 	return "" if each < 1500.0 else "a pose takes %.0f microseconds" % each
+
+
+func test_nations() -> String:
+	var codes := Flags.codes()
+	if codes.size() < 200:
+		return "only %d nations" % codes.size()
+	var seen := {}
+	for code: String in codes:
+		if Flags.of(code) == null or Flags.of(code).get_height() != 144:
+			return "%s has no proper flag" % code
+		if Flags.name_of(code).length() < 3 or seen.has(Flags.name_of(code)):
+			return "%s has no name of its own" % code
+		seen[Flags.name_of(code)] = true
+		if Flags.colours(code).size() != 4:
+			return "%s has no colours" % code
+	if Flags.of("XXX") != null or Flags.name_of("XXX") != "XXX" or not Flags.colours("XXX").is_empty():
+		return "an unknown code is said to be a nation"
+	for row: Dictionary in Rivals.all():
+		if row.country not in codes:
+			return "%s competes for %s, which is no nation" % [row.name, row.country]
+	return ""

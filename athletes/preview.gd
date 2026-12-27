@@ -19,7 +19,7 @@ func _ready() -> void:
 
 
 func _picture(given: PackedStringArray) -> void:
-	var args := {"who": "player_m", "move": "stand", "at": "0", "speed": "0", "view": "front", "gap": "1.1", "shot": "", "look": "{}", "zoom": "1", "height": "0.95"}
+	var args := {"who": "player_m", "move": "stand", "at": "0", "speed": "0", "view": "front", "gap": "1.1", "shot": "", "look": "{}", "zoom": "1", "height": "0.95", "hold": ""}
 	for arg in given:
 		args[arg.get_slice("=", 0).trim_prefix("--")] = arg.substr(arg.find("=") + 1)
 	var world := WorldEnvironment.new()
@@ -69,6 +69,27 @@ func _picture(given: PackedStringArray) -> void:
 			one.pose(things[i][2], things[i][1] * (s + 1) / steps, float(args.speed))
 			one.settle()
 		one.pose(things[i][2], things[i][1], float(args.speed))
+		if args.hold != "":
+			var thing := MeshInstance3D.new()
+			var tube := CylinderMesh.new()
+			thing.mesh = tube
+			tube.top_radius = 0.0 if args.hold == "javelin" else 0.02
+			tube.bottom_radius = 0.016
+			tube.height = {"javelin": 2.6, "pole": 4.0}.get(args.hold, 0.2)
+			if args.hold == "shot":
+				thing.mesh = SphereMesh.new()
+				thing.mesh.radius = 0.06
+				thing.mesh.height = 0.12
+			elif args.hold == "discus":
+				tube.top_radius = 0.11
+				tube.bottom_radius = 0.11
+				tube.height = 0.04
+			var paint := StandardMaterial3D.new()
+			paint.albedo_color = Color(0.1, 0.3, 0.9)
+			thing.material_override = paint
+			add_child(thing)
+			var grip := one.hand(&"r")
+			thing.global_transform = grip
 	var camera := Camera3D.new()
 	add_child(camera)
 	var mid := Vector3(0, float(args.height), 0)

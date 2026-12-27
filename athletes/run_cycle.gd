@@ -41,7 +41,7 @@ static func _hermite(p0: float, m0: float, p1: float, m1: float, t: float) -> fl
 static func fill(a: PackedFloat32Array, rig: AthleteRig, phase: float, speed: float, lean: float, tired := 0.0, arms := true) -> void:
 	var g := gait(speed)
 	var size := rig.stand_height / 0.95
-	var length := g[1]
+	var length := g[1] * rig.stride_style
 	var down := g[2]
 	var fast := clampf(speed / 10.5, 0.0, 1.0)
 	var drive := clampf((lean - 6.0) / 36.0, 0.0, 1.0)      # pushing away from the start
@@ -145,6 +145,11 @@ static func fill(a: PackedFloat32Array, rig: AthleteRig, phase: float, speed: fl
 		a[i + 5] = clampf(-pitch - 12.0, 0.0, 48.0) if p < down else clampf(-pitch - 12.0, 0.0, 48.0) * maxf(0.0, 1.0 - (p - down) * 7.0)
 	if arms:
 		swing_arms(a, phase, g, fast, drive, tired)
+		for k in 2:
+			var i := AthleteRig.L_ARM + k * AthleteRig.ARM
+			a[i] *= rig.arm_style
+			a[i + 1] += rig.wide_style
+			a[i + 3] += rig.elbow_style
 
 
 ## How far to the side of the middle line a foot lands.
