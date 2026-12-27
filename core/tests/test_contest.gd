@@ -29,3 +29,12 @@ func test_someone_who_left() -> String:
 	if contest.field_for("100m").any(func(e: Dictionary) -> bool: return e.id == 2):
 		return "they still have a lane"
 	return "" if contest.standings().size() == 5 else "they lost their line in the standings"
+
+
+func test_a_copied_contest_keeps_its_lanes() -> String:
+	var here := Contest.create([{"id": 1, "name": "A", "kind": "local"}], 7, 5)
+	var there := Contest.from_data(here.to_data())
+	for i in here.rivals.size():
+		if here.rivals[i].id != there.rivals[i].id:
+			return "rival %d differs" % i
+	return ""

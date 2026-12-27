@@ -84,7 +84,13 @@ func to_data() -> Dictionary:
 static func from_data(data: Dictionary) -> Contest:
 	var out := Contest.new()
 	out.players = data.players.duplicate(true)
-	out.rivals = Rivals.all().filter(func(r: Dictionary) -> bool: return r.id in data.rival_ids)
+	# In the order they were picked, because lanes follow it.
+	var by_id := {}
+	for rival: Dictionary in Rivals.all():
+		by_id[int(rival.id)] = rival
+	for id: Variant in data.rival_ids:
+		if by_id.has(int(id)):
+			out.rivals.append(by_id[int(id)])
 	out.events = PackedStringArray(data.events)
 	out.contest_seed = int(data.seed)
 	out.difficulty = data.difficulty
