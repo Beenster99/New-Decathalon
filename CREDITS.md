@@ -10,3 +10,5 @@ Everything in the game that was not made for it is listed here, with its source 
 | Type in `ui/fonts/` | [Barlow Condensed](https://github.com/jpt/barlow) by the Barlow Project Authors | SIL Open Font Licence 1.1, in `ui/fonts/OFL.txt` |
 | Lettering in `stadium/textures/boards.png` | Drawn with the Inter font | SIL Open Font Licence 1.1 |
 | Everything else in `stadium/` | Made for this game; textures by `stadium/textures/make_textures.py` | Own work |
+| Athletes' bodies, faces and skin weights in `athletes/models/` | Made with `athletes/build/` from the [MakeHuman](https://github.com/makehumancommunity/mpfb2) base mesh and shape data | CC0 1.0 |
+| Lettering on kits, `athletes/look/Oswald.ttf` | [Oswald](https://github.com/google/fonts/tree/main/ofl/oswald), licence beside it | SIL Open Font Licence 1.1 |
