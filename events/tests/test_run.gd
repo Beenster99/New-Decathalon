@@ -22,9 +22,9 @@ static func act_at(metres: float) -> Callable:
 
 
 func test_times_make_sense() -> String:
-	var best: float = race(8.5).mark
-	var usual: float = race(6.5).mark
-	var ragged: float = race(8.5, 0.35).mark
+	var best: float = race(8.0).mark
+	var usual: float = race(6.0).mark
+	var ragged: float = race(8.0, 0.35).mark
 	var mashing: float = race(14.0).mark
 	print("  100 m: best %.2f, usual %.2f, ragged %.2f, 14 a second %.2f" % [best, usual, ragged, mashing])
 	if best < 9.6 or best > 10.4:
@@ -45,6 +45,25 @@ func test_false_start_costs_time_not_the_race() -> String:
 	return "" if early.status == SportEvent.OK and lost > 0.3 and lost < 0.9 else "lost %.2f s, %s" % [lost, early.status]
 
 
+## Real thumbs and fingers: one hand a little later than the other, and no two steps quite alike.
+func test_ordinary_hands_lose_little() -> String:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var wobbly: float = race(func(_m: float) -> float: return 7.5 * rng.randf_range(0.93, 1.07), 0.06).mark
+	var exact: float = race(7.5).mark
+	return "" if wobbly < exact + 0.12 else "with a wobble %.2f, without %.2f" % [wobbly, exact]
+
+
+## Hitting both buttons together must not count as twice the steps.
+func test_both_at_once_is_one_step() -> String:
+	var drive := RunDrive.new()
+	for i in 40:
+		drive.step(&"step_left", i * 0.22)
+		drive.step(&"step_right", i * 0.22 + 0.01)
+		drive.advance(0.22, i * 0.22 + 0.02)
+	return "" if drive.speed < RunDrive.TOP_SPEED * 0.62 else "both together reach %.1f m/s" % drive.speed
+
+
 func test_same_foot_does_not_run() -> String:
 	var drive := RunDrive.new()
 	for i in 40:
@@ -57,9 +76,9 @@ func test_lighter_tapping_asks_for_less() -> String:
 	var was: Variant = Engine.get_main_loop().root.get_node("Settings").get_value("gameplay/light_tapping")
 	var settings: Node = Engine.get_main_loop().root.get_node("Settings")
 	settings.set_value("gameplay/light_tapping", true)
-	var light: float = race(5.6).mark
+	var light: float = race(5.25).mark
 	settings.set_value("gameplay/light_tapping", was)
-	return "" if absf(light - race(8.6).mark) < 0.25 else "light tapping gives %.2f" % light
+	return "" if absf(light - race(8.1).mark) < 0.25 else "light tapping gives %.2f" % light
 
 
 func test_dip_pays_only_on_the_line() -> String:
@@ -72,8 +91,8 @@ func test_dip_pays_only_on_the_line() -> String:
 
 
 func test_400_rewards_an_even_pace() -> String:
-	var even: float = race(5.3, 0.0, 0.16, Callable(), Run400m.new()).mark
-	var careful: float = race(4.2, 0.0, 0.16, Callable(), Run400m.new()).mark
+	var even: float = race(4.3, 0.0, 0.16, Callable(), Run400m.new()).mark
+	var careful: float = race(3.4, 0.0, 0.16, Callable(), Run400m.new()).mark
 	var flat_out: float = race(9.0, 0.0, 0.16, Callable(), Run400m.new()).mark
 	if even < 46.0 or even > 49.0:
 		return "a well judged lap takes %.2f" % even
@@ -81,9 +100,9 @@ func test_400_rewards_an_even_pace() -> String:
 
 
 func test_1500_rewards_pace_and_kick() -> String:
-	var even: float = race(3.1, 0.0, 0.16, act_at(1310.0), Run1500m.new()).mark
-	var no_kick: float = race(3.1, 0.0, 0.16, Callable(), Run1500m.new()).mark
-	var early_kick: float = race(3.1, 0.0, 0.16, act_at(300.0), Run1500m.new()).mark
+	var even: float = race(2.36, 0.0, 0.16, act_at(1310.0), Run1500m.new()).mark
+	var no_kick: float = race(2.36, 0.0, 0.16, Callable(), Run1500m.new()).mark
+	var early_kick: float = race(2.36, 0.0, 0.16, act_at(300.0), Run1500m.new()).mark
 	var flat_out: float = race(9.0, 0.0, 0.16, act_at(1310.0), Run1500m.new()).mark
 	if even < 245.0 or even > 270.0:
 		return "a well judged race takes %.1f" % even
@@ -93,10 +112,10 @@ func test_1500_rewards_pace_and_kick() -> String:
 
 
 func test_hurdles_reward_timing() -> String:
-	var clean := race(7.0, 0.0, 0.16, jump_at(0.6), Hurdles110m.new())
-	var early := race(7.0, 0.0, 0.16, jump_at(0.8), Hurdles110m.new())
-	var late := race(7.0, 0.0, 0.16, jump_at(0.3), Hurdles110m.new())
-	var never := race(7.0, 0.0, 0.16, Callable(), Hurdles110m.new())
+	var clean := race(6.5, 0.0, 0.16, jump_at(0.6), Hurdles110m.new())
+	var early := race(6.5, 0.0, 0.16, jump_at(0.8), Hurdles110m.new())
+	var late := race(6.5, 0.0, 0.16, jump_at(0.3), Hurdles110m.new())
+	var never := race(6.5, 0.0, 0.16, Callable(), Hurdles110m.new())
 	if clean.mark < 12.9 or clean.mark > 14.5 or clean.runner.downed != 0:
 		return "clean run %.2f, down %d" % [clean.mark, clean.runner.downed]
 	if early.mark < clean.mark + 0.3 or late.mark < clean.mark + 1.0 or late.runner.downed == 0:
@@ -111,7 +130,7 @@ func test_hit_hurdles_fall() -> String:
 	shape.shape = WorldBoundaryShape3D.new()
 	ground.add_child(shape)
 	event.add_child(ground)
-	RaceSim.run(event, 7.0)
+	RaceSim.run(event, 6.5)
 	for i in 240:
 		await (Engine.get_main_loop() as SceneTree).physics_frame
 	var lane: int = event._runners[1].lane

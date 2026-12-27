@@ -4,7 +4,7 @@ extends RaceEvent
 
 
 func _init() -> void:
-	how_to = "Tap Left and Right in turn. An even rhythm is a fast one. Press Action to dip at the line"
+	how_to = "Tap {step_left} and {step_right} in turn. An even rhythm is a fast one. Press {action} to dip at the line"
 
 
 func event_id() -> String:
