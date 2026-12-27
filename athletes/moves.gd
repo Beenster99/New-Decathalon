@@ -5,12 +5,12 @@ extends RefCounted
 
 const STEPS := 48
 const CLIPS := {
-	&"stand": [[0.0, {"l_out": -2, "r_out": -2, "ground": 1, "l_palm": 10, "r_palm": 10}]],
+	&"stand": [[0.0, {"l_out": 3, "r_out": 3, "ground": 1, "l_palm": 10, "r_palm": 10, "l_elbow": 22, "r_elbow": 18, "l_arm": -4, "r_arm": -2, "l_wide": 10, "r_wide": 10, "l_hip": 3, "l_knee": 4, "r_hip": -2}]],
 
 	# ---- races
 	&"marks": [[0.0, {"y": 0.52, "z": 0.1, "pitch": -52, "back": -34, "head": -6, "l_hip": 136, "l_knee": 126, "l_foot": 12, "r_hip": 58, "r_knee": 98,
-		"r_foot": 18, "r_toes": 45, "l_arm": 84, "r_arm": 84, "l_elbow": 4, "r_elbow": 4, "l_wide": 9, "r_wide": 9, "l_grip": 0.1, "r_grip": 0.1, "l_wrist": 0}]],
-	&"set": [[0.0, {"y": 0.83, "z": 0.2, "pitch": -76, "back": -30, "head": 4, "l_hip": 116, "l_knee": 86, "l_foot": 4, "r_hip": 66, "r_knee": 56,
+		"r_foot": 18, "r_toes": 45, "l_arm": 72, "r_arm": 72, "l_elbow": 28, "r_elbow": 28, "l_wide": 10, "r_wide": 10, "l_grip": 0.1, "r_grip": 0.1, "l_wrist": 0}]],
+	&"set": [[0.0, {"y": 0.81, "z": 0.2, "pitch": -76, "back": -40, "head": 16, "l_hip": 116, "l_knee": 86, "l_foot": 4, "r_hip": 66, "r_knee": 56,
 		"r_foot": -6, "r_toes": 45, "l_toes": 20, "l_arm": 104, "r_arm": 104, "l_elbow": 2, "r_elbow": 2, "l_wide": 8, "r_wide": 8, "l_grip": 0.1, "r_grip": 0.1, "effort": 0.2}]],
 	&"stand_start": [[0.0, {"ground": 1, "pitch": -24, "back": -14, "head": 26, "l_hip": 58, "l_knee": 40, "l_foot": 6, "r_hip": 4, "r_knee": 34, "r_foot": -6, "r_toes": 24,
 		"l_arm": -34, "l_elbow": 62, "r_arm": 42, "r_elbow": 82, "l_wide": 12, "r_wide": 8}]],
@@ -74,13 +74,13 @@ const CLIPS := {
 	&"pv_plant": [
 		[0.0, {"y": 0.96, "pitch": -6, "back": -2, "l_hip": -6, "l_knee": 18, "r_hip": 40, "r_knee": 80, "l_foot": -10, "r_arm": -18, "r_elbow": 82, "r_wide": 16, "l_arm": 38, "l_elbow": 92, "l_wide": -14, "l_grip": 1, "r_grip": 1, "effort": 0.5}],
 		[0.45, {"pitch": -2, "l_hip": 34, "l_knee": 24, "l_foot": 4, "r_hip": -16, "r_knee": 26, "r_foot": -24, "r_arm": 70, "r_elbow": 128, "r_wide": 24, "l_arm": 92, "l_elbow": 66, "l_wide": -4}],
-		[1.0, {"y": 1.03, "pitch": 4, "back": 8, "head": 14, "l_hip": -20, "l_knee": 4, "l_foot": -40, "l_toes": 22, "r_hip": 74, "r_knee": 86, "r_foot": 0, "r_arm": 176, "r_elbow": 4, "r_wide": 4, "l_arm": 146, "l_elbow": 26, "l_wide": 2, "effort": 0.9}]],
+		[1.0, {"y": 1.03, "pitch": 4, "back": 8, "head": 14, "l_hip": -20, "l_knee": 4, "l_foot": -40, "l_toes": 22, "r_hip": 74, "r_knee": 86, "r_foot": 0, "r_arm": 161, "r_elbow": 31, "r_wide": -11, "l_arm": 84, "l_elbow": 91, "l_wide": -7, "l_roll": -35, "effort": 0.9}]],
 	&"pv_swing": [
-		[0.0, {"pitch": 4, "back": 20, "head": 8, "l_hip": -34, "l_knee": 10, "l_foot": -36, "r_hip": 50, "r_knee": 70, "r_foot": -14, "r_arm": 178, "r_elbow": 2, "r_wide": 4, "l_arm": 146, "l_elbow": 34, "l_wide": 2, "l_grip": 1, "r_grip": 1, "effort": 0.9}],
-		[0.25, {"back": -10, "head": 0, "l_hip": 54, "l_knee": 6, "r_hip": 74, "r_knee": 74, "r_arm": 152, "l_arm": 126, "l_elbow": 20}],
-		[0.5, {"back": -46, "head": -6, "l_hip": 128, "l_knee": 52, "r_hip": 128, "r_knee": 70, "r_arm": 96, "l_arm": 70, "l_elbow": 18, "r_elbow": 4}],
-		[0.75, {"back": -20, "l_hip": 88, "l_knee": 14, "r_hip": 88, "r_knee": 18, "r_arm": 44, "l_arm": 24, "r_elbow": 26, "l_elbow": 70, "l_foot": -30, "r_foot": -30}],
-		[1.0, {"back": 6, "l_hip": 0, "l_knee": 2, "r_hip": 0, "r_knee": 2, "l_foot": -40, "r_foot": -40, "r_arm": 14, "l_arm": 20, "r_elbow": 20, "l_elbow": 120, "l_wide": 14, "r_wide": 8}]],
+		[0.0, {"pitch": 4, "back": 20, "head": 8, "l_hip": -34, "l_knee": 10, "l_foot": -36, "r_hip": 50, "r_knee": 70, "r_foot": -14, "r_arm": 177, "r_elbow": 2, "r_wide": -9, "r_roll": 13, "l_arm": 91, "l_elbow": 101, "l_wide": -6, "l_roll": -39, "l_grip": 1, "r_grip": 1, "effort": 0.9}],
+		[0.25, {"back": -10, "head": 0, "l_hip": 54, "l_knee": 6, "r_hip": 74, "r_knee": 74, "r_arm": 152, "l_arm": 104, "l_elbow": 64, "l_roll": -20}],
+		[0.5, {"back": -46, "head": -6, "l_hip": 128, "l_knee": 52, "r_hip": 128, "r_knee": 70, "r_arm": 96, "l_arm": 62, "l_elbow": 40, "l_roll": 0, "r_roll": 0, "r_wide": 4, "r_elbow": 4}],
+		[0.75, {"back": -20, "l_hip": 88, "l_knee": 14, "r_hip": 88, "r_knee": 18, "r_arm": 44, "l_arm": 24, "r_elbow": 26, "l_elbow": 70, "l_grip": 0.9, "l_foot": -30, "r_foot": -30}],
+		[1.0, {"back": 6, "l_hip": 0, "l_knee": 2, "r_hip": 0, "r_knee": 2, "l_foot": -40, "r_foot": -40, "r_arm": 14, "l_arm": 20, "r_elbow": 20, "l_elbow": 100, "l_wide": 30, "l_grip": 0.2, "r_wide": 8}]],
 	&"pv_clear": [
 		[0.0, {"back": -4, "l_hip": 14, "r_hip": 14, "l_knee": 4, "r_knee": 4, "l_foot": -36, "r_foot": -36, "r_arm": 16, "r_elbow": 14, "l_arm": 30, "l_elbow": 90, "effort": 0.8, "r_grip": 1, "l_grip": 0.4}],
 		[0.4, {"back": -38, "head": 8, "l_hip": 92, "r_hip": 92, "l_knee": 6, "r_knee": 6, "r_arm": 60, "l_arm": 66, "r_elbow": 20, "l_elbow": 40, "r_grip": 0.2, "l_grip": 0.2}],

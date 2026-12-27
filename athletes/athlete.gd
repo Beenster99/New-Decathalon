@@ -1,29 +1,25 @@
 class_name Athlete
 extends Node3D
-## One athlete: a model from athletes/models, its colours, and every move. The origin is on the ground between the feet and the
-## figure faces -Z. Whoever runs the event places and turns the figure; pose() only shapes the body.
+## One athlete: a jointed figure in flat colour and ink, drawn by AthleteFigure, and every move. The origin is on the ground between
+## the feet and the figure faces -Z. Whoever runs the event places and turns the figure; pose() only shapes the body.
 
-const MODELS := "res://athletes/models/%s.glb"
-const LOOK := "res://athletes/look/"
 const BLEND_S := 0.14           ## how long one move takes to melt into the next
 
 const RUNS := [&"run", &"tired_run", &"pv_run", &"javelin_run", &"javelin_draw"]
 const OVER_RUN := [&"dip", &"stumble"]
+const HEIGHT_M := {"m": 1.83, "f": 1.74}
+const SHADOW := Color(0.114, 0.141, 0.2, 0.22)
 
 var look := {}
 var rig: AthleteRig
-var body: MeshInstance3D
-var _model: Node3D
-var _model_name := ""
+var figure: AthleteFigure
 var _picture: Flat
-var _has_tail := false
-var _materials := {}
+var _shadow: Flat
 var _move := &""
 var _phase := 0.0
 var _from_phase := 0.0
 var _run_at := 0.0
-var _was: Array[Quaternion] = []
-var _was_hips := Vector3()
+var _was := PackedFloat32Array()
 var _changed_ms := -100000
 var _angles := AthleteRig.empty()
 
@@ -37,45 +33,26 @@ static func has_move(move: StringName) -> bool:
 	return AthleteMoves.has(move)
 
 
-## Takes a row of rivals.json as it is, or any part of one: {id or model, skin, hair_color, eyes, kit, trim, third, shorts_color, shoes,
-## pattern, country, name, number}. Colours may be "#rrggbb" or Color. Missing keys keep a sensible value; unknown ones are ignored.
+## Takes a row of rivals.json as it is, or any part of one: {id, figure, height_m, muscle, weight, skin, hair, hair_color, eyes, face, kit, trim,
+## third, shorts_color, shoes, pattern, top, shorts, country, name, number}. Colours may be "#rrggbb" or Color. Missing keys keep a sensible
+## value, a missing kit takes the country's colours, and unknown keys are ignored.
 func set_look(new_look: Dictionary) -> void:
 	look = new_look.duplicate()
 	if not look.has("kit"):      # a player runs in the colours of the nation they picked
 		look.merge(Flags.colours(str(look.get("country", ""))), true)
-	var wanted: String = look.get("model", "")
-	if wanted == "" and int(look.get("id", 0)) > 100:
-		wanted = "rival_%d" % int(look.id)
-	if wanted == "" or not ResourceLoader.exists(MODELS % wanted):
-		wanted = "player_f" if look.get("figure", "m") == "f" else "player_m"
-	if wanted != _model_name:
-		_load_model(wanted)
+	var sex := "f" if look.get("figure", "m") == "f" or look.get("model", "") == "player_f" else "m"
+	look.figure = sex
+	if not look.has("hair"):
+		look.hair = "ponytail" if sex == "f" else "short"
+	if not look.has("top"):
+		look.top = "racer" if sex == "f" else "singlet"
+	rig = AthleteRig.new(sex, float(look.get("height_m", HEIGHT_M[sex])), 1.0 + 0.14 * (float(look.get("muscle", 0.72)) - 0.72))
 	rig.set_style(int(look.get("id", 0)))
-	_has_tail = look.get("hair", "") in ["braids", "tied", "plait", "ponytail"] or _model_name == "player_f"
-	_dress()
-
-
-func _load_model(model_name: String) -> void:
-	if _model != null:
-		_model.free()
-	_model_name = model_name
-	_model = load(MODELS % model_name).instantiate()
-	add_child(_model)
+	figure = AthleteFigure.new(look, _palette(), rig)
+	_print()
 	if _picture == null:
+		_shadow = Flat.of(self, _paint_shadow, -3)
 		_picture = Flat.of(self, _paint)
-	var skeleton: Skeleton3D = _model.find_children("*", "Skeleton3D", true, false)[0]
-	body = _model.find_children("*", "MeshInstance3D", true, false)[0]
-	rig = AthleteRig.new(skeleton)
-	_materials.clear()
-	for i in body.mesh.get_surface_count():
-		var part: String = body.mesh.surface_get_material(i).resource_name
-		var material := ShaderMaterial.new()
-		material.shader = load(LOOK + part + ".gdshader")
-		material.set_shader_parameter("grain", load(LOOK + "grain.png"))
-		_materials[part] = material
-		body.set_surface_override_material(i, material)
-	_materials.skin.set_shader_parameter("grain_normal", load(LOOK + "grain_normal.png"))
-	_materials.skin.set_shader_parameter("face_map", load(LOOK + "face_map.png"))
 	_move = &""
 	pose(&"stand", 0.0, 0.0)
 
@@ -84,39 +61,40 @@ static func _color(value: Variant, otherwise: Color) -> Color:
 	return value if value is Color else (Color.html(value) if value is String and Color.html_is_valid(value) else otherwise)
 
 
-## Skin colours are picked as they look in a photograph. What the light falls on is deeper and warmer than that, most of all in fair skin.
-static func _tone(skin: Color) -> Color:
-	var light := skin.get_luminance()
-	return Color.from_hsv(skin.h, minf(skin.s * lerpf(1.0, 1.6, light), 1.0), skin.v * lerpf(1.12, 0.78, smoothstep(0.0, 0.65, light)))
-
-
-func _dress() -> void:
+## In the order that look/figure.gdshader lists.
+func _palette() -> Array:
 	var kit := _color(look.get("kit"), Color(0.93, 0.3, 0.12))
 	var trim := _color(look.get("trim"), Color(0.97, 0.97, 0.95))
-	var hair := _color(look.get("hair_color"), Color(0.075, 0.05, 0.035))
-	_put("skin", {"skin": _tone(_color(look.get("skin"), Color("b9835c"))), "hair": hair, "scalp_hair": float(look.get("scalp", 0.85)),
-		"stubble": float(look.get("stubble", 0.0)), "brow": float(look.get("brow", 1.0)), "freckles": float(look.get("freckles", 0.0))})
-	_put("kit", {"kit": kit, "trim": trim, "third": _color(look.get("third"), trim), "shorts": _color(look.get("shorts_color"), kit.darkened(0.55)),
-		"shoe": _color(look.get("shoes"), Color(0.86, 0.95, 0.2)), "shoe_trim": _color(look.get("shoe_trim"), Color(0.06, 0.06, 0.08)),
-		"pattern": int(look.get("pattern", 0))})
-	# The letters take whichever of the kit's colours stands out most.
 	var third := _color(look.get("third"), trim)
+	var skin := _color(look.get("skin"), Color("b9835c"))
+	skin = skin.lerp(Color("8a5638"), clampf(0.62 - skin.get_luminance() * 2.4, 0.0, 0.42))      # lines and faces must show on the darkest skin
+	var hair := _color(look.get("hair_color"), Color(0.13, 0.09, 0.07))
+	hair = hair.lerp(Color("3a3340"), clampf(0.3 - hair.get_luminance() * 2.0, 0.0, 0.3))      # never as dark as the ink round it
+	var lips := skin.lerp(Color("a8323a"), 0.34)
+	return [FlatStyle.INK, skin, kit, trim, third, _color(look.get("shorts_color"), kit.darkened(0.3)), _color(look.get("shoes"), Color("d5f03c")), _color(look.get("shoe_trim"), Color(0.12, 0.13, 0.2)),
+		hair, trim if absf(trim.get_luminance() - hair.get_luminance()) > 0.2 else kit, Color(0.98, 0.97, 0.94), _color(look.get("eyes"), Color(0.2, 0.1, 0.05)).darkened(0.35), lips,
+		skin.lerp(hair, 0.16 + 0.24 * float(look.get("stubble", 0.0))), Color("5c1f2a"), skin.lerp(hair, 0.62)]
+
+
+## Country, flag, name and number, on the vest and the shorts.
+func _print() -> void:
+	var kit := _color(look.get("kit"), Color(0.93, 0.3, 0.12))
+	var trim := _color(look.get("trim"), Color(0.97, 0.97, 0.95))
+	# The letters take whichever of the kit's colours stands out most.
 	var ink := Color.WHITE if kit.get_luminance() < 0.36 else Color(0.06, 0.06, 0.08)
-	for choice: Color in [third, trim]:
+	for choice: Color in [_color(look.get("third"), trim), trim]:
 		if absf(choice.get_luminance() - kit.get_luminance()) > 0.38:
 			ink = choice
-	var short_top: bool = body.mesh.get_meta("short_top", false)
-	_put("kit", {"front_at": Vector4(0.0, 3.62, 1.2, 0.6) if short_top else Vector4(0.0, 3.42, 1.5, 0.75)})
-	var kit_material: ShaderMaterial = _materials.kit
-	AthletePrint.of(look, ink, func(made: Texture2D) -> void: kit_material.set_shader_parameter("print_map", made))
-	_put("eyes", {"iris": _color(look.get("eyes"), Color(0.2, 0.1, 0.05)), "hair": hair})
-	_put("hair", {"hair": hair, "band": trim, "curl": float(look.get("curl", 0.0))})
-
-
-func _put(part: String, values: Dictionary) -> void:
-	if _materials.has(part):
-		for key: String in values:
-			_materials[part].set_shader_parameter(key, values[key])
+	var material := figure.material
+	var flag := Flags.of(str(look.get("country", "")))
+	AthletePrint.of(look, ink, func(made: Texture2D) -> void:
+		material.set_shader_parameter("print_map", made)
+		if flag != null:
+			material.set_shader_parameter("flag_map", flag)
+			material.set_shader_parameter("flag_wide", float(flag.get_width()) / flag.get_height())
+		else:
+			material.set_shader_parameter("flag_wide", 0.0001)
+		material.set_shader_parameter("has_print", 1.0))
 
 
 ## Shapes the body. progress drives the movement: metres covered for runs, 0 to 1 for most other moves. speed is metres a second.
@@ -129,8 +107,9 @@ func pose(move: StringName, progress: float, speed: float) -> void:
 	var now := Time.get_ticks_msec()
 	if move != _move:
 		if _move != &"":
-			_was = rig.rotations.duplicate()
-			_was_hips = rig.hips_place
+			_was = rig.angles.duplicate()
+			_was[AthleteRig.HIP_Y] = rig.hips_place.y / rig.stand_height
+			_was[AthleteRig.GROUND] = 0.0
 			_changed_ms = now
 		if move in RUNS:
 			_run_at = progress
@@ -152,17 +131,19 @@ func pose(move: StringName, progress: float, speed: float) -> void:
 			_angles[AthleteRig.ROLL] += 1.6 * sin(t * 0.43)
 			_angles[AthleteRig.SIDE] -= 1.8 * sin(t * 0.43)
 			_angles[AthleteRig.LOOK] += 14.0 * sin(t * 0.31) * sin(t * 0.17)
+	var fast := speed if move in RUNS or move in OVER_RUN else 0.0
+	_angles[AthleteRig.TAIL_LAG] = clampf(fast * 0.11, 0.0, 1.15) + 0.14 * sin(TAU * _phase * 2.0) * clampf(fast / 6.0, 0.0, 1.0)
+	_angles[AthleteRig.TAIL_SWING] = 0.2 * sin(TAU * _phase) * clampf(fast / 6.0, 0.0, 1.0)
 	rig.solve(_angles)
 	var share := (now - _changed_ms) / 1000.0 / BLEND_S
 	if share < 1.0:
+		var mixed := rig.angles.duplicate()
+		mixed[AthleteRig.HIP_Y] = rig.hips_place.y / rig.stand_height
+		mixed[AthleteRig.GROUND] = 0.0
 		var t := smoothstep(0.0, 1.0, share)
-		for i in _was.size():
-			rig.rotations[i] = _was[i].slerp(rig.rotations[i], t)
-		rig.hips_place = _was_hips.lerp(rig.hips_place, t)
-	rig.show(_angles[AthleteRig.L_GRIP], _angles[AthleteRig.R_GRIP])
-	if _has_tail:
-		rig.hang_tail(speed if move in RUNS or move in OVER_RUN else 0.0, _phase)
-	_show_face(now)
+		for i in mixed.size():
+			mixed[i] = lerpf(_was[i], mixed[i], t)
+		rig.solve(mixed)
 
 
 ## Finishes any melting between moves at once, for tests and stills.
@@ -183,7 +164,7 @@ func _run(progress: float, speed: float, move: StringName) -> void:
 	_fill_run(speed, lean, 1.0 if move == &"tired_run" else 0.0)
 	match move:
 		&"pv_run":       # right hand by the hip, left hand in front of the ribs, both on the pole
-			_put_angles({"r_arm": -26, "r_wide": 20, "r_roll": 0, "r_elbow": 86, "r_palm": 30, "l_arm": 40, "l_wide": -16, "l_roll": -10, "l_elbow": 96, "l_palm": 40, "l_grip": 1, "r_grip": 1})
+			_put_angles({"r_arm": -27, "r_wide": 14, "r_roll": 1, "r_elbow": 72, "r_palm": 30, "l_arm": 53, "l_wide": -22, "l_roll": 24, "l_elbow": 14, "l_palm": 40, "l_grip": 1, "r_grip": 1})
 			_angles[AthleteRig.TWIST] *= 0.35
 		&"javelin_run":  # the hand above the shoulder, palm up
 			_put_angles({"r_arm": 92, "r_wide": 34, "r_roll": 52, "r_elbow": 112, "r_palm": 60, "r_wrist": 0, "r_grip": 0.9})
@@ -224,37 +205,52 @@ func _mix_angles(values: Dictionary, share: float) -> void:
 		_angles[i] = lerpf(_angles[i], values[key], share)
 
 
-func _show_face(now: int) -> void:
-	body.set_blend_shape_value(0, _angles[AthleteRig.EFFORT])
-	body.set_blend_shape_value(1, _angles[AthleteRig.JOY])
-	var beat := (now + get_instance_id() % 3000) % 3700
-	body.set_blend_shape_value(2, clampf(1.0 - absf(beat - 90.0) / 90.0, 0.12, 1.0) * (1.0 - 0.5 * _angles[AthleteRig.EFFORT]))
+## The body's shape as transforms, for a replay to keep and blend. Only the origins carry anything.
+func shape() -> Array:
+	var held := rig.angles.duplicate()
+	held[AthleteRig.HIP_Y] = rig.hips_place.y / rig.stand_height
+	held[AthleteRig.GROUND] = 0.0
+	while held.size() % 3 != 0:
+		held.append(0.0)
+	var out := []
+	for i in range(0, held.size(), 3):      # small numbers, because Replay takes a jump of 3 for a move to another place
+		out.append(Transform3D(Basis(), Vector3(held[i], held[i + 1], held[i + 2]) * 0.004))
+	return out
+
+
+func show_shape(kept: Array) -> void:
+	var held := PackedFloat32Array()
+	for part: Transform3D in kept:
+		held.append_array([part.origin.x / 0.004, part.origin.y / 0.004, part.origin.z / 0.004])
+	held.resize(AthleteRig.COUNT)
+	rig.solve(held)
 
 
 ## Where the "l" or "r" hand grips, in the world, after the last pose. y runs along what is held, towards the thumb.
 func hand(side: StringName) -> Transform3D:
-	return rig.skeleton.global_transform * rig.grip(0 if side == &"l" else 1)
+	return global_transform * rig.grip(0 if side == &"l" else 1)
 
 
 func hand_position(side: StringName) -> Vector3:
 	return hand(side).origin
 
 
-## A stand-in until the drawn parts are here: bare limbs, sorted by how far away they are.
 func _paint(on: Flat) -> void:
-	var skin := _color(look.get("skin"), Color("b9835c"))
-	var kit := _color(look.get("kit"), FlatStyle.CORAL)
-	var shorts := _color(look.get("shorts_color"), kit.darkened(0.4))
-	var parts := []
-	for s: String in ["_l", "_r"]:
-		parts += [["arm" + s, "forearm" + s, 0.1, skin], ["forearm" + s, "hand" + s, 0.085, skin], ["thigh" + s, "shin" + s, 0.17, shorts],
-			["shin" + s, "foot" + s, 0.12, skin], ["foot" + s, "toes" + s, 0.1, FlatStyle.LINE]]
-	parts += [["hips", "neck", 0.3, kit], ["head", "head", 0.24, skin]]
-	parts.sort_custom(func(a: Array, b: Array) -> bool: return on.depth(rig.place(a[0]) + rig.place(a[1])) > on.depth(rig.place(b[0]) + rig.place(b[1])))
-	for part: Array in parts:
-		var a := on.at(rig.place(part[0]))
-		var b := on.at(rig.place(part[1]) + (Vector3(0, 0.1, 0) if part[0] == "head" else Vector3()))
-		for coat: Array in [[on.px(part[2] + FlatStyle.CONTOUR_M * 2.0), FlatStyle.INK], [on.px(part[2]), part[3]]]:
-			on.draw_circle(a, coat[0] / 2.0, coat[1])
-			on.draw_circle(b, coat[0] / 2.0, coat[1])
-			on.draw_line(a, b, coat[1], coat[0])
+	var spot := on.at(rig.hips_place)
+	var room := on.px(2.6)
+	if spot.x < -room or spot.x > on.get_viewport_rect().size.x + room:
+		return
+	var beat := (Time.get_ticks_msec() + get_instance_id() % 3000) % 3700
+	var effort := rig.angles[AthleteRig.EFFORT]
+	var joy := rig.angles[AthleteRig.JOY]
+	figure.draw(on, rig, joy - 0.35 * effort, clampf(maxf(effort - 0.15, joy * 0.75), 0.0, 1.0), clampf(1.0 - absf(beat - 90.0) / 90.0, 0.0, 1.0))
+
+
+## A soft-edged patch would be a gradient, so the shadow is one flat oval that shrinks as the body rises.
+func _paint_shadow(on: Flat) -> void:
+	var middle := global_transform * rig.hips_place
+	var up := clampf(1.0 - (middle.y - 0.6) / 4.5, 0.25, 1.0)
+	var spot := on.at(global_transform.affine_inverse() * Vector3(middle.x, 0.0, middle.z))
+	on.draw_set_transform(spot, 0.0, Vector2(1.0, 0.2))
+	on.draw_circle(Vector2.ZERO, on.px(0.42) * up, SHADOW)
+	on.draw_set_transform(Vector2.ZERO)

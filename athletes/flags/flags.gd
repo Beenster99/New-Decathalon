@@ -7,6 +7,7 @@ extends RefCounted
 const FILE := "res://athletes/nations.json"
 
 static var _nations := {}           ## code -> row, in order of name
+static var _loaded := {}            ## kept, or a flag drawn from a local variable would be gone before the frame is
 
 
 static func _all() -> Dictionary:
@@ -23,7 +24,11 @@ static func codes() -> Array:
 
 ## The flag, or null for an unknown code.
 static func of(code: String) -> Texture2D:
-	return load("res://athletes/flags/%s.png" % code) if _all().has(code) else null
+	if not _all().has(code):
+		return null
+	if not _loaded.has(code):
+		_loaded[code] = load("res://athletes/flags/%s.png" % code)
+	return _loaded[code]
 
 
 ## "Kenya" for KEN. An unknown code comes back as it is.
