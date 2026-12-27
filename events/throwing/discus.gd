@@ -191,28 +191,28 @@ func _pose(who: Thrower) -> void:
 		&"ready":
 			figure.position = Vector3(0, 0, 0.7)
 			figure.rotation.y = PI
-			ThrowPose.apply(figure, &"discus_ready", fmod(who.t / 1.8, 1.0), 0.0)
+			figure.pose(&"discus_ready", fmod(who.t / 1.8, 1.0), 0.0)
 		&"build":
 			var made := turns(who.t)
 			figure.rotation.y = PI + made * TAU
 			figure.position = Vector3(0.12 * sin(made * TAU), 0, lerpf(0.7, -0.5, smoothstep(0.3, 1.25, made)))
 			if made < 1.15:
-				ThrowPose.apply(figure, &"discus_spin", made, 0.0)
+				figure.pose(&"discus_spin", made, 0.0)
 			else:
-				ThrowPose.apply(figure, &"discus_throw", (made - 1.15) / 0.35 * 0.5, 0.0)
+				figure.pose(&"discus_throw", (made - 1.15) / 0.35 * 0.5, 0.0)
 		&"flight":
 			figure.rotation.y = PI + 1.5 * TAU + deg_to_rad(-float(who.throw[2])) + 2.2 * (1.0 - exp(-who.t * 3.0))
 			figure.position = Vector3(0, 0, -0.5)
-			ThrowPose.apply(figure, &"discus_throw", 0.5 + 0.5 * smoothstep(0.0, 0.9, who.t), 0.0)
+			figure.pose(&"discus_throw", 0.5 + 0.5 * smoothstep(0.0, 0.9, who.t), 0.0)
 		&"down":
-			ThrowPose.apply(figure, &"slump" if who.last.get("status") == FOUL else &"cheer", clampf(who.t / 1.2, 0.0, 1.0), 0.0)
+			figure.pose(&"slump" if who.last.get("status") == FOUL else &"cheer", clampf(who.t / 1.2, 0.0, 1.0), 0.0)
 		_:
-			ThrowPose.apply(figure, &"stand", 0.0, 0.0)
+			figure.pose(&"stand", 0.0, 0.0)
 
 
 func _held(who: Thrower) -> Transform3D:
 	var tilt := deg_to_rad(maxf(who.lift, 0.0) * 0.6)
-	return Transform3D(Basis(Vector3.UP, who.figure.rotation.y) * Basis(Vector3.BACK, tilt), to_local(ThrowPose.hand(who.figure, &"r").origin))
+	return Transform3D(Basis(Vector3.UP, who.figure.rotation.y) * Basis(Vector3.BACK, tilt), to_local(who.figure.hand(&"r").origin))
 
 
 func _flying(who: Thrower, t: float) -> Transform3D:

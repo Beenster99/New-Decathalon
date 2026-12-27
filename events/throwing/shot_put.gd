@@ -98,26 +98,26 @@ func _pose(who: Thrower) -> void:
 		&"ready", &"build":
 			figure.position = Vector3(0, 0, 0.72)
 			figure.rotation.y = PI
-			ThrowPose.apply(figure, &"shot_ready", who.power * (0.85 + 0.15 * sin(who.t * 9.0)) if who.phase == &"build" else 0.0, 0.0)
+			figure.pose(&"shot_ready", who.power * (0.85 + 0.15 * sin(who.t * 9.0)) if who.phase == &"build" else 0.0, 0.0)
 		&"go":
 			var share := clampf(who.t / BEST_AT_S, 0.0, 1.0)
 			var glide := smoothstep(0.0, 0.62, share)
 			figure.position = Vector3(0, 0, lerpf(0.72, -0.5, glide))
 			figure.rotation.y = PI + PI * 0.4 * glide + PI * 0.6 * smoothstep(0.55, 1.0, share)
 			if share < 0.6:
-				ThrowPose.apply(figure, &"shot_glide", share / 0.6, 0.0)
+				figure.pose(&"shot_glide", share / 0.6, 0.0)
 			else:
-				ThrowPose.apply(figure, &"shot_put", (share - 0.6) / 0.4 * 0.5, 0.0)
+				figure.pose(&"shot_put", (share - 0.6) / 0.4 * 0.5, 0.0)
 			if who.t > BEST_AT_S:                                    # teetering over the board
 				figure.position.z = -0.5 - (who.t - BEST_AT_S) * 0.9
 		&"flight":
 			figure.rotation.y = TAU + 0.5 * smoothstep(0.0, 0.5, who.t)
 			figure.position = Vector3(0, 0, -0.5)
-			ThrowPose.apply(figure, &"shot_put", 0.5 + 0.5 * smoothstep(0.0, 0.7, who.t), 0.0)
+			figure.pose(&"shot_put", 0.5 + 0.5 * smoothstep(0.0, 0.7, who.t), 0.0)
 		&"down":
-			ThrowPose.apply(figure, &"slump" if who.last.get("status") == FOUL else &"cheer", clampf(who.t / 1.2, 0.0, 1.0), 0.0)
+			figure.pose(&"slump" if who.last.get("status") == FOUL else &"cheer", clampf(who.t / 1.2, 0.0, 1.0), 0.0)
 		_:
-			ThrowPose.apply(figure, &"stand", 0.0, 0.0)
+			figure.pose(&"stand", 0.0, 0.0)
 
 
 func _start_view(who: Thrower) -> Dictionary:
