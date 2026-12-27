@@ -14,7 +14,7 @@ const TRUST_S := 0.35           ## how far ahead a remote runner is drawn from t
 
 var length_m := 100.0
 var top_speed := RunDrive.TOP_SPEED
-var best_rate := RunDrive.BEST_RATE
+var best_rate := 8.0            ## steps a second for full speed: brisk, but in reach of ordinary fingers on LB and RB
 var time_limit_s := 30.0        ## on the race clock: anyone still running then did not finish
 var clock_rate := 1.0           ## race seconds for each second of play
 var chute := true               ## start on the straight, however far back that is
@@ -23,10 +23,10 @@ var uses_energy := false
 var steady_speed := 0.0         ## the speed that just empties the store over this distance
 var drain_power := 3.0
 var tired_speed := 0.6          ## the share of top speed left with nothing in the store
-var auto_rate := 7.5            ## autoplay's steps a second
+var auto_rate := 7.05           ## autoplay's steps a second
 var most_width := 24.0         ## as far as the picture widens to keep the leader on it
 var middle_m := TrackPlan.LANES * TrackPlan.LANE_WIDTH / 2.0   ## this far out from the inside edge is the middle of the picture
-var how_to := "Tap Left and Right in turn. An even rhythm is a fast one"
+var how_to := "Tap {step_left} and {step_right} in turn. An even rhythm is a fast one"
 
 var _runners := {}              # entrant id -> RaceRunner
 var _running_order: Array[RaceRunner] = []

@@ -1,14 +1,16 @@
 class_name RunDrive
 extends RefCounted
-## How tapping becomes running. Two keys in turn make steps; quick and even steps make speed. Shared by every event with
+## How tapping becomes running. Two buttons in turn, LB and RB on a pad, make steps; quick and even steps make speed. Shared by every event with
 ## a run-up. Tapping faster than BEST_RATE gains nothing, so rhythm matters as much as fast fingers.
 
-const BEST_RATE := 8.5          ## steps a second that give full drive
+const BEST_RATE := 8.5          ## steps a second that give full drive in a short run-up; races ask for a little less
 const TOP_SPEED := 11.7         ## metres a second at full drive
 const BUILD_S := 1.25           ## how slowly speed follows drive
 const COAST_S := 2.2
 const FORGET_S := 0.3           ## no step for this long and the drive fades; longer where fewer steps are asked for
 const STUMBLE := 0.75           ## the drive left after the same foot twice
+const WOBBLE := 0.12            ## steps this much early or late still count as even; no two hands are alike
+const TOGETHER_S := 0.035       ## both buttons at once are one step, not two
 const LIGHT_TAPPING := 0.65     ## the option for easier hands: full drive for this share of the taps
 
 var speed := 0.0
@@ -41,6 +43,9 @@ func step(foot: StringName, at_s: float) -> void:
 		_last_at = at_s
 		return
 	var gap := at_s - _last_at
+	if gap < TOGETHER_S:
+		_last_foot = foot
+		return
 	_last_foot = foot
 	_last_at = at_s
 	if gap > 1.0:
@@ -48,7 +53,7 @@ func step(foot: StringName, at_s: float) -> void:
 		_gap = 0.0
 		return
 	if _gap > 0.0:
-		var unevenness := clampf(absf(gap - _gap) / _gap, 0.0, 1.0)
+		var unevenness := clampf((absf(gap - _gap) / _gap - WOBBLE) / (1.0 - WOBBLE), 0.0, 1.0)
 		evenness = lerpf(evenness, 1.0 - unevenness, 0.25)
 	_gap = gap if _gap == 0.0 else lerpf(_gap, gap, 0.35)
 	var wanted := pow(clampf(1.0 / maxf(_gap, 0.001) / best_rate, 0.0, 1.0), kindness) * (0.8 + 0.2 * evenness)

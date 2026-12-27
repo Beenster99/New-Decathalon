@@ -20,10 +20,10 @@ var _clumsy := {}               # rival id -> hurdles they will hit, one bit eac
 func _init() -> void:
 	length_m = 110.0
 	top_speed = 9.75
-	best_rate = 7.5
+	best_rate = 7.0
 	time_limit_s = 40.0
-	auto_rate = 6.6
-	how_to = "Tap Left and Right to run. Press Action on the bright strip to clear each hurdle"
+	auto_rate = 6.15
+	how_to = "Tap {step_left} and {step_right} to run. Press {action} on the bright strip to clear each hurdle"
 
 
 func event_id() -> String:

@@ -310,7 +310,7 @@ func view() -> Dictionary:
 
 
 func hud() -> Dictionary:
-	return {"title": "Replay", "hint": "Press the action key to go on"}
+	return {"title": "Replay", "hint": "Press {action} to go on"}
 
 
 # --- Small things ---

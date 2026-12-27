@@ -22,7 +22,7 @@ var _ahead := {}                # entrant id -> metres in front of the inside of
 func _init() -> void:
 	length_m = 1500.0
 	top_speed = 7.3
-	best_rate = 4.2
+	best_rate = 3.2
 	time_limit_s = 480.0
 	clock_rate = 2.0
 	chute = false
@@ -31,9 +31,9 @@ func _init() -> void:
 	steady_speed = 6.05
 	drain_power = 4.0
 	tired_speed = 0.5
-	auto_rate = 2.8
+	auto_rate = 2.13
 	middle_m = 4.0
-	how_to = "Tap a steady pace and stay close behind someone. Press Action once for your final kick"
+	how_to = "Tap {step_left} and {step_right} calmly and stay close behind someone. Press {action} once for your final kick"
 
 
 func event_id() -> String:
@@ -133,7 +133,7 @@ func _more_hud(runner: RaceRunner, told: Dictionary) -> void:
 	told.laps = laps
 	told.kick_ready = runner.kick_at == INF
 	if runner.kick_at == INF and left < 260.0:
-		told.hint = "Press Action to kick"
+		told.hint = "Press {action} to kick"
 	elif runner.sheltered and not told.has("hint"):
 		told.hint = "Sheltered: saving energy"
 
