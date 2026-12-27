@@ -140,12 +140,12 @@ func advance(delta: float) -> void:
 			if j.kind == "local":
 				_next(j)
 	for j: Jumper in jumpers.values():
-		if j.kind == "remote":
-			_advance_remote(j, delta)
-		elif j.kind == "local":
+		if j.kind == "local":
 			_advance_jumper(j, delta)
 	if shown != null and shown.kind == "rival":
 		_advance_jumper(shown, delta)
+	elif shown != null and shown.kind == "remote" and shown.phase in [Jumper.Phase.AIR, Jumper.Phase.DOWN] and not shown.flight.is_empty():
+		remote_flight(shown, _flight_time(shown, clock_s))
 	_keep_watching()
 	if shown != null:
 		_place(shown)
@@ -207,7 +207,7 @@ func _advance_jumper(j: Jumper, delta: float) -> void:
 				choose(j, &"action")
 		Jumper.Phase.READY:
 			if here > START_LIMIT_S:
-				end_attempt(j, 0.0, FOUL, "time", "Out of time", "Start your run within %d seconds" % int(START_LIMIT_S))
+				end_attempt(j, j.height, FOUL, "time", "Out of time", "Start your run within %d seconds" % int(START_LIMIT_S))
 		Jumper.Phase.RUN:
 			if j.kind == "rival":
 				_advance_rival_run(j, delta)
@@ -217,10 +217,9 @@ func _advance_jumper(j: Jumper, delta: float) -> void:
 			if j.phase != Jumper.Phase.RUN:
 				return
 			if too_late(j):
-				j.ran_through = true
-				end_attempt(j, 0.0, FOUL, "no_jump", "No jump", "Press and hold the action key before the line")
+				missed_take_off(j)
 			elif here > RUN_LIMIT_S:
-				end_attempt(j, 0.0, FOUL, "time", "Out of time", "Keep running once you have started")
+				end_attempt(j, j.height, FOUL, "time", "Out of time", "Keep running once you have started")
 		Jumper.Phase.PLANT:
 			var t := _flight_time(j, clock_s)
 			if t >= hold_most():
@@ -241,6 +240,11 @@ func _advance_jumper(j: Jumper, delta: float) -> void:
 				j.enter(Jumper.Phase.REST, clock_s)
 				if j != focus or not _start_watching():
 					_next(j)
+
+
+func missed_take_off(j: Jumper) -> void:
+	j.ran_through = true
+	end_attempt(j, j.height, FOUL, "no_jump", "No jump", "Press and hold the action key before the line")
 
 
 ## For a mark along the way, such as the high jump's turn.
@@ -369,13 +373,24 @@ func _advance_rival_run(j: Jumper, delta: float) -> void:
 
 # --- Other computers ---
 
+## What launch() needs, rather than the flight itself: it is smaller, and the other computer works out the same jump.
 func entrant_state(entrant_id: int) -> Dictionary:
 	var j: Jumper = jumpers[entrant_id]
-	var out := {"p": j.phase, "n": j.attempt, "m": j.marks, "h": height_now(j)}
+	var out := {"p": int(j.phase)}
+	if height_now(j) > 0.0:
+		out.h = height_now(j)
 	if j.phase == Jumper.Phase.RUN or j.ran_through:
-		out.merge({"d": snappedf(j.drive.distance, 0.001), "v": snappedf(j.drive.speed, 0.01), "c": j.turn_d, "r": j.ran_through})
-	elif j.phase in [Jumper.Phase.PLANT, Jumper.Phase.AIR, Jumper.Phase.DOWN]:
-		out.merge({"f": j.flight, "t": snappedf(clock_s - j.plant_at, 0.001), "j": j.judged})
+		out.d = j.drive.distance
+		out.v = j.drive.speed
+	elif j.phase in [Jumper.Phase.PLANT, Jumper.Phase.AIR, Jumper.Phase.DOWN] and not j.flight.is_empty():
+		out.d = j.toe_d
+		out.v = j.plant_speed
+		out.o = j.hold
+		out.t = clock_s - j.plant_at
+		if j.second >= 0.0:
+			out.s = j.second
+	if out.has("d") and j.turn_d >= 0.0:
+		out.c = j.turn_d
 	return out
 
 
@@ -385,40 +400,41 @@ func apply_entrant_state(entrant_id: int, state: Dictionary, _at_s: float) -> vo
 		return
 	var phase := int(state.p)
 	if phase != j.phase:
-		if phase == Jumper.Phase.AIR and j == shown:
-			moment.emit(&"take_off", {"id": j.id})
-		if phase in [Jumper.Phase.READY, Jumper.Phase.CHOOSE]:
+		if phase < Jumper.Phase.PLANT:
 			j.reset_run(top_speed())
+			j.told = {}
 		j.enter(phase as Jumper.Phase, clock_s)
-	j.attempt = int(state.get("n", 0))
 	set_height_of(j, float(state.get("h", 0.0)))
-	if state.has("d"):
-		var there := float(state.d)
-		j.drive.distance = there if absf(there - j.drive.distance) > 1.5 else lerpf(j.drive.distance, there, 0.35)
-		j.drive.speed = float(state.v)
-		j.turn_d = float(state.get("c", -1.0))
-		j.ran_through = bool(state.get("r", false))
-	if state.has("f"):
-		var first := j.flight.is_empty()
-		j.flight = state.f
-		var started := clock_s - float(state.t)
-		if first or absf(started - j.plant_at) > 0.15:
-			j.plant_at = started
-	var lines: Array = state.get("m", [])
-	while j.marks.size() < lines.size():
-		var line: Dictionary = lines[j.marks.size()]
-		j.marks.append(line)
-		attempt_ended.emit(j.id, line)
-		_tell(j, line, "")
-	if phase == Jumper.Phase.OVER:
-		record(j.id, j.best(), OK if j.best() > 0.0 else FOUL)
+	j.turn_d = float(state.get("c", -1.0))
+	if state.has("t"):
+		j.toe_d = state.d
+		j.plant_speed = state.v
+		j.hold = state.o
+		j.second = float(state.get("s", -1.0))
+		j.plant_at = clock_s - float(state.t)
+		j.flight = launch(j)
+	elif state.has("d"):
+		j.drive.distance = state.d
+		j.drive.speed = state.v
+		j.ran_through = phase == Jumper.Phase.DOWN
 
 
-func _advance_remote(j: Jumper, delta: float) -> void:
-	if j.phase == Jumper.Phase.RUN or j.ran_through:
-		j.drive.distance += j.drive.speed * delta
-	elif j == shown and j.phase == Jumper.Phase.AIR and not j.flight.is_empty():
-		remote_flight(j, _flight_time(j, clock_s))
+## Also brings back a returning local player's own attempts.
+func apply_attempt(entrant_id: int, attempt: Dictionary) -> void:
+	var j: Jumper = jumpers.get(entrant_id)
+	if j == null:
+		return
+	j.marks.append({"mark": attempt.mark, "status": attempt.status, "attempt": j.marks.size() + 1})
+	if j.kind == "remote":
+		var good: bool = attempt.status == OK
+		j.told = {"title": Scoring.mark_text(event_id(), attempt.mark) if good else "Foul"}
+	elif j.phase in [Jumper.Phase.CHOOSE, Jumper.Phase.READY]:
+		_next(j)
+	attempt_applied(j)
+
+
+func attempt_applied(_j: Jumper) -> void:
+	pass
 
 
 ## Draw what follows from another computer's jump, such as a falling bar. Decide nothing.
@@ -567,9 +583,9 @@ func hold_text(_j: Jumper) -> String:
 
 
 ## A meter that fills over the last metres before a spot.
-static func spot_meter(id: String, run: float, spot: float, slack_before: float, slack_after: float, text: String) -> Dictionary:
-	var from := spot - 14.0
-	var span := 16.0
+static func spot_meter(id: String, run: float, spot: float, slack_before: float, slack_after: float, text: String, lead_in := 14.0) -> Dictionary:
+	var from := spot - lead_in
+	var span := lead_in * 1.15
 	return {"id": id, "value": clampf((run - from) / span, 0.0, 1.0), "good_from": (spot - slack_before - from) / span,
 		"good_to": (spot + slack_after - from) / span, "text": text}
 

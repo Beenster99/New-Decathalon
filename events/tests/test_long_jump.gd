@@ -112,31 +112,30 @@ func test_other_computer_sees_the_same_jump() -> String:
 	return mirror(LongJump)
 
 
-## Sends one player's states to a second copy of the event, twenty a second, and compares.
+## Sends one player's states and attempts to a second copy of the event, as net/event_link.gd does, and compares.
 static func mirror(script: GDScript) -> String:
 	var here := begin(script)
 	var there: JumpEvent = script.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(there)
 	there.setup([{"id": 2, "name": "B", "lane": 1, "kind": "local"}, {"id": 1, "name": "A", "lane": 1, "kind": "remote"}], {})
 	there.start_at(-0.7)
+	here.attempt_ended.connect(func(_id: int, attempt: Dictionary) -> void: there.apply_attempt(1, attempt))
 	var worst := 0.0
-	var step := 0
+	var biggest := 0
 	var a: Jumper = here.jumpers[1]
 	var b: Jumper = there.jumpers[1]
 	while here.results().is_empty() and here.clock_s < 900.0:
 		here.autoplay(1, 0.85)
 		here.advance(1.0 / 120.0)
 		there.advance(1.0 / 120.0)
-		if step % 6 == 0:
-			there.apply_entrant_state(1, bytes_to_var(var_to_bytes(here.entrant_state(1))), there.clock_s)
+		var state := here.entrant_state(1)
+		biggest = maxi(biggest, var_to_bytes(state).size())
+		there.apply_entrant_state(1, bytes_to_var(var_to_bytes(state)), there.clock_s)
 		there.shown = b
 		there._place(b)
-		if step % 6 == 0 and a.phase == b.phase and a.phase in [Jumper.Phase.RUN, Jumper.Phase.AIR]:
+		if a.phase in [Jumper.Phase.RUN, Jumper.Phase.AIR]:
 			worst = maxf(worst, a.pivot.position.distance_to(b.pivot.position))
-		step += 1
-	there.apply_entrant_state(1, here.entrant_state(1), there.clock_s)
 	var same: bool = there.jumpers[1].marks == here.jumpers[1].marks
-	var recorded: bool = there.results().size() == 1 and there.results()[0].mark == here.results()[0].mark
 	here.queue_free()
 	there.queue_free()
-	return "" if same and recorded and worst < 0.4 else "same marks %s, recorded %s, apart by %.2f m" % [same, recorded, worst]
+	return "" if same and worst < 0.02 and biggest < 200 else "same marks %s, apart by %.2f m, %d bytes" % [same, worst, biggest]

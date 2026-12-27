@@ -69,9 +69,9 @@ func landed(flight: Dictionary, s: float, last: Dictionary) -> Dictionary:
 
 
 func next_attempt(j: Jumper) -> bool:
-	if j.attempt >= ATTEMPTS:
+	if j.marks.size() >= ATTEMPTS:
 		return false
-	j.attempt += 1
+	j.attempt = j.marks.size() + 1
 	j.enter(Jumper.Phase.READY, clock_s)
 	_dent.visible = false
 	return true
@@ -89,6 +89,10 @@ func touch_down(j: Jumper) -> void:
 	else:
 		var shown_mark := Scoring.mark_text(event_id(), Scoring.rounded(event_id(), mark))
 		end_attempt(j, mark, OK, "", shown_mark, "Took off %d cm behind the line, at %d degrees" % [roundi(j.flight.z * 100.0), roundi(rad_to_deg(j.flight.a))])
+	_move_lines()
+
+
+func attempt_applied(_j: Jumper) -> void:
 	_move_lines()
 
 
