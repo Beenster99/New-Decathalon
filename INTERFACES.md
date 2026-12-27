@@ -73,6 +73,8 @@ Autoload order: Settings, Net, Audio.
 
 **Our own design.** Do not trace, copy or model anything on an older athletics game: not its screens, sprites, layouts or colours, and do not look at its screenshots for reference.
 
+**Nations and flags** are real; the person asked for that. Athletes, kits, stadium and sponsors stay invented. There is one shared set, owned by the athletes thread: `athletes/flags/<code>.png` with the three-letter code used in `rivals.json`, and `Flags.of(code)` and `Flags.name_of(code)` in `athletes/flags/flags.gd`. Kits, crowd, menus, tables and ceremonies all use it, and nobody draws a flag of their own. Colours, proportions and emblems must be right, from a source whose licence allows it, listed in `CREDITS.md`. A flag may wave and may have an ink edge, but is never cropped, mirrored or given other colours. Each player picks a nation too.
+
 **Athletes** are jointed figures made of drawn parts, posed by the same `Athlete.pose(move, progress, speed)`. The joints are worked out in 3D and drawn flat, so a turn in the discus circle shows by itself. `hand()` still gives a world place, and whatever is held is drawn by a `Flat` with a `layer_shift`.
 
 ## Events
