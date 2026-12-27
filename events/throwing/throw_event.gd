@@ -1,6 +1,6 @@
 class_name ThrowEvent
 extends SportEvent
-## What the shot put, discus and javelin share: three rounds, rivals, other players, flags, camera and screen texts.
+## What the shot put, discus and javelin share: three rounds, rivals, other players, flags, view and screen texts.
 ## Each player has the circle to themselves on their own screen. Between their own throws they watch one other athlete.
 ## This node stands in the middle of the circle or on the javelin line. Subclasses give the controls and the movement.
 
@@ -29,9 +29,12 @@ var _seed := 1
 var _difficulty := "normal"
 var _implement: Node3D
 var _loose: Node3D
-var _trail := MeshInstance3D.new()
+var _aloft := Node3D.new()          # part of the implement, and only visible while it flies
+var _trail := ThrowTrail.new()
+var _guide := Node3D.new()          # the arrow that shows the angle before letting go
+var _guide_gap := 0.45             # metres from the hand to the start of the arrow
 var _trail_after_s := 0.0
-var _view := {"position": Vector3(3, 2, 5), "look_at": Vector3(0, 1, 0), "fov": 50.0}
+var _view := FlatView.START
 
 
 # What each event adds.
@@ -40,8 +43,8 @@ func _prepare() -> void:                                                        
 	pass
 
 
-func _make_implement() -> Node3D:
-	return Node3D.new()
+func _paint_implement(_on: Flat) -> void:
+	pass
 
 
 func _tap(_who: Thrower, _action: StringName, _at_s: float) -> void:
@@ -79,8 +82,14 @@ func _flying(who: Thrower, t: float) -> Transform3D:
 		ThrowFlight.point_at(who.flight, t))
 
 
-func _start_view(_who: Thrower) -> Dictionary:
-	return _view
+## Metres across the picture before the throw and at the landing, and how far in front of the thrower to look.
+func _close_views() -> Vector3:
+	return Vector3(12.0, 11.0, 1.2)
+
+
+## Degrees up if the hand opened now, or -1 when there is nothing to show yet.
+func _guide_angle(_who: Thrower) -> float:
+	return -1.0
 
 
 func _tell(_who: Thrower) -> Dictionary:                                        # title, hint, meters
@@ -92,6 +101,10 @@ func _usual_lift() -> float:
 	return 38.0
 
 
+func _guide_from(_who: Thrower) -> Vector3:
+	return _implement.position
+
+
 # The life of the event.
 
 func setup(for_entrants: Array, options := {}) -> void:
@@ -100,22 +113,22 @@ func setup(for_entrants: Array, options := {}) -> void:
 	_difficulty = str(options.get("difficulty", "normal"))
 	add_child(ground)
 	_prepare()
-	_implement = _make_implement()
+	_implement = _new_implement()
 	add_child(_implement)
-	_trail.mesh = ImmediateMesh.new()
-	_trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var glow := StandardMaterial3D.new()
-	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glow.vertex_color_use_as_albedo = true
-	glow.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_trail.material_override = glow
-	add_child(_trail)
+	_implement.add_child(_aloft)
+	_aloft.visible = false
+	_trail.layer_shift = -2
+	_aloft.add_child(_trail)
+	_guide.set_meta(&"not_in_replay", true)
+	_guide.visible = false
+	Flat.of(_guide, func(on: Flat) -> void: ThrowInk.guide(on, absf(_guide.rotation_degrees.x - _usual_lift()) < 7.0, _guide_gap), 60)
+	add_child(_guide)
 	for entrant: Dictionary in entrants:
 		var who := Thrower.new()
 		who.id = entrant.id
 		who.name = entrant.name
 		who.kind = entrant.kind
+		who.nation = str(entrant.get("country", ""))
 		who.look = entrant.get("rival", entrant.get("look", {}))
 		who.figure = load("res://athletes/athlete.tscn").instantiate()
 		add_child(who.figure)
@@ -132,14 +145,14 @@ func setup(for_entrants: Array, options := {}) -> void:
 		_draw()
 
 
-## Those who wait stand in loose rows beside the circle, clear of the camera.
+## Those who wait stand in loose rows behind the thrower, clear of the action.
 func _waiting_place(number: int) -> Vector3:
-	var row := number / 7
-	return _waiting_corner() + Vector3(-row * 1.3 - 0.3 * sin(number * 2.4), 0, (number % 7) * 1.15 + 0.25 * sin(number * 1.7) + row * 0.5)
+	var row := number / 10
+	return _waiting_corner() + Vector3(-row * 1.1 - 0.25 * sin(number * 2.4), 0, (number % 10) * 1.05 + 0.25 * sin(number * 1.7) + row * 0.5)
 
 
 func _waiting_corner() -> Vector3:
-	return Vector3(-5.0, 0, -1.0)
+	return Vector3(-2.4, 0, 3.2)
 
 
 func _send_home(who: Thrower) -> void:
@@ -322,7 +335,6 @@ func _show(who: Thrower) -> void:
 	if _loose != null:
 		_loose.queue_free()
 		_loose = null
-	(_trail.mesh as ImmediateMesh).clear_surfaces()
 
 
 ## The thrower lets go. at is measured from the middle of the circle.
@@ -387,7 +399,7 @@ func _tell_result(who: Thrower, one: Dictionary, best: float) -> void:
 func _mark_ground(who: Thrower, one: Dictionary, best: float) -> bool:
 	if one.status != OK or one.mark <= best:
 		return false
-	ground.set_flag(who.id, ground.spot(one.mark, one.side), _colour_of(who), "%.2f" % one.mark if who == _mine else "")
+	ground.set_flag(who.id, ground.spot(one.mark, one.side), _colour_of(who), who.nation, "%.2f" % one.mark if who == _mine else "")
 	if one.mark <= _lead:
 		return false
 	_lead = one.mark
@@ -469,32 +481,16 @@ func _draw() -> void:
 	_pose(who)
 	var flying := who.phase == &"flight" and not who.flight.is_empty()
 	_implement.visible = who.phase in [&"ready", &"build", &"go"] or flying or who.phase == &"down" and who.throw.is_empty()
+	_aloft.visible = flying and who.t > _trail_after_s
 	if flying:
-		var t: float = who.t
-		_implement.transform = _flying(who, t)
-		_draw_trail(who.flight, t)
+		_implement.transform = _flying(who, who.t)
 	elif _implement.visible:
 		_implement.transform = _held(who)
+	var up := _guide_angle(who) if who.phase in [&"build", &"go"] else -1.0
+	_guide.visible = up >= 0.0
+	if _guide.visible:
+		_guide.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(up)), _guide_from(who))
 	_aim(who)
-
-
-## A short ribbon behind the flight, because a shot is hard to see from where it lands.
-func _draw_trail(flight: Dictionary, t: float) -> void:
-	var mesh := _trail.mesh as ImmediateMesh
-	mesh.clear_surfaces()
-	var last := mini(int(t / ThrowFlight.STEP_S), flight.points.size() - 1)
-	var first := maxi(int(_trail_after_s / ThrowFlight.STEP_S), last - 40)
-	if last - first < 2:
-		return
-	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-	for i in range(first, last + 1):
-		var share := float(i - first) / (last - first)
-		var wide := Vector3((0.05 + 0.0009 * absf(flight.land.z)) * share, 0, 0)
-		mesh.surface_set_color(Color(1.0, 0.42, 0.08, 0.9 * share))
-		mesh.surface_add_vertex(flight.points[i] - wide)
-		mesh.surface_set_color(Color(1.0, 0.42, 0.08, 0.9 * share))
-		mesh.surface_add_vertex(flight.points[i] + wide)
-	mesh.surface_end()
 
 
 ## The implement on the ground after landing. Jolt rolls it. This is only for show, because the mark is already known.
@@ -503,30 +499,23 @@ func _drop(who: Thrower) -> void:
 		return
 	if _loose != null:
 		_loose.queue_free()
-	(_trail.mesh as ImmediateMesh).clear_surfaces()
 	var points: PackedVector3Array = who.flight.points
 	var speed := (points[-1] - points[-2]) / ThrowFlight.STEP_S
 	_loose = _loose_implement(who, points[-1], speed)
 	add_child(_loose)
-	var turf := CPUParticles3D.new()
-	turf.position = points[-1] + Vector3(0, 0.05, 0)
-	turf.one_shot = true
-	turf.explosiveness = 1.0
-	turf.amount = 26
-	turf.lifetime = 0.8
-	turf.direction = Vector3(0, 1, -0.4)
-	turf.spread = 40.0
-	turf.initial_velocity_min = 1.0
-	turf.initial_velocity_max = 3.2
-	turf.mesh = SphereMesh.new()
-	turf.mesh.radius = 0.022
-	turf.mesh.height = 0.03
-	turf.mesh.radial_segments = 6
-	turf.mesh.rings = 3
-	turf.mesh.material = ThrowGround._paint(Color(0.2, 0.26, 0.1))
-	turf.finished.connect(turf.queue_free)
+	var turf := Node3D.new()
+	turf.set_meta(&"not_in_replay", true)
+	turf.position = points[-1]
+	var from_s := clock_s
+	Flat.of(turf, func(on: Flat) -> void: ThrowInk.turf(on, clock_s - from_s), 3)
 	add_child(turf)
-	turf.emitting = true
+	get_tree().create_timer(2.0).timeout.connect(turf.queue_free)
+
+
+func _new_implement() -> Node3D:
+	var out := Node3D.new()
+	Flat.of(out, _paint_implement, 2)
+	return out
 
 
 func _loose_implement(_who: Thrower, _at: Vector3, _speed: Vector3) -> Node3D:
@@ -551,29 +540,30 @@ static func _body(mass: float, shape: Shape3D, at: Vector3, speed: Vector3, pict
 	return out
 
 
+## Close on the thrower, then along with the flight and as wide as it takes to see it and the ground together, then close
+## on the landing.
 func _aim(who: Thrower) -> void:
-	var start := _start_view(who)
-	if who.phase == &"flight" and not who.flight.is_empty() or who.phase == &"down" and not who.flight.is_empty():
-		var land: Vector3 = who.flight.land
-		var t: float = who.t if who.phase == &"flight" else who.flight.time
-		var at := ThrowFlight.point_at(who.flight, t)
-		# Follow from behind, further back the higher it flies, then settle beside the landing.
-		var through: float = t / maxf(who.flight.time, 0.1)
-		var share := smoothstep(0.0, 0.95, through)
-		var reach := absf(land.z)
-		var from: Vector3 = who.flight.points[0]
-		var beside := Vector3(2.2 + reach * 0.025, 1.7 + reach * 0.018, 5.0 + reach * 0.05)
-		var high := maxf(at.y - from.y, 0.0)
-		var behind: Vector3 = start.position - Vector3(from.x, 0, from.z)
-		var place := Vector3(at.x, 0, at.z) + behind.lerp(beside, share) + Vector3(0, high * 0.3, high * 0.85)
-		var aim := Vector3(at.x, at.y * 0.72, at.z).lerp(land + Vector3(0, 0.6, 0), smoothstep(0.75, 1.0, through))
-		_view = {"position": place, "look_at": Vector3(start.look_at).lerp(aim, smoothstep(0.0, 0.15, through)), "fov": lerpf(start.fov, 48.0, share)}
+	var close := _close_views()
+	if who.phase in [&"flight", &"down"] and not who.flight.is_empty():
+		_view = _view_of(ThrowFlight.point_at(who.flight, who.t if who.phase == &"flight" else who.flight.time),
+			clampf(who.t / who.flight.time, 0.0, 1.0) if who.phase == &"flight" else 1.0)
 	else:
-		_view = start
+		_view = {"look_at": to_global(Vector3(0, 0, who.figure.position.z - close.z)), "width": close.x, "anchor": Vector2(0.45, 0.7)}
 
 
-func camera() -> Dictionary:
-	return {"position": position + _view.position, "look_at": position + _view.look_at, "fov": _view.fov}
+## through is 0 as the throw leaves the hand and 1 as it lands.
+func _view_of(thing: Vector3, through: float) -> Dictionary:
+	var close := _close_views()
+	# Between the display at the top and the ground line there are about 560 of the 1080 pixels.
+	var needed := (thing.y + 1.2) * FlatView.SCREEN.x / 560.0
+	var base := exp(lerpf(log(close.x), log(close.y), smoothstep(0.0, 1.0, through)))
+	var ahead := close.z * (1.0 - smoothstep(0.0, 0.35, through))
+	return {"look_at": to_global(Vector3(thing.x * smoothstep(0.0, 0.6, through), 0, thing.z - ahead)), "width": maxf(base, needed),
+		"anchor": Vector2(lerpf(0.45, 0.5, through), lerpf(0.7, 0.76, smoothstep(0.0, 0.3, through)))}
+
+
+func view() -> Dictionary:
+	return _view
 
 
 # Words.

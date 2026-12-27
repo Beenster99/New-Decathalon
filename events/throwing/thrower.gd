@@ -8,6 +8,7 @@ const PHASES: Array[StringName] = [&"wait", &"ready", &"build", &"go", &"flight"
 var id := 0
 var name := ""
 var kind := "local"
+var nation := ""
 var look := {}
 var figure: Athlete
 var home := Vector3.ZERO            ## where they stand between throws

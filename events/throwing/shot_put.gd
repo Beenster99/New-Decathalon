@@ -21,26 +21,16 @@ func event_id() -> String:
 func _prepare() -> void:
 	position = ThrowGround.place("SHOT_CIRCLE")
 	ground.radius = RADIUS
-	ground.build(10, 20, 5, 5)
 
 
-func _make_implement() -> Node3D:
-	var ball := MeshInstance3D.new()
-	ball.mesh = SphereMesh.new()
-	ball.mesh.radius = 0.06
-	ball.mesh.height = 0.12
-	var brass := StandardMaterial3D.new()
-	brass.albedo_color = Color(0.8, 0.62, 0.28)
-	brass.metallic = 0.85
-	brass.roughness = 0.35
-	ball.material_override = brass
-	return ball
+func _paint_implement(on: Flat) -> void:
+	ThrowInk.shot(on)
 
 
 func _loose_implement(_who: Thrower, at: Vector3, speed: Vector3) -> Node3D:
 	var shape := SphereShape3D.new()
 	shape.radius = 0.06
-	return _body(7.26, shape, at + Vector3(0, 0.07, 0), Vector3(speed.x * 0.2, 0.6, speed.z * 0.2), _make_implement())
+	return _body(7.26, shape, at + Vector3(0, 0.07, 0), Vector3(speed.x * 0.2, 0.6, speed.z * 0.2), _new_implement())
 
 
 func _tap(who: Thrower, action: StringName, at_s: float) -> void:
@@ -120,9 +110,12 @@ func _pose(who: Thrower) -> void:
 			figure.pose(&"stand", 0.0, 0.0)
 
 
-func _start_view(who: Thrower) -> Dictionary:
-	var in_close := smoothstep(0.0, 0.8, who.t) if who.phase == &"go" else (1.0 if who.phase == &"flight" else 0.0)
-	return {"position": Vector3(2.7, 1.75, 4.4).lerp(Vector3(2.3, 1.45, 3.6), in_close), "look_at": Vector3(-0.35, 0.8, -1.2), "fov": 46.0}
+func _guide_angle(who: Thrower) -> float:
+	return lift_for(who.t) if who.phase == &"go" and who.t > 0.4 else -1.0
+
+
+func _guide_from(_who: Thrower) -> Vector3:
+	return RELEASE_AT
 
 
 func _tell(who: Thrower) -> Dictionary:

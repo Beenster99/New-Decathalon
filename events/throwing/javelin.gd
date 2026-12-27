@@ -25,7 +25,7 @@ func _prepare() -> void:
 	ground.radius = 8.0
 	ground.half_angle = 14.48
 	_trail_after_s = 0.3
-	ground.build(40, 80, 10, 20)
+	_guide_gap = LENGTH / 2.0 + 0.15
 
 
 func _usual_lift() -> float:
@@ -33,33 +33,16 @@ func _usual_lift() -> float:
 
 
 func _waiting_corner() -> Vector3:
-	return Vector3(-4.6, 0, 1.0)
+	return Vector3(-3.2, 0, 3.0)
 
 
-## The point is at -Z and the grip at the middle.
-func _make_implement() -> Node3D:
-	var out := Node3D.new()
-	for part: Array in [[LENGTH - 0.3, 0.013, 0.013, 0.15, Color(0.96, 0.94, 0.88)], [0.3, 0.013, 0.002, -LENGTH / 2.0 + 0.15, Color(0.75, 0.78, 0.82)],
-			[0.17, 0.018, 0.018, 0.0, Color(0.95, 0.4, 0.16)], [0.12, 0.0145, 0.0145, 0.85, Color(0.95, 0.4, 0.16)]]:
-		var rod := MeshInstance3D.new()
-		rod.mesh = CylinderMesh.new()
-		rod.mesh.height = part[0]
-		rod.mesh.bottom_radius = part[1]
-		rod.mesh.top_radius = part[2]
-		rod.mesh.radial_segments = 10
-		rod.rotation.x = -PI / 2.0
-		rod.position.z = part[3]
-		var paint := StandardMaterial3D.new()
-		paint.albedo_color = part[4]
-		paint.roughness = 0.45
-		rod.material_override = paint
-		out.add_child(rod)
-	return out
+func _paint_implement(on: Flat) -> void:
+	ThrowInk.javelin(on)
 
 
 ## It stays in the turf and shivers.
 func _loose_implement(who: Thrower, at: Vector3, _speed: Vector3) -> Node3D:
-	var out := _make_implement()
+	var out := _new_implement()
 	var turn := Basis(Vector3.UP, -deg_to_rad(float(who.throw[2])))
 	var steep := minf(ThrowFlight.tilt_at(who.flight, who.flight.time), -0.35)
 	var lay := func(shake: float) -> void:
@@ -172,11 +155,12 @@ func _flying(who: Thrower, t: float) -> Transform3D:
 	return out
 
 
-func _start_view(who: Thrower) -> Dictionary:
-	var z := START_M - who.way
-	if not who.throw.is_empty():
-		z = who.throw[5] - HAND.z
-	return {"position": Vector3(3.3, 1.9, z + 4.6), "look_at": Vector3(-0.3, 0.7, z - 2.6), "fov": 48.0}
+func _close_views() -> Vector3:
+	return Vector3(13.0, 17.0, 3.2)
+
+
+func _guide_angle(who: Thrower) -> float:
+	return who.lift if who.phase == &"go" else -1.0
 
 
 func _tell(who: Thrower) -> Dictionary:
