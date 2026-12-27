@@ -550,14 +550,17 @@ func _aim(who: Thrower) -> void:
 		var land: Vector3 = who.flight.land
 		var t: float = who.t if who.phase == &"flight" else who.flight.time
 		var at := ThrowFlight.point_at(who.flight, t)
-		# Follow from behind, then settle beside the landing.
+		# Follow from behind, further back the higher it flies, then settle beside the landing.
 		var through: float = t / maxf(who.flight.time, 0.1)
-		var share := smoothstep(0.12, 0.95, through)
+		var share := smoothstep(0.0, 0.95, through)
 		var reach := absf(land.z)
-		var beside := land + Vector3(2.2 + reach * 0.025, 1.7 + reach * 0.018, 5.0 + reach * 0.05)
-		var behind := Vector3(start.position).lerp(beside, share) + Vector3(0, sin(share * PI) * reach * 0.07, 0)
-		_view = {"position": behind, "look_at": Vector3(start.look_at).lerp(at.lerp(land + Vector3(0, 0.6, 0), lerpf(0.3, 1.0, smoothstep(0.45, 1.0, through))), smoothstep(0.0, 0.2, through)),
-			"fov": lerpf(start.fov, 48.0, share)}
+		var from: Vector3 = who.flight.points[0]
+		var beside := Vector3(2.2 + reach * 0.025, 1.7 + reach * 0.018, 5.0 + reach * 0.05)
+		var high := maxf(at.y - from.y, 0.0)
+		var behind: Vector3 = start.position - Vector3(from.x, 0, from.z)
+		var place := Vector3(at.x, 0, at.z) + behind.lerp(beside, share) + Vector3(0, high * 0.3, high * 0.85)
+		var aim := Vector3(at.x, at.y * 0.72, at.z).lerp(land + Vector3(0, 0.6, 0), smoothstep(0.75, 1.0, through))
+		_view = {"position": place, "look_at": Vector3(start.look_at).lerp(aim, smoothstep(0.0, 0.15, through)), "fov": lerpf(start.fov, 48.0, share)}
 	else:
 		_view = start
 

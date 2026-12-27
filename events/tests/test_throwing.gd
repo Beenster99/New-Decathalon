@@ -214,3 +214,79 @@ func test_shot_release_matters() -> String:
 		event.advance(1.0 / 120.0)
 	event.queue_free()
 	return "" if why[0] == "step" else "holding on gave '%s'" % why[0]
+
+
+## Plays one attempt by hand: presses is a list of [seconds, action, down], timed from the first key.
+static func attempt_by_hand(id: String, presses: Array) -> Dictionary:
+	var event := make(id, field(0))
+	var out := {}
+	event.attempt_ended.connect(func(_who: int, attempt: Dictionary) -> void:
+		if out.is_empty():
+			out.merge(attempt))
+	var waiting := presses.duplicate()
+	while event.clock_s < 14.0 and out.is_empty():
+		while not waiting.is_empty() and event.clock_s >= 1.0 + waiting[0][0]:
+			var next: Array = waiting.pop_front()
+			if next[2]:
+				event.press(1, next[1], 1.0 + next[0])
+			else:
+				event.release(1, next[1], 1.0 + next[0])
+		event.advance(1.0 / 120.0)
+	event.queue_free()
+	return out
+
+
+static func turn(release_at: float, held := Discus.BEST_HOLD_S, rate := 1.0) -> Dictionary:
+	var keys := [[0.0, &"step_left", true]]
+	for i in Discus.STEPS.size():
+		keys.append([Discus.STEPS[i] * rate, &"step_right" if i % 2 == 0 else &"step_left", true])
+	keys.append([release_at - held, &"action", true])
+	keys.append([release_at, &"action", false])
+	return attempt_by_hand("discus", keys)
+
+
+func test_discus_direction_and_steps() -> String:
+	var clean := turn(Discus.BEST_AT_S)
+	var late := turn(Discus.BEST_AT_S + 0.08)
+	var wide := turn(Discus.BEST_AT_S + 0.15)
+	var net := turn(Discus.BEST_AT_S - 0.35)
+	var never := turn(Discus.TOO_LATE_S + 0.2)
+	var flat := turn(Discus.BEST_AT_S, 0.05)
+	var rushed := turn(Discus.BEST_AT_S, Discus.BEST_HOLD_S, 0.85)
+	if clean.get("status") != "ok" or late.get("status") != "ok" or late.mark >= clean.mark or late.side > -8.0:
+		return "a clean throw gives %s and a late one %s" % [clean, late]
+	if wide.get("why") != "sector" or net.get("why") != "cage" or never.get("why") != "step":
+		return "wide %s, early %s, never %s" % [wide, net, never]
+	if flat.mark > clean.mark * 0.8 or rushed.mark > clean.mark * 0.9:
+		return "clean %.1f, flat %.1f, rushed %.1f" % [clean.mark, flat.mark, rushed.mark]
+	# Hammering the keys must not pay.
+	var keys := []
+	for i in 40:
+		keys.append([i * 0.06, &"step_left" if i % 2 else &"step_right", true])
+	keys.append_array([[2.4, &"action", true], [Discus.BEST_AT_S, &"action", false]])
+	var hammered := attempt_by_hand("discus", keys)
+	return "" if hammered.mark < clean.mark * 0.8 else "hammering gives %.1f against %.1f" % [hammered.mark, clean.mark]
+
+
+func test_javelin_line_and_angle() -> String:
+	var tried := {}
+	for hold: float in [0.05, 0.35, 0.8, 9.0]:
+		var event := make("javelin", field(0))
+		var out := {}
+		event.attempt_ended.connect(func(_who: int, attempt: Dictionary) -> void:
+			if out.is_empty():
+				out.merge(attempt))
+		while event.clock_s < 20.0 and out.is_empty():
+			var me := event._mine
+			if me.phase in [&"ready", &"build"] and me.way < 20.0:
+				event._auto_taps(me, 8.0)
+			elif me.phase == &"build":
+				event.press(1, &"action", event.clock_s)
+			elif me.phase == &"go" and me.t >= hold:
+				event.release(1, &"action", event.clock_s)
+			event.advance(1.0 / 120.0)
+		event.queue_free()
+		tried[hold] = out
+	if tried[9.0].get("why") != "line":
+		return "running on gives %s" % tried[9.0]
+	return "" if tried[0.35].mark > tried[0.05].mark * 1.15 and tried[0.35].mark > tried[0.8].mark * 1.1 else str(tried)

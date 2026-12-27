@@ -21,7 +21,7 @@ func event_id() -> String:
 func _prepare() -> void:
 	position = ThrowGround.place("SHOT_CIRCLE")
 	ground.radius = RADIUS
-	ground.build(8, 20, 2)
+	ground.build(10, 20, 5, 5)
 
 
 func _make_implement() -> Node3D:
@@ -122,7 +122,7 @@ func _pose(who: Thrower) -> void:
 
 func _start_view(who: Thrower) -> Dictionary:
 	var in_close := smoothstep(0.0, 0.8, who.t) if who.phase == &"go" else (1.0 if who.phase == &"flight" else 0.0)
-	return {"position": Vector3(2.7, 1.75, 4.4).lerp(Vector3(2.3, 1.45, 3.6), in_close), "look_at": Vector3(-0.35, 1.25, -1.2), "fov": 46.0}
+	return {"position": Vector3(2.7, 1.75, 4.4).lerp(Vector3(2.3, 1.45, 3.6), in_close), "look_at": Vector3(-0.35, 0.8, -1.2), "fov": 46.0}
 
 
 func _tell(who: Thrower) -> Dictionary:

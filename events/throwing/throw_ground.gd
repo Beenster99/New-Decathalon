@@ -21,7 +21,8 @@ static func place(constant: String) -> Vector3:
 	return (load("res://stadium/track_plan.gd") as Script).get_script_constant_map().get(constant, PLACES[constant])
 
 
-func build(first_arc: int, last_arc: int, every: int) -> void:
+## An arc every so many metres, and a number on some of them, counted back from the last.
+func build(first_arc: int, last_arc: int, every: int, number_every: int) -> void:
 	for side: float in [-1.0, 1.0]:
 		var from := spot(0.0, side * half_angle)
 		var to := spot(last_arc + every * 0.6, side * half_angle)
@@ -33,15 +34,24 @@ func build(first_arc: int, last_arc: int, every: int) -> void:
 		line.rotation.y = -deg_to_rad(side * half_angle)
 		add_child(line)
 	for metres in range(first_arc, last_arc + 1, every):
+		var numbered := (last_arc - metres) % number_every == 0
+		# Seen from the circle, numbers along one line would hide each other, so each stands further out than the last,
+		# at the end of its own arc, and is as much larger as it is further away.
+		var out := half_angle + 2.5 + 4.2 * (metres - first_arc) / float(number_every) if numbered else half_angle
 		var arc := MeshInstance3D.new()
-		arc.mesh = _arc(metres, 0.04 + metres * 0.0012)
+		arc.mesh = _arc(metres, 0.03 + metres * 0.003, half_angle)
 		arc.material_override = _paint(Color(WHITE, 0.75))
 		add_child(arc)
+		if not numbered:
+			continue
 		for side: float in [-1.0, 1.0]:
-			var label := _text(str(metres), 0.0035 + last_arc * 0.00009, WHITE)
-			label.position = spot(metres, side * (half_angle + rad_to_deg((0.5 + last_arc * 0.012) / (metres + radius)))) + Vector3(0, 0.03, 0)
-			label.rotation_degrees.x = -30
-			label.position.y += 0.15 + last_arc * 0.004
+			var stem := MeshInstance3D.new()
+			stem.mesh = _arc(metres, 0.03 + metres * 0.0008, side * out, side * half_angle)
+			stem.material_override = _paint(Color(WHITE, 0.35))
+			add_child(stem)
+			var tall := (metres + radius + 5.0) * 0.03
+			var label := _text(str(metres), tall / 96.0, WHITE)
+			label.position = spot(metres, side * (out + 1.0)) + Vector3(0, tall * 0.55, 0)
 			add_child(label)
 	_lead_arc.material_override = _paint(GOLD)
 	add_child(_lead_arc)
@@ -99,16 +109,16 @@ func set_flag(entrant_id: int, land: Vector3, colour: Color, text := "") -> void
 
 
 func set_lead(mark: float, text: String) -> void:
-	_lead_arc.mesh = _arc(mark, 0.07 + mark * 0.0012)
+	_lead_arc.mesh = _arc(mark, 0.06 + mark * 0.0035, half_angle)
 	_lead_arc.position.y = 0.01
 	_lead_label.text = text
 	_lead_label.position = spot(mark, -half_angle * 0.6) + Vector3(0, 0.3, -0.1)
 
 
-func _arc(mark: float, wide: float) -> ArrayMesh:
+func _arc(mark: float, wide: float, right: float, left := -right) -> ArrayMesh:
 	var strip := PackedVector3Array()
 	for i in 41:
-		var side := lerpf(-half_angle, half_angle, i / 40.0)
+		var side := lerpf(left, right, i / 40.0)
 		strip.append(spot(mark - wide / 2.0, side) + Vector3(0, 0.02, 0))
 		strip.append(spot(mark + wide / 2.0, side) + Vector3(0, 0.02, 0))
 	var arrays := []
