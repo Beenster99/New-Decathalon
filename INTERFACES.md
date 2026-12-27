@@ -5,10 +5,12 @@ The lead merges everything into `main`. If something here blocks you, message th
 ## Start
 
 ```
+git clone -b main https://github.com/Beenster99/<repository> ~/game && cd ~/game          # once it exists; needs add_repo first
+git clone -b main /mnt/project-files/source/new-decathalon.bundle ~/game && cd ~/game     # until then: the same history
 git config user.name "<area>"; git config user.email noreply@anthropic.com
 tools/check.sh                # import, tests, one race without a screen
 tools/get_main.sh             # later: rebase on the newest main
-tools/deliver.sh <area>       # commit first; checks, then pushes branch area/<area>; then message the lead thread
+tools/deliver.sh <area>       # commit first; rebases, checks and hands area/<area> to the lead; then message the lead thread
 tools/shot.sh out.png 6 --auto   # a real picture; needs: apt-get install -y mesa-vulkan-drivers
 ```
 
@@ -24,6 +26,7 @@ tools/shot.sh out.png 6 --auto   # a real picture; needs: apt-get install -y mes
 - Assets are made here or carry a licence that allows use in a game. List each one in `CREDITS.md`.
 - Keep the repository private: ElevenLabs sounds may not be handed out as loose files. Never commit keys or room codes.
 - **The person does not test or approve stages.** They asked for work to be merged and carried on without them. So the checks have to be good: tests for what can be measured, pictures for what can only be seen, and a frank look at both before you deliver.
+- ElevenLabs: about $11 at list price for the whole game. Stock voices only. Keep each prompt or line in a script beside the sound, so that it can be made again.
 - No single file over 95 MB.
 - Budget: 60 frames a second at 1080p on a GTX 1660, with 28 athletes and a full stadium.
 
