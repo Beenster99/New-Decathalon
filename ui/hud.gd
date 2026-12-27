@@ -9,6 +9,10 @@ var _face := Face.new()
 
 
 func _ready() -> void:
+	if Net.has_signal("attempt_received"):
+		Net.connect("attempt_received", func(id: int, attempt: Dictionary) -> void:
+			if _face.event != null:
+				_face._on_attempt(id, attempt))
 	_face.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_face)
@@ -47,7 +51,7 @@ class Face extends Control:
 	var names := {}
 	var heading := ""
 	var _best := {}          # entrant id -> its best attempt so far
-	var _out := {}           # entrants who false-started or have no mark yet
+	var _out := {}           # entrants without a mark yet, and why
 
 	func open(new_event: SportEvent, new_names: Dictionary, new_heading: String) -> void:
 		event = new_event
@@ -57,9 +61,6 @@ class Face extends Control:
 		_best = {}
 		_out = {}
 		event.attempt_ended.connect(_on_attempt)
-		event.moment.connect(func(moment_name: StringName, data: Dictionary) -> void:
-			if moment_name == &"false_start":
-				_out[int(data.id)] = "False start")
 
 	func _on_attempt(id: int, attempt: Dictionary) -> void:
 		if attempt.status != SportEvent.OK:
@@ -141,6 +142,12 @@ class Face extends Control:
 			parts.append("Attempt %d of %d" % [told.get("attempt", 1), told.attempts])
 		if told.has("height"):
 			parts.append("Bar at %.2f m" % told.height)
+		if int(told.get("field", 0)) > 1 and told.has("place"):
+			parts.append("%s of %d" % [Look.place(told.place), told.field])
+		if told.has("laps"):
+			parts.append("Last lap" if told.laps <= 1 else "%d laps to go" % told.laps)
+		if told.get("kick_ready", false):
+			parts.append("Kick ready")
 		var text := "     ".join(parts)
 		var wide := Look.font("strong").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
 		Look.stripe(self, Rect2(-20, 44, wide + 80, 56), Color(Look.INK, 0.86), false)
@@ -162,7 +169,7 @@ class Face extends Control:
 		var tall := 44.0
 		var left := size.x - wide - 40
 		var y := 44.0
-		draw_rect(Rect2(left, y, wide, rows.size() * tall + 12), Color(Look.INK, 0.78))
+		draw_rect(Rect2(left, y, wide, rows.size() * tall + 12), Color(Look.INK, 0.87))
 		y += 6
 		for row: Dictionary in rows:
 			var at := y + tall / 2.0

@@ -1,9 +1,294 @@
 extends Node
-## Autoload "Audio". Silent until stage 1, and owned by the screens and sound thread. Callers may use it already.
+## Autoload "Audio". Plays what happens. Events, screens and the game call cue(name, data) and need not know what sounds
+## exist: an unknown name is silent. open(event) and close() bracket an event, for the crowd and footsteps.
+## Sounds in audio/licensed/ are not in git and may be missing. Those in audio/own/ always exist and stand in where they can.
 
 signal cued(cue: StringName, data: Dictionary)
 
+const BUSES := {"Effects": "audio/effects", "Crowd": "audio/crowd", "Voices": "audio/voices", "Music": "audio/music"}
+## What each cue plays: {sound, db, bus, spread (how far the pitch may wander), delay}. "Effects" unless bus says otherwise.
+const CUES := {
+	"ui_move": [{"sound": "ui_move", "db": -6.0}], "ui_choose": [{"sound": "ui_choose", "db": -4.0}], "ui_back": [{"sound": "ui_back", "db": -4.0}],
+	"marks": [{"sound": "starter_marks", "bus": "Voices"}], "set": [{"sound": "starter_set", "bus": "Voices"}],
+	"gun": [{"sound": "gun", "db": 0.0}],
+	"false_start": [{"sound": "announcer_false_start", "bus": "Voices"}],
+	"release": [{"sound": "throw", "db": -4.0, "spread": 0.08}],
+	"bar_down": [{"sound": "bar_down"}], "hurdle_down": [{"sound": "hurdle_down", "db": -2.0, "spread": 0.08}],
+	"bell": [{"sound": "bell"}, {"sound": "bell", "delay": 0.28}, {"sound": "bell", "delay": 0.56}, {"sound": "bell", "delay": 0.84}, {"sound": "bell", "delay": 1.12}, {"sound": "bell", "delay": 1.4}]}
+## Moments that sound different in each event: what is landed on, and what the last foot or the pole is planted on.
+const BY_EVENT := {
+	"landing": {"long_jump": "land_sand", "high_jump": "land_mat", "pole_vault": "land_mat", "shot_put": "land_heavy", "discus": "land_heavy", "javelin": "land_stick"},
+	"plant": {"long_jump": "take_off", "high_jump": "step_2", "pole_vault": "plant"}}
+const LOOPS := ["crowd_calm", "crowd_excited", "crowd_clap"]
+const VOICES_AT_ONCE := 24
+const STEP_M := [0.8, 2.2]       ## metres a step covers at a walk and at full speed
 
-## Every event moment arrives here by its own name, such as "gun" or "finish".
+var _players: Array[AudioStreamPlayer] = []
+var _loops := {}
+var _sounds := {}
+var _announcer := AudioStreamPlayer.new()
+var _announced := ""
+var _event: SportEvent
+var _heat := 0.0              ## 0 calm to 1 roaring, falling back towards what the event deserves
+var _rest_heat := 0.0
+var _clapping := 0.0
+var _feet := {}               ## entrant id -> {d, part}
+var _closest_shown := false
+var _deaf := DisplayServer.get_name() == "headless"   ## checks run faster than real time, and sounds would only pile up
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for bus: String in BUSES:
+		AudioServer.add_bus()
+		AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
+		AudioServer.set_bus_send(AudioServer.bus_count - 1, "Master")
+	# Many sounds at once must never crackle.
+	var limiter := AudioEffectHardLimiter.new()
+	limiter.ceiling_db = -1.0
+	AudioServer.add_bus_effect(0, limiter)
+	for i in VOICES_AT_ONCE:
+		var player := AudioStreamPlayer.new()
+		add_child(player)
+		_players.append(player)
+	_announcer.bus = "Voices"
+	add_child(_announcer)
+	for loop_name: String in LOOPS:
+		var player := AudioStreamPlayer.new()
+		player.bus = "Crowd"
+		player.volume_db = -80.0
+		var stream := sound(loop_name)
+		if stream != null:
+			stream = stream.duplicate()
+			stream.loop = true
+			player.stream = stream
+		add_child(player)
+		_loops[loop_name] = player
+	Settings.changed.connect(func(key: String, _value: Variant) -> void:
+		if key.begins_with("audio/"):
+			_set_volumes())
+	_set_volumes()
+
+
+## Sounds still playing when the game closes would be reported as leaks.
+func _exit_tree() -> void:
+	for player: AudioStreamPlayer in _players + _loops.values() + [_announcer]:
+		player.stop()
+		player.stream = null
+	_sounds.clear()
+
+
+func _set_volumes() -> void:
+	_set_bus(0, Settings.get_value("audio/everything"))
+	for bus: String in BUSES:
+		_set_bus(AudioServer.get_bus_index(bus), Settings.get_value(BUSES[bus]))
+
+
+func _set_bus(at: int, value: int) -> void:
+	AudioServer.set_bus_mute(at, value <= 0)
+	# 8 is as the sounds were made. Each step is about 3 dB near the top and more near the bottom.
+	AudioServer.set_bus_volume_db(at, linear_to_db(pow(clampf(value / 8.0, 0.01, 1.25), 1.6)))
+
+
+## The licensed sound, or our own of that name, or null.
+func sound(sound_name: String) -> AudioStream:
+	if not _sounds.has(sound_name):
+		_sounds[sound_name] = null
+		for folder: String in ["licensed", "own"]:
+			var path := "res://audio/%s/%s.ogg" % [folder, sound_name]
+			if ResourceLoader.exists(path):
+				_sounds[sound_name] = load(path)
+				break
+	return _sounds[sound_name]
+
+
+# ---------------------------------------------------------------- What the others call
+
+## Every event moment arrives here by its own name, such as "gun" or "finish", and the screens add ui_ cues.
 func cue(cue_name: StringName, data := {}) -> void:
 	cued.emit(cue_name, data)
+	if data.get("shown", true) and not _is_distant(cue_name, data):
+		for part: Dictionary in CUES.get(String(cue_name), []):
+			play(part.sound, part.get("db", 0.0), part.get("bus", "Effects"), part.get("spread", 0.0), part.get("delay", 0.0))
+		if _event != null and BY_EVENT.get(String(cue_name), {}).has(_event.event_id()):
+			play(BY_EVENT[String(cue_name)][_event.event_id()], 0.0, "Effects", 0.05)
+	_crowd_hears(cue_name, data)
+
+
+## An event is set up. The loudspeakers say its name, unless they did so after the last one. In a race the starter
+## speaks at once, so there they stay quiet.
+func open(event: SportEvent) -> void:
+	_event = event
+	_feet = {}
+	_clapping = 0.0
+	_closest_shown = false
+	_rest_heat = 0.12
+	for loop_name: String in _loops:
+		var player: AudioStreamPlayer = _loops[loop_name]
+		if player.stream != null and not player.playing and not _deaf:
+			player.play(randf() * player.stream.get_length())
+	_announcer.stop()
+	if not Scoring.is_race(event.event_id()):
+		_announce(event.event_id())
+
+
+## The event is over: the crowd settles behind the results, and the loudspeakers name the next event.
+func close(next_event := "") -> void:
+	_event = null
+	if next_event != "":
+		_announce(next_event, 2.5)
+	_clapping = 0.0
+	_rest_heat = 0.05
+
+
+## Back at the title: the stadium empties slowly.
+func leave() -> void:
+	close()
+	_announcer.stop()
+	_announced = ""
+	_rest_heat = 0.0
+	_heat = 0.0
+
+
+func _announce(event_id: String, delay := 0.0) -> void:
+	if event_id == _announced:
+		return
+	_announced = event_id
+	if delay > 0.0:
+		await get_tree().create_timer(delay).timeout
+		if _event != null or _announced != event_id:   # play has gone on
+			return
+	_announcer.stream = sound("announcer_event_" + event_id)
+	if _announcer.stream != null and not _deaf:
+		_announcer.play()
+
+
+func play(sound_name: String, db := 0.0, bus := "Effects", spread := 0.0, delay := 0.0) -> void:
+	var stream := sound(sound_name)
+	if stream == null or _deaf:
+		return
+	if delay > 0.0:
+		await get_tree().create_timer(delay).timeout
+	var player := _free_player()
+	player.stream = stream
+	player.volume_db = db
+	player.bus = bus
+	player.pitch_scale = 1.0 + randf_range(-spread, spread)
+	player.play()
+
+
+## A silent player, or the one that has been going longest.
+func _free_player() -> AudioStreamPlayer:
+	var oldest := _players[0]
+	for player in _players:
+		if not player.playing:
+			return player
+		if player.get_playback_position() > oldest.get_playback_position():
+			oldest = player
+	return oldest
+
+
+# ---------------------------------------------------------------- The crowd and feet
+
+## Rivals jump, throw and hit hurdles all the time. Only what is on show or belongs to this player is heard.
+func _is_distant(cue_name: StringName, data: Dictionary) -> bool:
+	if _event == null or not data.has("id") or data.has("shown"):
+		return false
+	if Scoring.is_race(_event.event_id()):   # the step over a hurdle is a footfall like any other
+		return cue_name == &"take_off" or cue_name in [&"hurdle_down", &"false_start"] and int(data.id) != Net.local_entrant_id()
+	return cue_name in [&"take_off", &"release", &"plant", &"bar_down"] and int(data.id) != Net.local_entrant_id()
+
+
+func _crowd_hears(cue_name: StringName, data: Dictionary) -> void:
+	var mine: bool = int(data.get("id", -1)) == Net.local_entrant_id()
+	var seen: bool = data.get("shown", mine)
+	if _event != null and Scoring.is_race(_event.event_id()):
+		if cue_name in [&"clearance", &"take_off"]:
+			return
+		if cue_name in [&"lead_change", &"bell", &"kick"]:
+			_heat = maxf(_heat, 0.85)
+			return
+	match cue_name:
+		&"marks", &"set":
+			_heat = 0.0
+			_rest_heat = 0.0
+		&"gun":
+			_heat = 0.7
+			_rest_heat = 0.62
+		&"finish":
+			if not _closest_shown:
+				_closest_shown = true
+				_heat = 1.0
+				play("crowd_roar", 0.0, "Crowd")
+				_rest_heat = 0.3
+		&"attempt_start":
+			_rest_heat = 0.12
+			_clapping = 1.0 if mine else 0.0
+		&"take_off", &"release":
+			if mine:
+				_clapping = 0.0
+				_heat = maxf(_heat, 0.45)
+		&"landing", &"clearance":
+			if seen:
+				_clapping = 0.0
+				_heat = maxf(_heat, 0.5)
+				play("crowd_applause", 0.0 if mine else -6.0, "Crowd", 0.03, 0.15)
+		&"foul", &"bar_down", &"false_start":
+			if seen:
+				_clapping = 0.0
+				play("crowd_groan", 0.0 if mine else -6.0, "Crowd", 0.03, 0.2)
+		&"lead_change":
+			_heat = 1.0
+			play("crowd_roar", -5.0, "Crowd", 0.03, 0.2)
+
+
+func _process(delta: float) -> void:
+	_heat = lerpf(_heat, _rest_heat, 1.0 - exp(-delta * 0.55))
+	if get_tree().paused:
+		_mix("crowd_calm", 0.35, delta)
+		_mix("crowd_excited", 0.0, delta)
+		_mix("crowd_clap", 0.0, delta)
+		return
+	_mix("crowd_calm", clampf(0.55 + _rest_heat * 2.0, 0.0, 1.0) if _event != null or _rest_heat > 0.0 else 0.3, delta)
+	_mix("crowd_excited", _heat * 0.7, delta)
+	_mix("crowd_clap", _clapping * 0.5, delta)
+	if _event != null and is_instance_valid(_event):
+		_hear_feet()
+
+
+func _mix(loop_name: String, loudness: float, delta: float) -> void:
+	var player: AudioStreamPlayer = _loops[loop_name]
+	var now := db_to_linear(player.volume_db)
+	player.volume_db = linear_to_db(maxf(lerpf(now, loudness, 1.0 - exp(-delta * 4.0)), 0.0001))
+
+
+## A footfall each time a runner has covered another step. Works for every event whose state has d and v.
+func _hear_feet() -> void:
+	var race := Scoring.is_race(_event.event_id())
+	var heard := 0
+	for entrant: Dictionary in _event.entrants:
+		var mine: bool = entrant.kind == "local"
+		if not mine and (not race or heard >= 3):
+			continue
+		var state := _event.entrant_state(entrant.id)
+		if not state.has("d"):
+			_feet.erase(entrant.id)
+			continue
+		if not mine:
+			heard += 1
+		if footfall(_feet, entrant.id, state.d, float(state.get("v", 0.0))):
+			play("step_%d" % randi_range(1, 2) if sound("step_1") != null else "step", -1.0 if mine else -15.0, "Effects", 0.09)
+
+
+## Keeps count of the metres since the last step in feet. True when a new one lands.
+static func footfall(feet: Dictionary, id: int, d: float, v: float) -> bool:
+	var foot: Dictionary = feet.get_or_add(id, {"d": d, "part": 0.0})
+	var gone := d - float(foot.d)
+	foot.d = d
+	if gone <= 0.0 or gone > 3.0:   # standing, or back at the start for another attempt
+		return false
+	foot.part += gone / lerpf(STEP_M[0], STEP_M[1], clampf(v / 11.0, 0.0, 1.0))
+	if foot.part < 1.0:
+		return false
+	foot.part = fmod(foot.part, 1.0)
+	return true

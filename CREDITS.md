@@ -10,3 +10,5 @@ Everything in the game that was not made for it is listed here, with its source 
 | Type in `ui/fonts/` | [Barlow Condensed](https://github.com/jpt/barlow) by the Barlow Project Authors | SIL Open Font Licence 1.1, in `ui/fonts/OFL.txt` |
 | Lettering in `stadium/textures/boards.png` | Drawn with the Inter font | SIL Open Font Licence 1.1 |
 | Everything else in `stadium/` | Made for this game; textures by `stadium/textures/make_textures.py` | Own work |
+| Starting gun, crowd, footsteps, landings and voices | Made with [ElevenLabs](https://elevenlabs.io) from `audio/sounds.json`, with stock voices | ElevenLabs terms: inside the game, not as loose files, so they are not in this repository |
+| `audio/own/`: menu sounds, rhythmic clapping, throws, stand-in gun and step | Calculated by `audio/make_own.py` | Our own work |
