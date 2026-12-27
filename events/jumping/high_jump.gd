@@ -225,5 +225,5 @@ func camera() -> Dictionary:
 	var at := j.pivot.position
 	if not j.flight.is_empty():
 		return _seen_from(Vector3(-2.9, 1.75, 4.4), Vector3(0, 1.45, -0.6), 50.0)
-	var near := smoothstep(13.0, 2.0, at.z)
+	var near := smoothstep(8.5, 2.0, at.z)
 	return _seen_from(Vector3(at.x + 1.7, 2.5, at.z + 6.0).lerp(Vector3(-2.9, 1.75, 4.6), near), Vector3(at.x - 0.6, 1.2, at.z - 4.0).lerp(Vector3(0.2, 1.35, -0.2), near), 50.0)

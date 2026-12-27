@@ -76,6 +76,7 @@ func setup(for_entrants: Array, options := {}) -> void:
 		var j := Jumper.new()
 		j.id = entrant.id
 		j.called = str(entrant.get("name", ""))
+		j.country = str(entrant.get("country", ""))
 		j.kind = entrant.get("kind", "local")
 		if j.kind == "rival":
 			j.rival = entrant.get("rival", known.get(j.id, {}))
@@ -549,10 +550,10 @@ func hud(entrant_id: int) -> Dictionary:
 		return out
 	if shown != null and shown != j:
 		out.watching = shown.called
-		out.title = shown.called
-		if shown.rival.has("country"):
-			out.title += "  " + str(shown.rival.country)
-		out.hint = shown.told.get("title", "") if not shown.told.is_empty() else "Press the action key to go on" if j.phase == Jumper.Phase.REST else ""
+		out.title = shown.told.get("title", "")
+		if out.title == "":
+			out.title = "%s  %s" % [shown.called, shown.country]
+		out.hint = "Press the action key to go on" if j.phase == Jumper.Phase.REST else ""
 		return out
 	if not j.told.is_empty():
 		out.merge(j.told)

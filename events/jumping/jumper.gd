@@ -6,6 +6,7 @@ enum Phase { REST, CHOOSE, READY, RUN, PLANT, AIR, DOWN, OVER }
 
 var id := 0
 var called := ""
+var country := ""
 var kind := "local"
 var rival := {}
 var pivot := Node3D.new()        ## what the event moves; the figure below it keeps its own scale
