@@ -81,10 +81,10 @@ func setup(for_entrants: Array, options := {}) -> void:
 			j.rival = entrant.get("rival", known.get(j.id, {}))
 		j.figure = load("res://athletes/athlete.tscn").instantiate()
 		var look := _look(entrant.get("look", j.rival))
-		if not look.is_empty():
-			j.figure.set_look(look)
 		j.pivot.add_child(j.figure)
 		add_child(j.pivot)
+		if not look.is_empty():
+			j.figure.set_look(look)
 		if j.kind == "local" and focus == null:
 			focus = j
 			shown = j
@@ -489,12 +489,8 @@ func flight_drawn(_j: Jumper, _t: float) -> void:
 
 # --- Playing by itself ---
 
-func autoplay(entrant_id: int) -> void:
-	play_with_skill(entrant_id, 0.8)
-
-
-## Presses this entrant's keys. skill runs from 0 to 1, where 1 never errs.
-func play_with_skill(entrant_id: int, skill: float) -> void:
+## At skill 1 nothing is ever early or late.
+func autoplay(entrant_id: int, skill := 0.7) -> void:
 	var j: Jumper = jumpers[entrant_id]
 	var loose := 1.0 - skill
 	if j.auto.is_empty():
@@ -536,6 +532,7 @@ func hud(entrant_id: int) -> Dictionary:
 		out.title = "Get ready"
 		return out
 	if shown != null and shown != j:
+		out.watching = shown.called
 		out.title = shown.called
 		if shown.rival.has("country"):
 			out.title += "  " + str(shown.rival.country)

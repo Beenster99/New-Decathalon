@@ -15,7 +15,7 @@ static func begin(script: GDScript, rivals := 0, options := {}) -> JumpEvent:
 static func play(script: GDScript, skill: float, rivals := 0, options := {}) -> Dictionary:
 	var event := begin(script, rivals, options)
 	while event.results().size() < event.entrants.size() and event.clock_s < 900.0:
-		event.play_with_skill(1, skill)
+		event.autoplay(1, skill)
 		event.advance(1.0 / 120.0)
 	var out := {"results": event.results(), "marks": event.jumpers[1].marks, "clock": event.clock_s}
 	event.queue_free()
@@ -124,7 +124,7 @@ static func mirror(script: GDScript) -> String:
 	var a: Jumper = here.jumpers[1]
 	var b: Jumper = there.jumpers[1]
 	while here.results().is_empty() and here.clock_s < 900.0:
-		here.play_with_skill(1, 0.85)
+		here.autoplay(1, 0.85)
 		here.advance(1.0 / 120.0)
 		there.advance(1.0 / 120.0)
 		if step % 6 == 0:
@@ -136,7 +136,7 @@ static func mirror(script: GDScript) -> String:
 		step += 1
 	there.apply_entrant_state(1, here.entrant_state(1), there.clock_s)
 	var same: bool = there.jumpers[1].marks == here.jumpers[1].marks
-	var recorded := there.results().size() == 1 and there.results()[0].mark == here.results()[0].mark
+	var recorded: bool = there.results().size() == 1 and there.results()[0].mark == here.results()[0].mark
 	here.queue_free()
 	there.queue_free()
 	return "" if same and recorded and worst < 0.4 else "same marks %s, recorded %s, apart by %.2f m" % [same, recorded, worst]

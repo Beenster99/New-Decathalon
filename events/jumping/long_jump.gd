@@ -6,8 +6,9 @@ extends JumpEvent
 const ATTEMPTS := 3
 const START_ANGLE := 0.10        ## radians, for a tap
 const ANGLE_RATE := 1.55         ## radians gained in a second of holding
-const KEPT_SPEED := 0.905        ## of the run-up, before the cost of a steep take-off
-const STEEP_COST := 0.42
+const FREE_SPEED := 3.2          ## take-off speed is this much, and a share of the run-up, less the cost of a steep angle
+const KEPT_SPEED := 0.64
+const STEEP_COST := 0.7
 const HIPS_UP := 1.12
 const HIPS_DOWN := 0.5
 const REACH := Vector2(0.42, 0.75)   ## heels ahead of the hips: with no second press, and with a perfect one
@@ -22,7 +23,7 @@ var _lead_line: MeshInstance3D
 
 
 func event_id() -> String: return "long_jump"
-func venue_transform() -> Transform3D: return JumpPlan.at("LONG_JUMP")
+func venue_transform() -> Transform3D: return TrackPlan.LONG_JUMP
 func run_length() -> float: return 38.0
 func ideal_toe(_j: Jumper) -> float: return run_length()
 func hold_ideal() -> float: return 0.2
@@ -33,7 +34,7 @@ func second_ideal(j: Jumper) -> float: return j.flight.end - REACH_BEFORE
 
 func launch(j: Jumper) -> Dictionary:
 	var angle := START_ANGLE + ANGLE_RATE * j.hold
-	var out := {"z": run_length() - j.toe_d, "a": angle, "u": j.plant_speed * (KEPT_SPEED - STEEP_COST * angle * angle), "q": 0.0, "k": 1.0}
+	var out := {"z": run_length() - j.toe_d, "a": angle, "u": (FREE_SPEED + KEPT_SPEED * j.plant_speed) * (1.0 - STEEP_COST * angle * angle), "q": 0.0, "k": 1.0}
 	out.end = air_time(out)
 	if j.second >= 0.0:
 		out.q = clampf(1.0 - absf(j.second - (out.end - REACH_BEFORE)) / 0.3, 0.0, 1.0)
@@ -118,7 +119,7 @@ func prepare_rival(j: Jumper) -> bool:
 
 ## A jump that measures exactly this mark.
 func aim(j: Jumper, mark: float) -> void:
-	j.plant_speed = clampf(5.2 + 0.7 * (mark - 2.0), 5.0, 11.2)
+	j.plant_speed = clampf(7.4 + (mark - 5.5) / 0.7, 4.0, 11.5)
 	j.toe_d = run_length() - 0.04 - 0.02 * (hash(j.id * 31 + j.attempt) % 10)
 	j.hold = hold_ideal()
 	j.second = 0.0
@@ -145,10 +146,6 @@ func settle_rivals(all: bool) -> void:
 # --- Drawing ---
 
 func build_venue() -> void:
-	if not JumpPlan.has("LONG_JUMP"):
-		JumpPlan.box(self, Vector3(1.22, 0.02, 46), Vector3(0, 0, 23), Color(0.09, 0.3, 0.42))
-		JumpPlan.box(self, Vector3(1.22, 0.03, 0.2), Vector3(0, 0, 0.1), Color(0.97, 0.97, 0.95))
-		JumpPlan.box(self, Vector3(3.0, 0.02, 9), Vector3(0, 0, -6.5), Color(0.86, 0.75, 0.52))
 	_spray = CPUParticles3D.new()
 	_spray.emitting = false
 	_spray.one_shot = true
@@ -167,14 +164,14 @@ func build_venue() -> void:
 	_spray.mesh.height = 0.028
 	_spray.mesh.radial_segments = 6
 	_spray.mesh.rings = 3
-	_spray.mesh.material = JumpPlan.material(Color(0.88, 0.78, 0.56))
+	_spray.mesh.material = JumpParts.material(Color(0.88, 0.78, 0.56))
 	add_child(_spray)
 	_dent = MeshInstance3D.new()
 	_dent.mesh = CylinderMesh.new()
 	_dent.mesh.top_radius = 0.3
 	_dent.mesh.bottom_radius = 0.3
 	_dent.mesh.height = 0.006
-	_dent.material_override = JumpPlan.material(Color(0.62, 0.5, 0.31))
+	_dent.material_override = JumpParts.material(Color(0.62, 0.5, 0.31))
 	_dent.visible = false
 	add_child(_dent)
 	_best_line = _line(Color(1.0, 0.55, 0.15))
@@ -182,9 +179,7 @@ func build_venue() -> void:
 
 
 func _line(colour: Color) -> MeshInstance3D:
-	var out := JumpPlan.box(self, Vector3(3.0, 0.012, 0.035), Vector3.ZERO, colour)
-	(out.material_override as StandardMaterial3D).emission_enabled = true
-	(out.material_override as StandardMaterial3D).emission = colour
+	var out := JumpParts.box(self, Vector3(3.0, 0.012, 0.035), Vector3.ZERO, JumpParts.material(colour, 0.6, 1.0))
 	out.visible = false
 	return out
 
