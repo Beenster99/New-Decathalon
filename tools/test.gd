@@ -1,8 +1,11 @@
 extends SceneTree
 ## Runs every */tests/test_*.gd. Each is `extends RefCounted` with test_* methods that return
 ## "" (or nothing) when they pass and a message when they fail. Optional filter: -- <text>
+## PART=1/3 in the environment runs one third of the tests, so that several can share the work.
 func _initialize() -> void:
 	await process_frame
+	var part := OS.get_environment("PART").split("/") if OS.has_environment("PART") else PackedStringArray(["1", "1"])
+	var number := 0
 	var filter := " ".join(OS.get_cmdline_user_args())
 	var failed := 0
 	var passed := 0
@@ -19,6 +22,9 @@ func _initialize() -> void:
 			for method: Dictionary in script.get_script_method_list():
 				var full := "%s/%s:%s" % [area, file, method.name]
 				if not method.name.begins_with("test_") or (filter != "" and not filter in full):
+					continue
+				number += 1
+				if number % int(part[1]) != int(part[0]) - 1:
 					continue
 				if OS.has_environment("TEST_NAMES"):
 					print("> ", full)
