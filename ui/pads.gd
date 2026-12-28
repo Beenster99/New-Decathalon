@@ -22,7 +22,7 @@ const STEP := [0.22, 0.0, 0.04]
 
 static var now: Pads
 
-var kind := "keyboard"                   ## "xbox", "playstation", "nintendo" or "keyboard"
+var kind := "xbox"                       ## "xbox", "playstation", "nintendo" or "keyboard". Nobody has pressed anything yet, and this is a gamepad game
 var device := -1                         ## the gamepad used last, or -1
 var in_menus := true                     ## set by Screens
 var last_shake := []                     ## for tests
@@ -85,7 +85,8 @@ func _use(new_kind: String, new_device: int) -> void:
 func _connection_changed(which: int, connected: bool) -> void:
 	if connected:
 		_use(brand(Input.get_joy_name(which)), which)
-		connection.emit("Gamepad connected", false)
+		if Time.get_ticks_msec() > 4000:      # at the start it was there all along
+			connection.emit("Gamepad connected", false)
 		return
 	_pulled.clear()
 	if which != device:

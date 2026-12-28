@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes and plays the game's own music: title and results, each an endless loop. Every note is in this file, composed for
+"""Writes and plays the game's own music: title, results, day two and podium, each an endless loop. Every note is in this file, composed for
 this game, so it is free to share and in git. Needs numpy and ffmpeg."""
 import pathlib, subprocess, numpy as np
 OUT = pathlib.Path(__file__).parent / "own"
@@ -163,6 +163,33 @@ def results():
     s.finish("music_results", 0.32)
 
 
+def day_two():
+    """The results of the second day: the same calm, a little later and further on. Picked notes over a walking bass, in 3/4."""
+    s = Song(132, 16 * 3)
+    h, sn = hat(0.018), snare()
+    chords = ["Bm", "G", "D/F#", "Asus", "Em7", "G", "F#m", "A"] * 2
+    tune = {4: [("G4", 2), ("B4", 1)], 5: [("D5", 2), ("B4", 1)], 6: [("C#5", 2), ("A4", 1)], 7: [("E5", 3)], 8: [("F#5", 2), ("D5", 1)], 9: [("B4", 3)], 10: [("A4", 1), ("D5", 1), ("F#5", 1)], 11: [("E5", 3)],
+        12: [("D5", 2), ("G5", 1)], 13: [("F#5", 1), ("D5", 2)], 14: [("C#5", 1.5), ("E5", 1.5)], 15: [("A4", 3)]}
+    for bar, chord in enumerate(chords):
+        at = bar * 3
+        notes = CHORDS[chord]
+        low = hz(notes[0]) / (2 if hz(notes[0]) > 100 else 1)
+        for beat, f in [(0, low), (2, hz(notes[1]) / 2)]:
+            s.put(at + beat, saw(f, 0.9 * s.beat, 280, hold=0.6, fall=0.2, voices=1), 0.42, room=0.04)
+        for j, note in enumerate(notes[1:]):
+            s.put(at, saw(hz(note), 3 * s.beat - 0.08, 700, attack=0.22, release=0.4, voices=4, spread=0.008), 0.1, [0.2, 0.8, 0.5][j], 0.6)
+        for i, step in enumerate([1, 2, 3, 2, 3, 2]):
+            s.put(at + i / 2, saw(hz(notes[step]) * 2, 0.12, 1700, hold=0.1, fall=0.1, voices=1), 0.09 if i % 2 == 0 else 0.06, 0.25 + 0.1 * i, 0.7)
+        s.put(at, tom(80), 0.25, room=0.3)
+        s.put(at + 1, h, 0.05, 0.6, 0.1); s.put(at + 2, sn, 0.09, 0.45, 0.4); s.put(at + 2.5, h, 0.03, 0.6, 0.1)
+        if bar in tune:
+            beat = at
+            for note, long in tune[bar]:
+                s.put(beat, saw(hz(note), long * s.beat * 0.95, 1400, attack=0.04, release=0.3, voices=2, spread=0.005), 0.13, 0.5, 0.7)
+                beat += long
+    s.finish("music_day_two", 0.32)
+
+
 def podium():
     """Slow and proud: horns alone, then everybody, with drums like a parade's."""
     s = Song(88, 12 * 4)
@@ -196,3 +223,4 @@ OUT.mkdir(exist_ok=True)
 title()
 results()
 podium()
+day_two()

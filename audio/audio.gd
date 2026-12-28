@@ -13,13 +13,14 @@ const CUES := {
 	"gun": [{"sound": "gun", "db": 0.0}],
 	"release": [{"sound": "throw", "db": -4.0, "spread": 0.08}],
 	"bar_down": [{"sound": "bar_down"}], "hurdle_down": [{"sound": "hurdle_down", "db": -2.0, "spread": 0.08}],
+	"record": [{"sound": "crowd_roar", "db": -3.0, "bus": "Crowd"}],
 	"bell": [{"sound": "bell"}, {"sound": "bell", "delay": 0.28}, {"sound": "bell", "delay": 0.56}, {"sound": "bell", "delay": 0.84}, {"sound": "bell", "delay": 1.12}, {"sound": "bell", "delay": 1.4}]}
 ## Moments that sound different in each event: what is landed on, and what the last foot or the pole is planted on.
 const BY_EVENT := {
 	"landing": {"long_jump": "land_sand", "high_jump": "land_mat", "pole_vault": "land_mat", "shot_put": "land_heavy", "discus": "land_heavy", "javelin": "land_stick"},
 	"plant": {"long_jump": "take_off", "high_jump": "step_2", "pole_vault": "plant"}}
 const LOOPS := ["crowd_calm", "crowd_excited", "crowd_clap", "rain"]
-const MUSIC := ["music_title", "music_results", "music_podium"]
+const MUSIC := ["music_title", "music_results", "music_day_two", "music_podium"]
 const VOICES_AT_ONCE := 24
 const STEP_M := [0.8, 2.2]       ## metres a step covers at a walk and at full speed
 
@@ -28,6 +29,7 @@ var _loops := {}
 var _sounds := {}
 var speech := Speech.new()
 var _music := {}
+var _left_at := {}             ## tune -> where it was when it faded out, so that it does not begin the same way each time
 var _tune := ""                ## which music should be heard, or none
 var _rain := 0.0
 var _event: SportEvent
@@ -151,7 +153,7 @@ func music(tune: String) -> void:
 func _start(loop_name: String, anywhere: bool) -> void:
 	var player: AudioStreamPlayer = _loops[loop_name]
 	if player.stream != null and not deaf and (not player.playing or not anywhere):
-		player.play(randf() * player.stream.get_length() if anywhere else 0.0)
+		player.play(randf() * player.stream.get_length() if anywhere else float(_left_at.get(loop_name, 0.0)))
 
 
 ## Back at the title: the stadium empties slowly.
@@ -266,6 +268,7 @@ func _mix(loop_name: String, loudness: float, delta: float) -> void:
 	now = lerpf(now, loudness, 1.0 - exp(-delta * 4.0))
 	player.volume_db = linear_to_db(maxf(now, 0.0001))
 	if loop_name in MUSIC and loudness == 0.0 and now < 0.002 and player.playing:
+		_left_at[loop_name] = player.get_playback_position()
 		player.stop()
 
 

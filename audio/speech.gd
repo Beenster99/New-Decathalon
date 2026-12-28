@@ -3,6 +3,8 @@ extends Node
 ## The commentator and the stadium announcer, who share one microphone and never talk over each other. Lines wait their turn
 ## for a moment and are dropped when they are out of date. Something big may cut off something small.
 
+signal said(line: String)
+
 const GREAT := 900            ## points from which a mark is praised to the skies
 const GOOD := 650
 const BREATH_S := 0.35
@@ -13,7 +15,8 @@ var _waiting: Array[Dictionary] = []
 var _weight := 0
 var _quiet_at := 0.0
 var _clock := 0.0
-var _last := {}                 ## group -> the variant used last
+var _used := {}                 ## group -> its variants said already, in the order they were
+var _totals := {}               ## kind of place -> how often it was spoken of in this contest
 var _said_at := {}              ## group -> when
 var _event: SportEvent
 var _finished := 0
@@ -69,6 +72,7 @@ func step(delta: float) -> void:
 	if stream == null:
 		return
 	spoken.append(chosen)
+	said.emit(chosen)
 	_weight = next.weight
 	_quiet_at = _clock + stream.get_length() + BREATH_S
 	if not Audio.deaf:
@@ -76,19 +80,31 @@ func step(delta: float) -> void:
 		_mouth.play()
 
 
-## A variant of the group other than the last one.
+## A variant of the group that has not been heard yet. Once all have been, those heard longest ago come again.
 func _pick(line: String) -> String:
+	var found := _ways(line)
+	if found.is_empty():
+		return line
+	var used: Array = _used.get_or_add(line, [])
+	var fresh := found.filter(func(each: String) -> bool: return each not in used)
+	if fresh.is_empty():
+		fresh = used.slice(0, maxi(used.size() / 2, 1))
+	var chosen: String = fresh.pick_random()
+	used.erase(chosen)
+	used.append(chosen)
+	return chosen
+
+
+## The line itself, if it was recorded, and those that end in _1, _2 and so on.
+func _ways(line: String) -> Array[String]:
 	var found: Array[String] = []
-	for i in range(1, 9):
+	if Audio.sound(line) != null:
+		found.append(line)
+	for i in range(1, 10):
 		if Audio.sound("%s_%d" % [line, i]) == null:
 			break
 		found.append("%s_%d" % [line, i])
-	if found.is_empty():
-		return line
-	if found.size() > 1:
-		found.erase(_last.get(line, ""))
-	_last[line] = found.pick_random()
-	return _last[line]
+	return found
 
 
 # ---------------------------------------------------------------- What there is to say
@@ -119,9 +135,32 @@ func close(contest: Contest, me: int) -> void:
 		for row: Dictionary in rows:
 			if row.id == me:
 				var how := "first" if row.place == 1 else ("close" if row.place <= 3 else ("mid" if row.place <= rows.size() * 0.75 else "last"))
-				say("commentator_total_" + how, 2, 0.8, 4.0)
+				var was := _place_before(contest, me)
+				if row.place > 1 and was > 0 and absi(was - row.place) >= 2:
+					how = "up" if row.place < was else "down"
+				if contest.done.size() == 1:
+					_totals = {}
+				_totals[how] = _totals.get(how, 0) + 1
+				if _totals[how] <= _ways("commentator_total_" + how).size():      # better silent than the same again
+					say("commentator_total_" + how, 2, 0.8, 4.0)
+	if contest.done.size() == 5 and contest.events == Scoring.ORDER:
+		say("commentator_day_two", 2, 1.2, 6.0)
 	if next != "":
 		introduce(next, 4.0)
+
+
+## This player's place before the last event, or 0 after the first one.
+func _place_before(contest: Contest, me: int) -> int:
+	if contest.done.size() < 2:
+		return 0
+	var last: String = contest.done.keys()[-1]
+	var rows := contest.standings()
+	var before := func(row: Dictionary) -> int: return row.total - int(row.points.get(last, 0))
+	var mine := 0
+	for row: Dictionary in rows:
+		if row.id == me:
+			mine = before.call(row)
+	return 1 + rows.filter(func(row: Dictionary) -> bool: return before.call(row) > mine).size()
 
 
 ## Rivals are heard of only when it matters. mine says whether it is about this player.
@@ -132,6 +171,9 @@ func hear(cue_name: StringName, data: Dictionary, mine: bool) -> void:
 			say("announcer_name_%d" % data.id, 3, 0.4, 5.0)
 		elif mine and data.place == 1:
 			say("commentator_champion", 2, 1.5, 5.0)
+		return
+	if cue_name == &"record":
+		say("commentator_record_total" if data.get("total", false) else "commentator_record", 2, 0.1, 6.0)
 		return
 	if _event == null:
 		return
@@ -145,7 +187,7 @@ func hear(cue_name: StringName, data: Dictionary, mine: bool) -> void:
 				say("announcer_false_start", 2)
 		&"lead_change":
 			if race and _event.clock_s > 2.5 and _finished == 0:
-				say("commentator_me_lead" if mine else "commentator_lead_%d" % id, 1, 0.2, 0.8, 6.0)
+				say("commentator_me_lead" if mine else "commentator_lead_%d" % id, 1, 0.2, 0.8, 6.0 if mine else 1200.0)
 		&"finish":
 			_finished += 1
 			if _finished == 1:
@@ -175,7 +217,8 @@ func hear(cue_name: StringName, data: Dictionary, mine: bool) -> void:
 				say("commentator_kick", 1, 0.1)
 		&"attempt_start":
 			if mine and int(data.get("attempt", 1)) > 1:
-				say("commentator_field", 0, 0.8, 1.0, 20.0)
+				var last := int(data.attempt) == 3
+				say(("commentator_bar_last" if _event is BarJump else "commentator_last") if last else "commentator_field", 1 if last else 0, 0.8, 1.5, 12.0)
 
 
 func _judge(group: String, mark: float, delay: float) -> void:

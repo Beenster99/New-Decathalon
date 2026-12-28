@@ -11,6 +11,10 @@ var hud := Hud.new()
 var plan := {}                 ## what the host has chosen: {rivals, difficulty, seed, events}
 var names := {}                ## entrant id -> {name, country, kit, mine}
 var solo := true
+var practice := ""             ## the event that is being practised, or ""
+var coach: Coach               ## in practice
+var coach_tries: Array = []    ## what the coach said about each try
+var news := {}                 ## what the last result means for the records, from Records.take()
 var message := ""              ## shown once by the next screen that opens
 var podium: Ceremony           ## while the best three are being cheered
 var _jog: Jog                  ## behind the menus
@@ -76,6 +80,7 @@ func event_opened(event: SportEvent, entrants: Array) -> void:
 		names.merge(names_from(Net.contest.entrants()))
 	close_page()
 	hud.open(event, names, _event_heading(event.event_id()))
+	coach = Coach.attach(event, Net.local_entrant_id()) if practice != "" else null
 	Audio.open(event)
 
 
@@ -118,7 +123,7 @@ func _close_podium() -> void:
 
 ## Athletes jog behind the menus, but never while an event is on.
 func _set_jog() -> void:
-	var wanted := _event == null and podium == null and _name not in ["", "results", "pause", "ceremony"]
+	var wanted := _event == null and podium == null and _name not in ["", "results", "tried", "pause", "ceremony"]
 	if wanted and _jog == null:
 		_jog = Jog.new()
 		get_parent().add_child(_jog)
@@ -129,6 +134,7 @@ func _set_jog() -> void:
 
 ## The big screen in the stadium shows the same table as the display, or the standings after an event.
 func _process(_delta: float) -> void:
+	hud.tip = coach.tip if coach != null and is_instance_valid(coach) else ""
 	if Time.get_ticks_msec() < _screen_next:
 		return
 	_screen_next = Time.get_ticks_msec() + 500
@@ -163,19 +169,20 @@ func show_page(page: String) -> void:
 	hud.visible = page == "pause"
 	Pads.now.in_menus = true
 	get_tree().paused = solo and over_event
-	if page not in ["ceremony", "results"]:
+	if page not in ["ceremony", "results", "tried"]:
 		_close_podium()
 	_screen.build()
 	_screen.join_ends()
 	_set_jog()
 	if not over_event:
-		Audio.music({"results": "music_results", "ceremony": "music_podium"}.get(page, "music_title"))
+		var late := Net.contest != null and Net.contest.done.size() >= 5
+		Audio.music({"results": "music_day_two" if late else "music_results", "tried": "music_results", "ceremony": "music_podium"}.get(page, "music_title"))
 	message = ""
-	if page in ["results", "ceremony"]:
+	if page in ["results", "tried", "ceremony"]:
 		# The player may still be hammering the buttons, and must not press on by accident.
-		var opened := _screen
+		var opened := _screen.get_instance_id()      # it may have closed by then
 		get_tree().create_timer(SETTLE_S).timeout.connect(func() -> void:
-			if _screen == opened:
+			if _screen != null and _screen.get_instance_id() == opened:
 				_screen.focus_first())
 	else:
 		_screen.focus_first()
@@ -231,11 +238,28 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Begins a contest with what is planned.
 func start_contest() -> void:
+	practice = ""
 	Settings.set_value("contest/rivals", plan.rivals)
 	Settings.set_value("contest/difficulty", plan.difficulty)
+	_begin(plan)
+
+
+## One event alone, with a coach. What is planned for a contest stays as it is.
+func start_practice(event_id: String) -> void:
+	solo = true
+	practice = event_id
+	_begin({"rivals": 0, "difficulty": plan.difficulty, "seed": new_seed(), "events": [event_id]})
+
+
+func _begin(what: Dictionary) -> void:
+	if solo and Net.get_state() in ["loading", "in_event"]:      # from the pause: what is on now is thrown away
+		_leaving = true
+		_event = null
+		Net.leave_session()
+		_leaving = false
 	if solo and Net.get_state() == "offline":
 		Net.host_session({"solo": true})
-	Net.start_contest(plan)
+	Net.start_contest(what)
 	Net.start_event()
 
 
@@ -252,6 +276,7 @@ func resume_contest(file: String) -> void:
 		message = "That contest could not be opened."
 		show_page("saved")
 		return
+	practice = ""
 	plan = {"rivals": Net.contest.rivals.size(), "difficulty": Net.contest.difficulty, "seed": Net.contest.contest_seed, "events": Array(Net.contest.events)}
 	if solo:
 		Net.start_event()
@@ -265,7 +290,10 @@ func next_event() -> void:
 
 ## The same contest from the start, on a new day: the same rivals, with new form.
 func again() -> void:
-	start_contest()
+	if practice != "":
+		start_practice(practice)
+	else:
+		start_contest()
 
 
 func leave(to := "title") -> void:
@@ -274,13 +302,14 @@ func leave(to := "title") -> void:
 	_event = null
 	Net.leave_session()
 	_leaving = false
+	practice = ""
 	show_page(to)
 
 
 func _on_state(state: String) -> void:
 	match state:
 		"offline":
-			if not _leaving and _name not in ["title", "setup", "saved", "join", "options", "check"]:
+			if not _leaving and _name not in ["title", "setup", "saved", "join", "options", "check", "practice"]:
 				_event = null
 				Audio.leave()
 				if message == "":
@@ -292,17 +321,28 @@ func _on_state(state: String) -> void:
 				show_page("lobby")
 
 
-func _on_result(_event_id: String, _results: Array) -> void:
-	if not (before_results.is_valid() and before_results.call()):
+func _on_result(event_id: String, _results: Array) -> void:
+	news = Records.take(Net.contest, event_id, Net.local_entrant_id()) if Net.contest != null else {}
+	if coach != null and is_instance_valid(coach):
+		coach_tries = coach.tries
+	if practice != "":
+		show_results()
+	elif not (before_results.is_valid() and before_results.call()):
 		show_results()
 
 
 func show_results() -> void:
 	hud.close()
 	Audio.close(Net.contest)
+	for key: String in news:
+		if news[key].new and news[key].before > 0.0:
+			Audio.cue(&"record", {"id": Net.local_entrant_id(), "total": key == "total"})
 	var contest: Contest = Net.contest
 	var ends: bool = contest.current_event() == "" and contest.events.size() > 1 and contest.entrants().size() > 1
-	show_page("ceremony" if ends else "results")
+	if practice != "":
+		show_page("tried")
+	else:
+		show_page("ceremony" if ends else "results")
 
 
 ## The host called the event off, or ended the contest.
@@ -315,6 +355,8 @@ func _on_cancelled(_why: Variant = null) -> void:
 
 
 func _event_heading(event_id: String) -> String:
+	if practice != "":
+		return "Practice: " + Look.event_name(event_id)
 	if Net.contest == null or Net.contest.events.size() < 2:
 		return Look.event_name(event_id)
 	return "%s   Event %d of %d" % [Look.event_name(event_id), Net.contest.events.find(event_id) + 1, Net.contest.events.size()]

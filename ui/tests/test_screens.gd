@@ -134,7 +134,7 @@ func _by_gamepad(screens: Screens) -> String:
 	await _pad(screens, [UP, A])
 	if screens.page_name() != "title":
 		return "Up from the first line of the pause should come to Leave, not %s" % screens.page_name()
-	await _pad(screens, [DOWN, DOWN, A, A, A, RIGHT, A, JOY_BUTTON_X, B])
+	await _pad(screens, [DOWN, DOWN, DOWN, A, A, A, RIGHT, A, JOY_BUTTON_X, B])
 	if screens.page_name() != "join":
 		return "Join friends did not open"
 	var code := RoomCode.generate().text
@@ -189,6 +189,55 @@ func test_triggers_and_rumble() -> String:
 	return "" if others.is_empty() and Pads.now.last_shake.size() == 3 else "Rumble: %s then %s" % [others, Pads.now.last_shake]
 
 
+func test_records() -> String:
+	var path := "user://test_records.cfg"
+	DirAccess.remove_absolute(path)
+	Records.open(path)
+	var steps := [Records.offer("100m", 11.0), Records.offer("100m", 11.2), Records.offer("100m", 10.9), Records.offer("javelin", 50.0), Records.offer("javelin", 49.0), Records.offer("discus", 0.0)]
+	var new := steps.map(func(s: Dictionary) -> bool: return s.new)
+	Records.open(path)                       # as after a restart
+	var kept: Array = [Records.best("100m").get("mark"), Records.best("javelin").get("mark"), Records.best("discus")]
+	Records.open("")
+	DirAccess.remove_absolute(path)
+	return "" if new == [true, false, true, true, false, false] and kept == [10.9, 50.0, {}] else "New: %s, kept: %s" % [new, kept]
+
+
+## A whole practice from the title: the event, the page with the tips, again, and back to the list.
+func test_practice_by_buttons() -> String:
+	Records.open("")
+	var screens := await _screens()
+	var fault := await _practise(screens)
+	Net.leave_session()
+	Records.open("")
+	screens.free()
+	return fault
+
+
+func _practise(screens: Screens) -> String:
+	screens.open_title()
+	screens.plan.rivals = 6
+	await _press(screens, "Practice")
+	await _press(screens, "Long jump")
+	for round_number in 2:
+		if Net.get_state() != "loading" or Array(Net.contest.events) != ["long_jump"] or not Net.contest.rivals.is_empty():
+			return "Practice did not start the long jump alone"
+		var event: SportEvent = load("res://events/jumping/long_jump.gd").new()
+		screens.add_child(event)
+		event.setup(Net.contest.field_for("long_jump"), {})
+		screens.event_opened(event, event.entrants)
+		Net.report_loaded()
+		event.finished.connect(func(results: Array) -> void: Net.send_result("long_jump", results))
+		while Net.get_state() == "in_event" and event.clock_s < 200.0:
+			event.autoplay(1, 0.3)
+			event.advance(1.0 / 60.0)
+			screens.coach.step()
+		if screens.page_name() != "tried" or screens.coach_tries.size() != 3 or screens.coach_tries.any(func(t: Dictionary) -> bool: return t.tip == ""):
+			return "After practice: page %s, tips %s" % [screens.page_name(), screens.coach_tries]
+		event.free()
+		await _press(screens, "Try again" if round_number == 0 else "Another event")
+	return "" if screens.page_name() == "practice" and Net.get_state() == "offline" and screens.practice == "" and screens.plan.rivals == 6 else "Another event led to %s" % screens.page_name()
+
+
 func test_saved_contest_reads_well() -> String:
 	var page: GDScript = load("res://ui/screens/saved.gd")
 	var title: String = page.title_of({"events": 10, "events_done": 4})
@@ -212,7 +261,7 @@ func test_settings_survive_a_bad_file() -> String:
 
 func test_every_page_opens() -> String:
 	var screens := await _screens()
-	for page: String in ["title", "setup", "help", "options", "credits", "saved", "join", "check"]:
+	for page: String in ["title", "setup", "practice", "help", "options", "credits", "saved", "join", "check"]:
 		screens.show_page(page)
 		await screens.get_tree().process_frame
 		if screens.page_name() != page or screens.get_viewport().gui_get_focus_owner() == null:

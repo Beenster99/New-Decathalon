@@ -18,6 +18,15 @@ func _ready() -> void:
 	add_child(_face)
 
 
+## A coach's tip, shown under the hint until it is "".
+var tip := "":
+	set(value):
+		if value != tip:
+			tip = value
+			_face.tip = value
+			_face.queue_redraw()
+
+
 func say(big: String, small := "") -> void:
 	_face.told = {"title": big, "hint": small}
 	_face.queue_redraw()
@@ -47,6 +56,7 @@ func board_rows() -> Array:
 
 class Face extends Control:
 	var told := {}
+	var tip := ""
 	var event: SportEvent
 	var names := {}
 	var heading := ""
@@ -63,6 +73,8 @@ class Face extends Control:
 		event.attempt_ended.connect(_on_attempt)
 
 	func _on_attempt(id: int, attempt: Dictionary) -> void:
+		if event == null:
+			return                           # rivals finish their round after the results
 		if attempt.status != SportEvent.OK:
 			if not _best.has(id):
 				_out[id] = "Foul"
@@ -142,6 +154,11 @@ class Face extends Control:
 			Look.sheet(self, Look.slanted(Rect2(middle - wide / 2.0 - 34, 126, wide + 60, 46)), 32, Look.PAPER, 4.0)
 			Prompts.write(self, hint, middle, 149, px, Look.INK, "strong", HORIZONTAL_ALIGNMENT_CENTER)
 		middle = size.x / 2.0
+		if tip != "" and tip != hint:
+			var words := "Tip: " + tip
+			var long := Prompts.width(words, 32, "strong")
+			Look.sheet(self, Look.slanted(Rect2(middle - long / 2.0 - 34, 188, long + 60, 54)), 35, Look.SUN, 4.0)
+			Prompts.write(self, words, middle, 215, 32, Look.INK, "strong", HORIZONTAL_ALIGNMENT_CENTER)
 		var meters: Array = told.get("meters", [])
 		var each := minf(760.0, (size.x - 160.0) / maxf(meters.size(), 1))
 		for i in meters.size():
@@ -156,7 +173,7 @@ class Face extends Control:
 		if told.get("kick_ready", false):
 			parts.append("Kick ready")
 		if int(told.get("attempts", 0)) > 1:
-			parts.append("Attempt %d of %d" % [told.get("attempt", 1), told.attempts])
+			parts.append("Attempt %d of %d" % [maxi(int(told.get("attempt", 1)), 1), told.attempts])
 		if told.has("height"):
 			parts.append("Bar at %.2f m" % told.height)
 		var face := Look.font("strong")

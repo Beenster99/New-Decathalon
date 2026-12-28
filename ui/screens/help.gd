@@ -9,7 +9,7 @@ const STEPS := {
 		["press", "Press just before you land to throw your heels forward."], "A foot over the board is a foul. You have three jumps, and the best one counts."],
 	"shot_put": [["run", "Tap in turn to build power."], ["hold", "Hold to drive across the circle."], ["let_go", "Let go as your arm reaches up."],
 		"Too early is flat and weak. Much too late steps over the stop board."],
-	"high_jump": [["run", "Run in."], ["press", "Press at the yellow line to start the curve."], ["hold", "Hold to take off, and let go for lift."], ["press", "Press again to arch over the bar."],
+	"high_jump": [["run", "Run in."], ["press", "Press at the yellow mark to start the curve."], ["hold", "Hold to take off, and let go for lift."], ["press", "Press again to arch over the bar."],
 		"Three failures in a row and you are out. The last height you cleared counts."],
 	"400m": [["run", "Run one lap. Keep your energy inside the marked range."], ["press", "Dip at the line."], "Go off too hard and the last bend hurts."],
 	"110m_hurdles": [["run", "Keep the rhythm going between the hurdles."], ["press", "Press on the bright strip before each hurdle."], "Hitting a hurdle costs speed, but never the race."],

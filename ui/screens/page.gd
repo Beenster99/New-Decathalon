@@ -170,6 +170,14 @@ func nation_entry(column: Container) -> void:
 	row.asked.connect(func() -> void: open(NationPicker.new(codes[row.index], row.pick)))
 
 
+## What the last result means for the player's records.
+func record_line(column: Container, key: String) -> void:
+	var news: Dictionary = screens.news.get(key, {})
+	if not news.is_empty():
+		var words := Records.news_text(key, news)
+		column.add_child(Look.label(words, 34, "strong" if news.new else "text", Look.CORAL if news.new else Look.QUIET))
+
+
 ## The line at the foot that says which buttons do what.
 func keys(column: Container, text: String) -> void:
 	column.add_child(PromptLine.new(text))

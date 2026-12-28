@@ -37,6 +37,9 @@ func build() -> void:
 	else:
 		left.add_child(Look.label(mine.cells[0], 100, "display"))
 		left.add_child(Look.label("0 points this time", 40, "strong"))
+	record_line(left, _event_id)
+	if screens.news.has("total"):
+		record_line(left, "total")
 	if several:
 		for standing: Dictionary in contest.standings():
 			if standing.id == Net.local_entrant_id():

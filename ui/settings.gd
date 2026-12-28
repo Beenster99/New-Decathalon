@@ -47,6 +47,7 @@ func _ready() -> void:
 	if DisplayServer.get_name() == "headless" or not OS.get_cmdline_user_args().is_empty():
 		_file = ""
 	else:
+		Records.open(Records.FILE)
 		_apply_video()
 
 
