@@ -39,8 +39,9 @@ func enter(next: Phase, at_s: float) -> void:
 	phase_at = at_s
 
 
-func reset_run(top_speed: float) -> void:
+func reset_run(top_speed: float, kindness := 1.0) -> void:
 	drive = RunDrive.new()
+	drive.kindness = kindness
 	drive.top_speed = top_speed
 	flight = {}
 	hold = 0.0

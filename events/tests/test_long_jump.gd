@@ -25,6 +25,7 @@ static func play(script: GDScript, skill: float, rivals := 0, options := {}) -> 
 static func jump(rate: float, behind: float, hold: float, second: float) -> float:
 	var event := LongJump.new()
 	var j := Jumper.new()
+	j.reset_run(event.top_speed(), event.kindness())
 	var t := 0.0
 	var next := 0.1
 	var foot := 0

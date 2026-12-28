@@ -26,6 +26,8 @@ var _lead: MarkFlag
 
 func event_id() -> String: return "long_jump"
 func venue_transform() -> Transform3D: return TrackPlan.LONG_JUMP
+func top_speed() -> float: return 11.5
+func kindness() -> float: return 0.62
 func run_length() -> float: return 38.0
 func ideal_toe(_j: Jumper) -> float: return run_length()
 func too_late(j: Jumper) -> bool: return j.drive.distance > run_length() + TOO_LATE_M

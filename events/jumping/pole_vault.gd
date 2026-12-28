@@ -26,7 +26,7 @@ var _pole: VaultPole
 func event_id() -> String: return "pole_vault"
 func venue_transform() -> Transform3D: return TrackPlan.POLE_VAULT
 func ground_under(at: Vector3) -> float: return TrackPlan.VAULT_MAT_TOP if TrackPlan.VAULT_MAT.has_point(Vector2(at.x, at.z)) else 0.0
-func top_speed() -> float: return 10.5
+func top_speed() -> float: return 10.4
 func run_length() -> float: return 35.0
 func ideal_toe(_j: Jumper) -> float: return run_length() - TOE_Z
 func run_move() -> StringName: return &"pv_run"
