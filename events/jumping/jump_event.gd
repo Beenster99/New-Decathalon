@@ -32,6 +32,8 @@ var _rng := RandomNumberGenerator.new()
 func venue_transform() -> Transform3D: return Transform3D.IDENTITY
 func build_venue() -> void: pass
 func top_speed() -> float: return RunDrive.TOP_SPEED
+## Below 1, slower tapping loses less than its share of speed.
+func kindness() -> float: return 0.65
 ## Metres from the start of the run-up to the line that matters.
 func run_length() -> float: return 36.0
 ## Where the foot should go down, in metres run.
@@ -109,7 +111,7 @@ func setup(for_entrants: Array, options := {}) -> void:
 		jumpers[j.id] = j
 		_sit(j)
 	if focus != null:
-		focus.reset_run(top_speed())
+		focus.reset_run(top_speed(), kindness())
 		_place(focus)
 
 
@@ -177,7 +179,7 @@ func _next(j: Jumper) -> void:
 		if shown != null:
 			_sit(shown)
 		shown = j
-	j.reset_run(top_speed())
+	j.reset_run(top_speed(), kindness())
 	j.told = {}
 	if next_attempt(j):
 		moment.emit(&"attempt_start", {"id": j.id, "attempt": j.attempt})
@@ -346,7 +348,7 @@ func _someone_to_watch() -> Jumper:
 		var seen_b := int(_watched.get(b.id, 0))
 		return rival_interest(a) > rival_interest(b) if seen_a == seen_b else seen_a < seen_b)
 	for j: Jumper in waiting:
-		j.reset_run(top_speed())
+		j.reset_run(top_speed(), kindness())
 		if prepare_rival(j):
 			return j
 	return null
@@ -426,7 +428,7 @@ func apply_entrant_state(entrant_id: int, state: Dictionary, _at_s: float) -> vo
 	var phase := int(state.p)
 	if phase != j.phase:
 		if phase < Jumper.Phase.PLANT:
-			j.reset_run(top_speed())
+			j.reset_run(top_speed(), kindness())
 			j.told = {}
 		j.enter(phase as Jumper.Phase, clock_s)
 	set_height_of(j, float(state.get("h", 0.0)))
