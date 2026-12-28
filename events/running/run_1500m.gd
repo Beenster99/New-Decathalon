@@ -28,12 +28,13 @@ func _init() -> void:
 	chute = false
 	has_set = false
 	uses_energy = true
-	steady_speed = 6.05
+	steady_speed = 6.02
+	rhythm_drain = 4.5
 	drain_power = 4.0
 	tired_speed = 0.5
-	auto_rate = 2.13
+	auto_rate = 2.4
 	middle_m = 4.0
-	how_to = "Tap {step_left} and {step_right} calmly and stay close behind someone. Press {action} once for your final kick"
+	how_to = "Tap {step_left} and {step_right} evenly and stay close behind someone. Press {action} once for your final kick"
 
 
 func event_id() -> String:
@@ -149,5 +150,7 @@ func _pose_of(runner: RaceRunner) -> Array:
 func autoplay(entrant_id: int, skill := 0.7) -> void:
 	super(entrant_id, skill)
 	var runner: RaceRunner = _runners[entrant_id]
-	if runner.kick_at == INF and length_m - runner.distance < 200.0:
+	if not _auto.has("kick_m"):
+		_auto.kick_m = 190.0 + clampf(_auto_rng.randfn(0.0, 130.0), -150.0, 300.0) * (1.0 - skill)
+	if runner.kick_at == INF and length_m - runner.distance < _auto.kick_m:
 		press(entrant_id, &"action", clock_s)

@@ -4,7 +4,9 @@ extends SportEvent
 ## Each race sets its numbers in _init and adds its own twist in the functions marked "for a race to change".
 
 const FASTEST_REACTION_S := 0.1
-const KINDNESS := 0.75          ## so that ordinary fingers still make a race of it
+const KINDNESS := 0.68          ## so that ordinary fingers still make a race of it
+const PACK := 0.95              ## the pack goes at the pace of a rival of this skill, as a usual player does
+const FAIR_BY := 0.07           ## energy this far from an even use of it is still in the marked range
 const USUAL_WIDTH := 17.5       ## metres across the picture
 const START_WIDTH := 14.0
 const HELD_S := 0.7             ## a false start costs this long at the gun, not the whole race
@@ -22,8 +24,9 @@ var has_set := true            ## the 1500 m goes from the marks straight to the
 var uses_energy := false
 var steady_speed := 0.0         ## the speed that just empties the store over this distance
 var drain_power := 3.0
+var rhythm_drain := 0.0         ## how much more energy uneven steps take
 var tired_speed := 0.6          ## the share of top speed left with nothing in the store
-var auto_rate := 7.05           ## autoplay's steps a second
+var auto_rate := 0.0            ## the best even pace in steps a second, for autoplay. 0: as fast as fingers go
 var most_width := 24.0         ## as far as the picture widens to keep the leader on it
 var middle_m := TrackPlan.LANES * TrackPlan.LANE_WIDTH / 2.0   ## this far out from the inside edge is the middle of the picture
 var how_to := "Tap {step_left} and {step_right} in turn. An even rhythm is a fast one"
@@ -35,8 +38,8 @@ var _said := {}
 var _leader := 0
 var _leader_since := 0.0
 var _seed := 0
-var _auto_next := 0.18
-var _auto_steps := 0
+var _auto := {}                 # autoplay's hand: when the next step is due, and what it misjudges
+var _auto_rng := RandomNumberGenerator.new()
 var _blocks: Array[Node3D] = []
 var _ring: Node3D
 var _wide := USUAL_WIDTH
@@ -219,7 +222,7 @@ func _run(runner: RaceRunner, delta: float) -> void:
 	if uses_energy and not runner.done:
 		# Set so that steady_speed kept up for the whole distance uses exactly all of it.
 		var use := pow(drive.speed / steady_speed, drain_power) * steady_speed / length_m
-		runner.energy = maxf(0.0, runner.energy - use * delta * clock_rate * _drain_share(runner))
+		runner.energy = maxf(0.0, runner.energy - use * delta * clock_rate * _drain_share(runner) * (1.0 + rhythm_drain * (1.0 - drive.evenness)))
 
 
 func _extra_way(_runner: RaceRunner) -> float:
@@ -315,7 +318,7 @@ func hud(entrant_id: int) -> Dictionary:
 	if uses_energy:
 		var ideal := 1.0 - clampf(runner.distance / length_m, 0.0, 1.0)
 		out.meters.append({"id": "energy", "text": "Energy", "value": runner.energy,
-			"good_from": maxf(ideal - 0.07, 0.0), "good_to": minf(ideal + 0.07, 1.0)})
+			"good_from": maxf(ideal - FAIR_BY, 0.0), "good_to": minf(ideal + FAIR_BY, 1.0)})
 	if runner.held_until > clock_s:
 		out.hint = "False start. Wait"
 	var ranked := standing()
@@ -368,14 +371,27 @@ func _choose_width(delta: float) -> void:
 	_wide = lerpf(_wide, clampf((gap + 2.5) / 0.6, USUAL_WIDTH, most_width), 1.0 - exp(-delta * 0.9))
 
 
-## Taps at about auto_rate, and dips on the line.
+## Plays as a person would, for tests, smoke runs and balance. skill 0 is a beginner and 1 never errs. As in the field
+## events, fingers go from 5 to 8.5 steps a second and everything that has to be judged is a little off.
 func autoplay(entrant_id: int, skill := 0.7) -> void:
-	while clock_s >= _auto_next:
-		press(entrant_id, &"step_left" if _auto_steps % 2 == 0 else &"step_right", _auto_next)
-		_auto_steps += 1
-		_auto_next += 1.0 / (auto_rate * (1.0 + (skill - 0.7) * 0.4))
 	var runner: RaceRunner = _runners[entrant_id]
-	if not runner.done and runner.dip_at == INF and length_m - runner.distance < runner.speed * 0.13:
+	var loose := 1.0 - skill
+	if _auto.is_empty():
+		_auto_rng.seed = hash("%d/%s/hand" % [_seed, event_id()])
+		_auto = {"next": 0.16 + 0.12 * loose, "steps": 0, "judged": 1.0 + clampf(_auto_rng.randfn(0.0, 0.1), -0.2, 0.2) * loose,
+			"dip_s": maxf(0.13 + _auto_rng.randfn(0.0, 0.12) * loose, 0.02)}
+	while clock_s >= _auto.next:
+		press(entrant_id, &"step_left" if _auto.steps % 2 == 0 else &"step_right", _auto.next)
+		_auto.steps += 1
+		var rate := lerpf(5.0, 8.5, skill)
+		if auto_rate > 0.0:
+			# Goes by feel, and by the marked range on the energy meter.
+			var fair := 1.0 - runner.distance / length_m
+			var correction := 0.9 if runner.energy < fair - FAIR_BY else (1.08 if runner.energy > fair + FAIR_BY else 1.0)
+			rate = minf(rate, auto_rate * _auto.judged * correction)
+		var gap := (1.0 + clampf(_auto_rng.randfn(0.0, 0.2), -0.4, 0.4) * loose + (0.1 if _auto.steps % 2 == 0 else -0.1) * loose) / rate
+		_auto.next += gap
+	if not runner.done and runner.dip_at == INF and length_m - runner.distance < runner.speed * _auto.dip_s:
 		press(entrant_id, &"action", clock_s)
 
 
@@ -396,7 +412,7 @@ func _add_runner(entrant: Dictionary, difficulty: String) -> void:
 		look = entrant.rival.duplicate()
 		var span: Array = Rivals.RANGE[event_id()]
 		runner.pace = RivalPace.new(event_id(), length_m, Rivals.mark(look, event_id(), _seed, difficulty),
-			hash("%d/%d/%s/pace" % [_seed, runner.id, event_id()]), (span[0] + span[1]) / 2.0, clock_rate)
+			hash("%d/%d/%s/pace" % [_seed, runner.id, event_id()]), lerpf(span[0], span[1], PACK), clock_rate)
 	for key: String in ["skin", "kit", "trim"]:
 		if look.get(key) is String:
 			look[key] = Color(look[key])

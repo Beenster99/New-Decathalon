@@ -8,7 +8,7 @@ const BETWEEN_M := TrackPlan.HURDLE_GAP_M
 const HEIGHT_M := TrackPlan.HURDLE_HEIGHT
 const FLIGHT_S := 0.39
 const BEST_AT := 0.6            ## the share of the flight that should lie before the hurdle
-const CLEAN := 0.12             ## within this of it nothing is lost
+const CLEAN := 0.09             ## within this of it nothing is lost
 const CLEARS := 0.26            ## within this the hurdle stays up
 const RISE_M := 0.35
 
@@ -19,10 +19,9 @@ var _clumsy := {}               # rival id -> hurdles they will hit, one bit eac
 
 func _init() -> void:
 	length_m = 110.0
-	top_speed = 9.75
+	top_speed = 9.48
 	best_rate = 7.0
 	time_limit_s = 40.0
-	auto_rate = 6.15
 	how_to = "Tap {step_left} and {step_right} to run. Press {action} on the bright strip to clear each hurdle"
 
 
@@ -138,7 +137,7 @@ func _cross(runner: RaceRunner, index: int) -> void:
 		runner.drive.speed *= 0.74
 		runner.stumble_at = clock_s
 	else:
-		runner.drive.speed *= 1.0 - 0.12 * clampf((off - CLEAN) / (CLEARS - CLEAN), 0.0, 1.0)
+		runner.drive.speed *= 1.0 - 0.2 * clampf((off - CLEAN) / (CLEARS - CLEAN), 0.0, 1.0)
 		moment.emit(&"clearance", {"id": runner.id, "height": HEIGHT_M, "clean": off <= CLEAN})
 
 
@@ -192,5 +191,8 @@ func autoplay(entrant_id: int, skill := 0.7) -> void:
 	super(entrant_id, skill)
 	var runner: RaceRunner = _runners[entrant_id]
 	if runner.next_hurdle < COUNT and not runner.in_air():
-		if hurdle_m(runner.next_hurdle) - runner.distance <= BEST_AT * flight_m(runner.speed):
+		if _auto.get("for") != runner.next_hurdle:
+			_auto["for"] = runner.next_hurdle
+			_auto.late_s = clampf(_auto_rng.randfn(0.0, 0.12), -0.25, 0.25) * (1.0 - skill)
+		if hurdle_m(runner.next_hurdle) - runner.distance <= BEST_AT * flight_m(runner.speed) - _auto.late_s * runner.speed:
 			press(entrant_id, &"action", clock_s)
