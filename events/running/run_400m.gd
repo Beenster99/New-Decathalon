@@ -10,11 +10,12 @@ func _init() -> void:
 	time_limit_s = 100.0
 	chute = false
 	uses_energy = true
-	steady_speed = 8.95
+	steady_speed = 9.08
+	rhythm_drain = 4.0
 	drain_power = 4.0
 	tired_speed = 0.45
-	auto_rate = 3.95
-	how_to = "One lap of {step_left} and {step_right}. Keep your energy inside the marked range, and dip with {action}"
+	auto_rate = 4.3
+	how_to = "Tap {step_left} and {step_right} evenly: uneven steps cost energy. Keep your energy inside the marked range, and dip with {action}"
 
 
 func event_id() -> String:

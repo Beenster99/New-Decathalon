@@ -14,7 +14,8 @@ var reaction := 0.15
 var _covered := PackedFloat32Array()
 
 
-## usual_s is a middling time for this race: slower runners go off with the others and pay for it later.
+## usual_s is the time that the pack sets out for: slower runners go off with it and pay for that later, and quicker ones
+## bide their time in it.
 ## clock_rate is the race's, so that rivals get going on screen as quickly as players do.
 func _init(event_id: String, length_m: float, mark_s: float, seed_value: int, usual_s := 0.0, clock_rate := 1.0) -> void:
 	mark = mark_s
@@ -22,9 +23,9 @@ func _init(event_id: String, length_m: float, mark_s: float, seed_value: int, us
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	reaction = rng.randf_range(0.13, 0.21)
-	var build := rng.randf_range(0.95, 1.35) * clock_rate       # slow starters come through late
+	var build := rng.randf_range(1.3, 1.9) * clock_rate       # slow starters come through late
 	var habit := rng.randf_range(-1.0, 1.0)        # goes off hard, or holds back
-	var kick := rng.randf_range(0.04, 0.2)
+	var kick := rng.randf_range(0.0, 0.07)
 	var kick_from := rng.randf_range(0.76, 0.9)
 	var wave := rng.randf_range(0.0, TAU)
 	_covered.resize(SAMPLES + 1)
@@ -35,13 +36,13 @@ func _init(event_id: String, length_m: float, mark_s: float, seed_value: int, us
 		var pace := 1.0 - exp(-maxf(t - reaction, 0.0) / build)
 		match event_id:
 			"400m":
-				pace *= 1.0 + (0.17 + 0.07 * habit) * (0.45 - u)
+				pace *= 1.0 + (0.05 + 0.08 * habit) * (0.45 - u)
 			"1500m":
 				var late := (mark - usual_s) / usual_s if usual_s > 0.0 else 0.0
-				pace *= 1.0 + 1.5 * late * (0.5 - u) + 0.015 * sin(u * 19.0 + wave) + 0.06 * exp(-u * 25.0)
+				pace *= 1.0 + 2.0 * late * (0.5 - u) + 0.015 * sin(u * 19.0 + wave) + 0.08 * exp(-u * 12.0)
 				pace *= 1.0 + kick * smoothstep(kick_from, kick_from + 0.06, u) * (1.0 - 1.5 * clampf(late, 0.0, 0.5))
 			_:
-				pace *= 1.0 - (0.09 + 0.05 * habit) * maxf(0.0, u - 0.55)
+				pace *= 1.0 - (0.03 + 0.06 * habit) * maxf(0.0, u - 0.55)
 		_covered[i + 1] = _covered[i] + pace
 	for i in SAMPLES + 1:
 		_covered[i] = _covered[i] / _covered[SAMPLES] * length if i < SAMPLES else length
