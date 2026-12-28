@@ -406,6 +406,10 @@ func remove_player(entrant_id: int) -> void:
 func start_contest(options := {}) -> void:
 	if not _hosting:
 		return
+	if _state in ["loading", "in_event"]:  # started again from the pause: the event that is on ends here
+		for seat in _friends():
+			_take_cancel.rpc_id(seat.peer_id)
+		_back_to_lobby()
 	contest = Contest.create([], int(options.get("rivals", 0)), int(options.get("seed", randi() & 0x7fffffff)), options.get("difficulty", "normal"),
 		PackedStringArray(options.get("events", Scoring.ORDER)))
 	contest = Contest.from_data(contest.to_data())  # the rivals in the same order as friends will have them, or lanes differ
@@ -839,7 +843,12 @@ func _seat_of(peer_id: int) -> Dictionary:
 
 ## Everybody connected but the host.
 func _friends() -> Array:
-	return _seats.filter(func(s: Dictionary) -> bool: return s.connected and s.peer_id != 1)
+	return _seats.filter(func(s: Dictionary) -> bool: return s.connected and s.peer_id != 1 and _link_is_open(s.peer_id))
+
+
+## When several leave in one moment, the links of those not yet announced as gone are closed already, and sending to them is an error.
+func _link_is_open(peer_id: int) -> bool:
+	return peer_id in multiplayer.get_peers() and _peer.get_peer(peer_id).get_state() == ENetPacketPeer.STATE_CONNECTED
 
 
 func _push_roster() -> void:
@@ -1529,9 +1538,8 @@ func _on_peer_disconnected(id: int) -> void:
 
 func _tell_all(text: String) -> void:
 	notice.emit(text)
-	for seat in _seats:
-		if seat.connected and seat.peer_id != 1:
-			_take_notice.rpc_id(seat.peer_id, text)
+	for seat in _friends():
+		_take_notice.rpc_id(seat.peer_id, text)
 
 
 # ---------------------------------------------------------------- Messages to the host

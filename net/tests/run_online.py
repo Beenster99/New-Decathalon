@@ -117,7 +117,7 @@ class Player:
         plays_as, name = name, called or name   # called: a second copy of the game on somebody's computer
         self.dir, self.name, self.n = session.dir, name, 0
         self.log = open(self.dir / f"{name}.log", "w")
-        self.proc = subprocess.Popen(["godot"] + SCREEN + [ "--path", str(ROOT), "--max-fps", "60", "--script",
+        self.proc = subprocess.Popen(["godot"] + SCREEN + [ "--path", str(ROOT)] + ([] if "--fixed-fps" in SCREEN else ["--max-fps", "60"]) + ["--script",
             "res://net/tests/peer.gd", "--", f"--dir={self.dir}", f"--name={name}", f"--player-id={plays_as}", f"--player-name={plays_as}",
             f"--introducer={session.box.url}", f"--stun={session.stun.address}"] + list(extra), stdout=self.log, stderr=self.log,
             env={**os.environ, "XDG_DATA_HOME": str(self.dir / ("home_" + name))})  # saves and settings of their own

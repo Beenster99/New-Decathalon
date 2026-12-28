@@ -50,7 +50,7 @@ func _initialize() -> void:
 	if args.has("whole-game"):
 		game = load("res://core/game.tscn").instantiate()
 		root.add_child(game)
-		game._auto = true   # it plays by itself, but only what the menus start
+		game._auto = not args.has("as-played")   # it plays by itself, but only what the menus start
 		net.event_starting.connect(func(_id: String, _options: Dictionary) -> void:
 			starts += 1
 			moments.clear()
@@ -90,6 +90,9 @@ func _load_event(event_id: String, options: Dictionary) -> void:
 
 
 func _physics_process(delta: float) -> bool:
+	# As it is for a person, ghost included: the game doesn't know that nobody holds the pad.
+	if game != null and not game._auto and plays and not paused and game._running and is_instance_valid(game._event) and net.get_state() in ["in_event", "reconnecting"]:
+		game._event.autoplay(net.local_entrant_id(), skill)
 	if not running or event == null:
 		return false
 	if plays and net.get_state() in ["in_event", "reconnecting"]:
@@ -156,11 +159,16 @@ func obey(order: Dictionary) -> void:
 			net.introducer.base_url = order.url
 		"stop":
 			OS.delay_msec(int(order.ms))
+		"census":  # what is alive, to see whether it grows
+			say({"census": order.id, "mb": snappedf(OS.get_static_memory_usage() / 1048576.0, 0.1), "objects": Performance.get_monitor(Performance.OBJECT_COUNT),
+				"nodes": Performance.get_monitor(Performance.OBJECT_NODE_COUNT), "orphans": Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT),
+				"resources": Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)})
 		"quit":
 			quit()
 		"report":
 			say({"report": order.id, "state": net.get_state(), "roster": net.get_roster(), "options": net.get_options(), "port": net._port,
 				"id": net.local_entrant_id(), "starts": starts, "page": game._screens.page_name() if game != null else "", "playing": game != null and is_instance_valid(game._event), "states": states, "moments": moments, "gun": gun_at, "watched": watched,
+				"paused": paused, "standings": net.contest.standings() if net.contest != null else [],
 				"contest": net.contest.to_data() if net.contest != null else {},
 				"event_clock": event.clock_s if is_instance_valid(event) else 0.0,
 				"attempts": event.attempts if is_instance_valid(event) and "attempts" in event else {}})

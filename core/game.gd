@@ -37,6 +37,8 @@ func _ready() -> void:
 	Net.state_changed.connect(_on_state)
 	var shot := ""
 	var after := 3.0
+	var friends := 0
+	var host := ""
 	for arg in OS.get_cmdline_user_args():
 		_smoke = _smoke or arg == "--smoke"
 		_auto = _auto or arg in ["--auto", "--smoke"]
@@ -48,11 +50,17 @@ func _ready() -> void:
 			shot = arg.get_slice("=", 1)
 		elif arg.begins_with("--after="):
 			after = float(arg.get_slice("=", 1))
+		elif arg.begins_with("--friends="):
+			friends = int(arg.get_slice("=", 1))
+		elif arg.begins_with("--join="):
+			host = arg.get_slice("=", 1)
 	if not ResourceLoader.exists(EVENTS.get(_chosen, "")):
 		print("SMOKE BAD there is no event ", _chosen)
 		get_tree().quit(1)
 		return
-	if _auto:
+	if _auto and (friends > 0 or host != ""):
+		_smoke_online(friends, host)
+	elif _auto:
 		Net.host_session({"solo": true})
 		Net.start_contest({"rivals": _rivals, "seed": 1, "events": [_chosen]})
 		Net.start_event(_chosen)
@@ -60,6 +68,25 @@ func _ready() -> void:
 		_screens.open_title()
 	if shot != "":
 		_take_shot(shot, after)
+
+
+## --smoke between several copies: one has --friends=<how many it waits for>, and the others --join=<its address or room code>.
+func _smoke_online(friends: int, host: String) -> void:
+	Net.join_failed.connect(func(reason: String) -> void:
+		print("SMOKE BAD ", reason)
+		get_tree().quit(1))
+	if host != "":
+		Net.join_session(host)
+		return
+	Net.host_session({})
+	while Net.get_state() != "lobby":
+		await get_tree().process_frame
+	# As an error, because a released game keeps what it prints until it closes.
+	printerr("HOST %s port %d" % [Net.get_join_code(), Net._port])
+	while Net.get_roster().size() <= friends:
+		await get_tree().process_frame
+	Net.start_contest({"rivals": _rivals, "seed": 1, "events": [_chosen]})
+	Net.start_event(_chosen)
 
 
 func _load_event(event_id: String, options: Dictionary) -> void:
@@ -161,6 +188,13 @@ func _on_result(event_id: String, results: Array) -> void:
 	var mine: Dictionary = results.filter(func(r: Dictionary) -> bool: return r.id == Net.local_entrant_id())[0]
 	var good: bool = mine.status == SportEvent.OK and mine.points > 400 and mine.points < 1300
 	print("SMOKE %s %s %s, %d points" % ["OK" if good else "BAD", event_id, Scoring.mark_text(event_id, mine.mark), mine.points])
+	if Net.is_online():
+		print("LIST ", JSON.stringify(results))
+		# The host stays until everybody has the list.
+		for i in 100:
+			if not Net.is_host() or Net.get_roster().size() == 1:
+				break
+			await get_tree().create_timer(0.1).timeout
 	get_tree().quit(0 if good else 1)
 
 

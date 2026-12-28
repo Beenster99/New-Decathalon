@@ -38,6 +38,32 @@ jobs:
         run: |
           timeout 180 build/game.exe --headless -- --smoke > headless.log 2>&1 || true
           cat headless.log; grep -q 'SMOKE OK' headless.log
+      - name: Two copies race each other
+        run: |
+          # Each copy has a home of its own. The guest gets the host's address, or only its room code.
+          cat > ../race.sh <<'END'
+          copy() {
+            local name=$1; shift; mkdir -p "home_$name"
+            local code=0; APPDATA=$(cygpath -w "$PWD/home_$name") timeout 150 build/game.exe --headless -- --smoke --player-name="$name" "$@" > "$name.log" 2>&1 || code=$?
+            echo "exit $code" >> "$name.log"
+          }
+          way=$1; host=host_$way; guest=guest_$way
+          copy "$host" --friends=1 --rivals=6 & 
+          for i in $(seq 60); do grep -q '^HOST' "$host.log" 2> /dev/null && break; sleep 1; done
+          line=$(grep '^HOST' "$host.log" | tr -d '\r')
+          if [ "$way" = code ]; then to=$(echo "$line" | cut -d' ' -f2); else to=127.0.0.1:${line##* }; fi
+          copy "$guest" --join="$to" &
+          wait
+          sed -i '/^HOST/d' "$host.log"   # room codes stay out of the logs
+          cat "$host.log" "$guest.log"
+          grep -q 'SMOKE OK' "$host.log" && grep -q 'SMOKE OK' "$guest.log"
+          if grep 'SCRIPT ERROR' "$host.log" "$guest.log"; then exit 1; fi
+          test "$(grep '^LIST' "$host.log" | tr -d '\r')" = "$(grep '^LIST' "$guest.log" | tr -d '\r')"
+          END
+          bash -e ../race.sh address
+      - name: Two copies find each other by room code, over the internet
+        continue-on-error: true
+        run: bash -e ../race.sh code
       - name: Take a picture on the software renderer
         continue-on-error: true
         run: |
