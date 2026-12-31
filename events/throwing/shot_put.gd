@@ -102,12 +102,12 @@ func _pose(who: Thrower) -> void:
 			var glide := smoothstep(0.0, 0.62, share)
 			figure.position = Vector3(0, 0, lerpf(0.72, -0.5, glide))
 			figure.rotation.y = PI + PI * 0.4 * glide + PI * 0.6 * smoothstep(0.55, 1.0, share)
+			if who.t > BEST_AT_S:                                    # teetering over the board
+				figure.position.z = -0.5 - (who.t - BEST_AT_S) * 0.9
 			if share < 0.6:
 				figure.pose(&"shot_glide", share / 0.6, 0.0)
 			else:
 				figure.pose(&"shot_put", (share - 0.6) / 0.4 * 0.5, 0.0)
-			if who.t > BEST_AT_S:                                    # teetering over the board
-				figure.position.z = -0.5 - (who.t - BEST_AT_S) * 0.9
 		&"flight":
 			figure.rotation.y = TAU + 0.5 * smoothstep(0.0, 0.5, who.t)
 			figure.position = Vector3(0, 0, -0.5)

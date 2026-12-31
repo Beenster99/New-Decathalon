@@ -114,6 +114,40 @@ func test_run_is_smooth() -> String:
 	return wrong
 
 
+## An event may put a runner somewhere a little different as the flight begins: the picture goes on smoothly, and soon gets there.
+func test_a_take_off_does_not_jerk() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var one := make()
+	var was := Vector3()
+	var pace := Vector3()
+	var worst := 0.0
+	var late := 0.0
+	for i in 120:
+		await tree.physics_frame
+		var t := i / 120.0
+		var up := 0.0
+		if i < 60:
+			one.position = Vector3(0, 0, -9.0 * t)
+			one.pose(&"run", 9.0 * t, 9.0)
+		else:      # 12 cm higher and 5 cm on in one step, and rising
+			up = t - 0.5
+			one.position = Vector3(0, 0.12 + 3.0 * up - 4.9 * up * up, -9.0 * t - 0.05)
+			one.pose(&"lj_flight", up, 0.0)
+		var at := one.to_global(one.rig.place("hips"))
+		if i > 40:
+			var speed := (at - was) * 120.0
+			if i > 41:
+				worst = maxf(worst, (speed - pace).length())
+			pace = speed
+		was = at
+		if i > 100:
+			late = maxf(late, one._off.length())
+	one.free()
+	if worst > 3.0:
+		return "the hips jump by %.1f m/s in one step" % worst
+	return "" if late < 0.03 else "still %.0f cm from the path a third of a second later" % (late * 100.0)
+
+
 func test_looks() -> String:
 	var seen := {}
 	for row: Dictionary in Rivals.all():

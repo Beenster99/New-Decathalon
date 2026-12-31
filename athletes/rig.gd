@@ -17,6 +17,8 @@ enum {
 	GROUND,                               # 1 puts the lowest foot on the ground whatever HIP_Y says
 	EFFORT, JOY,                          # the face, 0 to 1
 	TAIL_LAG, TAIL_SWING,                 # tied hair: blown back, and to the left
+	OFF_X, OFF_Y, OFF_Z,                  # the whole body moved: metres, in the figure's own axes
+	OFF_PITCH, OFF_YAW, OFF_ROLL,         # and turned about the hips: a turn's axis, as long as its degrees
 	COUNT}
 
 const NAMES := {
@@ -129,6 +131,9 @@ static func _bend(degrees: float) -> Basis:
 func solve(a: PackedFloat32Array) -> void:
 	angles = a.duplicate()
 	hips = _bend(a[PITCH]).rotated(Vector3.UP, deg_to_rad(a[YAW])) * Basis(Vector3.BACK, deg_to_rad(a[ROLL]))
+	var off := Vector3(a[OFF_PITCH], a[OFF_YAW], a[OFF_ROLL])
+	if off.length_squared() > 0.0001:
+		hips = Basis(off.normalized(), deg_to_rad(off.length())) * hips
 	var third := _turn(a[BACK] / 3.0, a[TWIST] / 3.0, a[SIDE] / 3.0)
 	var low := hips * third
 	waist = low * third
@@ -155,7 +160,7 @@ func solve(a: PackedFloat32Array) -> void:
 	var height := a[HIP_Y] * stand_height
 	if a[GROUND] > 0.0:
 		height = lerpf(height, -lowest, a[GROUND])
-	hips_place = Vector3(a[HIP_X], height, -a[HIP_Z])
+	hips_place = Vector3(a[HIP_X] + a[OFF_X], height + a[OFF_Y], -a[HIP_Z] + a[OFF_Z])
 	var spine: Vector3 = hips_place + hips * _steps.spine
 	var belly: Vector3 = spine + low * _steps.belly
 	var ribs: Vector3 = belly + waist * _steps.chest

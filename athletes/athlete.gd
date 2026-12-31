@@ -8,7 +8,16 @@ signal foot_down(side: int)
 
 const BLEND_S := 0.14           ## how long one move takes to melt into the next
 
+## An event may go from one sum to another in a single step, such as from the run-up to the flight. The drawn body then carries on as it
+## moved and joins the new path within about a fifth of a second. Only the picture does so.
+const JERK := 2.2               ## metres a second of change in one step that a body can't do by itself; no running stride comes near
+const SPIN_JERK := 8.0          ## the same for a turn, in radians a second; rising out of the blocks takes 4
+const CATCH_UP := 16.0          ## how fast it joins; higher is sooner
+const LEAP_M := 0.8             ## further than this it has been put somewhere else
+const LEAP_TURN := 1.0
+
 const PACE_S := 0.2            ## a tap changes the speed at once; the stride follows this slowly, as a body does
+const DRIFT_S := 0.035          ## a limb keeps moving this long as a new move takes over
 const RUNS := [&"run", &"tired_run", &"pv_run", &"javelin_run", &"javelin_draw"]
 const OVER_RUN := [&"dip", &"stumble"]
 const HEIGHT_M := 1.83
@@ -35,7 +44,18 @@ var _now := PackedFloat32Array()
 var _frame := -1
 var _was := PackedFloat32Array()
 var _changed_ms := -100000
+var _drift := PackedFloat32Array()      ## how fast each angle was turning when the last move ended
 var _angles := AthleteRig.empty()
+var _body_frame := -1000
+var _path := Transform3D()      ## the hips in the world as posed, and as drawn, in the last step
+var _drawn := Transform3D()
+var _going := Vector3()         ## and how the drawn ones moved and turned
+var _turning := Vector3()
+var _off := Vector3()           ## what the drawn hips are away from the posed ones, and how that changes
+var _off_going := Vector3()
+var _off_turn := Vector3()
+var _off_turning := Vector3()
+var _fresh := false
 
 
 func _ready() -> void:
@@ -121,9 +141,11 @@ func pose(move: StringName, progress: float, speed: float) -> void:
 	if move != _move:
 		if _move != &"":
 			_was = rig.angles.duplicate()
-			_was[AthleteRig.HIP_Y] = rig.hips_place.y / rig.stand_height
+			_was[AthleteRig.HIP_Y] = (rig.hips_place.y - _was[AthleteRig.OFF_Y]) / rig.stand_height
 			_was[AthleteRig.GROUND] = 0.0
-			_changed_ms = now
+			_clear_off(_was)
+			_drift = _speeds()
+			_changed_ms = now - roundi(1000.0 / Engine.physics_ticks_per_second)      # moving on at once, without a step of standing still
 		if move in RUNS:
 			_run_at = progress
 			if _move not in RUNS and _move not in OVER_RUN:
@@ -156,6 +178,7 @@ func pose(move: StringName, progress: float, speed: float) -> void:
 	_angles[AthleteRig.TAIL_SWING] = 0.2 * sin(TAU * _phase) * clampf(fast / 6.0, 0.0, 1.0)
 	if is_inside_tree():
 		_spot = global_position
+	_clear_off(_angles)
 	rig.solve(_angles)
 	var share := (now - _changed_ms) / 1000.0 / BLEND_S
 	if share >= 0.0 and share < 1.0:
@@ -164,9 +187,100 @@ func pose(move: StringName, progress: float, speed: float) -> void:
 		mixed[AthleteRig.GROUND] = 0.0
 		var t := smoothstep(0.0, 1.0, share)
 		for i in mixed.size():
-			mixed[i] = lerpf(_was[i], mixed[i], t)
+			mixed[i] = lerpf(_was[i] + _drift[i] * DRIFT_S * (1.0 - exp(-share * BLEND_S / DRIFT_S)), mixed[i], t)
 		rig.solve(mixed)
+	_carry_on()
 	_keep()
+
+
+static func _clear_off(angles: PackedFloat32Array) -> void:
+	for i in range(AthleteRig.OFF_X, AthleteRig.OFF_ROLL + 1):
+		angles[i] = 0.0
+
+
+## Degrees a second of every angle over the last two steps.
+func _speeds() -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(AthleteRig.COUNT)
+	if _frame < 0 or not Engine.is_in_physics_frame() or Engine.get_physics_frames() - _frame > 1 or _before.size() != _now.size():
+		return out
+	for i in AthleteRig.OFF_X:
+		var gap := _now[i] - _before[i]
+		out[i] = gap * Engine.physics_ticks_per_second if absf(gap) < 20.0 else 0.0
+	return out
+
+
+## Keeps the drawn body moving as a body does when the event's own sums make it jump.
+func _carry_on() -> void:
+	var frame := Engine.get_physics_frames() if Engine.is_in_physics_frame() and is_inside_tree() else -1000
+	var here := global_transform.orthonormalized() if is_inside_tree() else Transform3D()
+	var path := here * Transform3D(rig.hips, rig.hips_place)
+	var steps := frame - _body_frame
+	if frame < 0 or steps < 0 or steps > 6:
+		_stop_carrying()
+		_going = Vector3()
+		_turning = Vector3()
+	elif steps > 0:
+		var dt := steps / float(Engine.physics_ticks_per_second)
+		if _fresh:      # now the new path's own speed is known
+			_off_going = _going - (path.origin - _path.origin) / dt
+			_off_turning = _turning - _turn_between(_path.basis, path.basis) / dt
+			_fresh = false
+		var fade := exp(-CATCH_UP * dt)
+		var pull := _off_going + _off * CATCH_UP
+		_off = (_off + pull * dt) * fade
+		_off_going = (_off_going - pull * CATCH_UP * dt) * fade
+		pull = _off_turning + _off_turn * CATCH_UP
+		_off_turn = (_off_turn + pull * dt) * fade
+		_off_turning = (_off_turning - pull * CATCH_UP * dt) * fade
+		var jerk := (path.origin + _off - _drawn.origin) / dt - _going
+		var spin := _turn_between(_drawn.basis, _turned_by(_off_turn) * path.basis) / dt - _turning
+		var strike := _going.y < -1.2 and jerk.y > 0.0 and jerk.length() < 7.0      # sand, a mat or the ground stops a body at once
+		if (jerk.length() > JERK and not strike) or spin.length() > SPIN_JERK:
+			_off = _drawn.origin + _going * dt - path.origin
+			_off_turn = _turn_between(path.basis, _turned_by(_turning * dt) * _drawn.basis)
+			_fresh = true
+			if _off.length() > LEAP_M or _off_turn.length() > LEAP_TURN:
+				_stop_carrying()
+	var drawn := Transform3D(_turned_by(_off_turn) * path.basis, path.origin + _off)
+	if steps > 0 and steps <= 6:
+		var leapt := drawn.origin.distance_to(_drawn.origin) > LEAP_M
+		_going = Vector3() if leapt else (drawn.origin - _drawn.origin) * Engine.physics_ticks_per_second / steps
+		_turning = Vector3() if leapt else _turn_between(_drawn.basis, drawn.basis) * Engine.physics_ticks_per_second / steps
+	_body_frame = frame
+	_path = path
+	_drawn = drawn
+	if _off.length_squared() + _off_turn.length_squared() < 1e-7:
+		return
+	var angles := rig.angles.duplicate()
+	angles[AthleteRig.HIP_Y] = rig.hips_place.y / rig.stand_height
+	angles[AthleteRig.GROUND] = 0.0
+	var away := here.basis.transposed() * _off
+	var turn := here.basis.transposed() * _off_turn
+	for i in 3:
+		angles[AthleteRig.OFF_X + i] = away[i]
+		angles[AthleteRig.OFF_PITCH + i] = rad_to_deg(turn[i])
+	rig.solve(angles)
+
+
+func _stop_carrying() -> void:
+	_off = Vector3()
+	_off_going = Vector3()
+	_off_turn = Vector3()
+	_off_turning = Vector3()
+	_fresh = false
+
+
+static func _turned_by(turn: Vector3) -> Basis:
+	return Basis(turn.normalized(), turn.length()) if turn.length_squared() > 1e-10 else Basis()
+
+
+## The turn that takes one to the other: its axis, as long as its angle.
+static func _turn_between(from: Basis, to: Basis) -> Vector3:
+	var turn := Quaternion((to * from.transposed()).orthonormalized())
+	if turn.w < 0.0:
+		turn = -turn
+	return turn.get_axis() * turn.get_angle() if turn.w < 0.9999999 else Vector3()
 
 
 ## Remembers this step's body and the one before it, to draw what lies between.
@@ -179,7 +293,7 @@ func _keep() -> void:
 			_before = _now
 	else:
 		_now = rig.angles.duplicate()
-	_now[AthleteRig.HIP_Y] = rig.hips_place.y / rig.stand_height
+	_now[AthleteRig.HIP_Y] = (rig.hips_place.y - _now[AthleteRig.OFF_Y]) / rig.stand_height
 	_now[AthleteRig.GROUND] = 0.0
 	_frame = frame
 
@@ -199,19 +313,25 @@ func _between() -> AthleteRig:
 	return _shown
 
 
-## Time as the simulation counts it, so that a slow picture does not cut a move short.
+## Time as the simulation counts it, so that a slow picture does not cut a move short. Never the wall's: a pose set
+## while the event loads would then melt a second time, in the middle of the start.
 static func _clock_ms() -> int:
-	return roundi(Engine.get_physics_frames() * 1000.0 / Engine.physics_ticks_per_second) if Engine.is_in_physics_frame() else Time.get_ticks_msec()
+	return roundi(Engine.get_physics_frames() * 1000.0 / Engine.physics_ticks_per_second)
 
 
 ## Finishes any melting between moves at once, for tests and stills.
 func settle() -> void:
 	_changed_ms = -100000
+	_stop_carrying()
+	_body_frame = -1000
 
 
 func _run(progress: float, speed: float, move: StringName) -> void:
 	var gone := progress - _run_at
-	_run_at = progress
+	if gone < 0.0 and gone > -0.5:      # a press that counts from a moment ago may take back a little; the stride waits, and never runs backward
+		gone = 0.0
+	else:
+		_run_at = progress
 	if absf(gone) > 4.0 or gone < -0.5:      # placed somewhere else: any step will do, but the same one everywhere
 		_pace = speed
 		_crouched = false
@@ -304,7 +424,7 @@ func _mix_angles(values: Dictionary, share: float) -> void:
 ## The body's shape as transforms, for a replay to keep and blend. Only the origins carry anything.
 func shape() -> Array:
 	var held := rig.angles.duplicate()
-	held[AthleteRig.HIP_Y] = rig.hips_place.y / rig.stand_height
+	held[AthleteRig.HIP_Y] = (rig.hips_place.y - held[AthleteRig.OFF_Y]) / rig.stand_height
 	held[AthleteRig.GROUND] = 0.0
 	while held.size() % 3 != 0:
 		held.append(0.0)
