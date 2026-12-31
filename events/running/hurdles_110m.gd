@@ -10,6 +10,8 @@ const FLIGHT_S := 0.39
 const BEST_AT := 0.6            ## the share of the flight that should lie before the hurdle
 const CLEAN := 0.09             ## within this of it nothing is lost
 const CLEARS := 0.26            ## within this the hurdle stays up
+const HELP_AT := 0.35          ## at the easier levels the athlete goes alone, this share of a flight before the hurdle
+const HELP_COST := 0.03
 const RISE_M := 0.35
 
 var _hurdles := {}              # lane -> [RigidBody3D]
@@ -67,7 +69,7 @@ func _build() -> void:
 		if runner.kind == "local":
 			_strip = Node3D.new()
 			add_child(_strip)
-			Flat.of(_strip, func(on: Flat) -> void: RaceArt.strip(on, CLEAN * flight_m(maxf(runner.speed, 7.0))), -18)
+			Flat.of(_strip, func(on: Flat) -> void: RaceArt.strip(on, _room(runner) * flight_m(maxf(runner.speed, 7.0))), -18)
 		elif runner.kind == "rival":
 			var rng := RandomNumberGenerator.new()
 			rng.seed = hash("%d/%d/hits" % [_seed, runner.id])
@@ -78,7 +80,14 @@ func _build() -> void:
 			_clumsy[runner.id] = bits
 
 
+## The share of a flight either way of the best spot that costs this player nothing.
+static func _room(runner: RaceRunner) -> float:
+	return minf(Levels.room(runner.level, CLEAN * FLIGHT_S) / FLIGHT_S, BEST_AT * 0.85)
+
+
 func _action(runner: RaceRunner, at_s: float) -> void:
+	if runner.helped and runner.in_air():
+		runner.helped = false   # only a little late: it was the player's own after all
 	if runner.next_hurdle >= COUNT and not runner.in_air():
 		super(runner, at_s)
 	elif not runner.in_air() and runner.speed > 2.0:
@@ -113,6 +122,10 @@ func _after_move(runner: RaceRunner, before: float, _delta: float) -> void:
 	if runner.kind == "rival" and not runner.in_air() and runner.distance >= at - BEST_AT * flight_m(runner.speed):
 		if runner.air_from < at - 5.0:
 			_take_off(runner, runner.distance)
+	if runner.kind == "local" and Levels.helps(runner.level) and not runner.in_air() and runner.speed > 2.0 \
+			and runner.distance >= at - HELP_AT * flight_m(runner.speed):
+		_take_off(runner, runner.distance)
+		runner.helped = true
 	if before < at and runner.distance >= at:
 		_cross(runner, runner.next_hurdle)
 		runner.next_hurdle += 1
@@ -126,7 +139,11 @@ func _cross(runner: RaceRunner, index: int) -> void:
 		if _clumsy[runner.id] & (1 << index):
 			_knock(runner, index)
 		return
-	var off := absf((hurdle_m(index) - runner.air_from) / maxf(runner.air_m, 0.01) - BEST_AT)
+	var off := (hurdle_m(index) - runner.air_from) / maxf(runner.air_m, 0.01) - BEST_AT
+	off = absf(Levels.eased(runner.level, off * FLIGHT_S)) / FLIGHT_S
+	if runner.helped:
+		runner.drive.speed *= 1.0 - HELP_COST
+		runner.helped = false
 	if not runner.in_air():
 		_knock(runner, index)
 		runner.drive.speed *= 0.5
@@ -164,7 +181,7 @@ func _more_hud(runner: RaceRunner, told: Dictionary) -> void:
 		var gap := hurdle_m(runner.next_hurdle) - runner.distance
 		var flight := flight_m(runner.speed)
 		told.meters.append({"id": "jump", "text": "Hurdle", "value": clampf(1.0 - gap / BETWEEN_M, 0.0, 1.0),
-			"good_from": 1.0 - (BEST_AT + CLEAN) * flight / BETWEEN_M, "good_to": 1.0 - (BEST_AT - CLEAN) * flight / BETWEEN_M})
+			"good_from": 1.0 - (BEST_AT + _room(runner)) * flight / BETWEEN_M, "good_to": 1.0 - (BEST_AT - _room(runner)) * flight / BETWEEN_M})
 
 
 func _pose_of(runner: RaceRunner) -> Array:

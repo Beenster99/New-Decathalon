@@ -11,7 +11,8 @@ const RANGE := {
 	"high_jump": [1.75, 2.15, "jump"], "400m": [54.0, 46.5, "sprint"], "110m_hurdles": [16.4, 13.6, "sprint"],
 	"discus": [33.0, 54.0, "throw"], "pole_vault": [3.9, 5.5, "jump"], "javelin": [44.0, 72.0, "throw"],
 	"1500m": [292.0, 249.0, "stamina"]}
-const BEND := 0.12              ## this near to either end of the range, marks start to crowd together
+const BEND := 0.12              ## this near to either end, marks start to crowd together
+const LEAST := -0.6             ## skill at the easier levels goes on below the range, down to here
 
 
 static func all() -> Array:
@@ -51,8 +52,8 @@ static func form(rival: Dictionary, contest_seed: int, difficulty := "normal") -
 	return clampf(rng.randfn(), -2.0, 2.0) * float(Levels.RIVALS_FORM[Levels.known(difficulty)])
 
 
-## Never beyond the range, and bending gently towards its ends, so that several very good rivals don't share one mark.
+## Never beyond the top of the range nor below LEAST, and bending gently towards its ends, so that several very good rivals don't share one mark.
 static func _inside(skill: float) -> float:
 	if skill > 1.0 - BEND:
 		return 1.0 - BEND * exp(-(skill - 1.0 + BEND) / BEND)
-	return BEND * exp((skill - BEND) / BEND) if skill < BEND else skill
+	return LEAST + BEND * exp((skill - LEAST - BEND) / BEND) if skill < LEAST + BEND else skill

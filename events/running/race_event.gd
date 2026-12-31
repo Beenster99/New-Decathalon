@@ -78,8 +78,9 @@ func press(entrant_id: int, action: StringName, at_s: float) -> void:
 	if action not in [&"step_left", &"step_right"]:
 		return
 	if at_s < FASTEST_REACTION_S:
-		if at_s > -SETTLING_S and runner.held_until == 0.0:
-			runner.held_until = HELD_S
+		var held := HELD_S * Levels.held(runner.level)
+		if at_s > -SETTLING_S and runner.held_until == 0.0 and held > 0.0:
+			runner.held_until = held
 			moment.emit(&"false_start", {"id": entrant_id})
 		return
 	if at_s < runner.held_until or at_s < runner.dip_at + RaceRunner.LEAN_OUT_S and at_s > runner.dip_at:
@@ -143,7 +144,21 @@ func _after_move(_runner: RaceRunner, _before: float, _delta: float) -> void:
 
 ## Top speed and tiredness for the local player this step.
 func _speed_limit(runner: RaceRunner) -> float:
-	return top_speed * (lerpf(tired_speed, 1.0, smoothstep(0.0, 0.22, runner.energy)) if uses_energy else 1.0)
+	if not uses_energy:
+		return top_speed
+	var out := top_speed * lerpf(tired_speed, 1.0, smoothstep(0.0, 0.22, runner.energy))
+	var held_back := Levels.pace(runner.level) * steady_speed
+	if held_back > 0.0:
+		# Whoever taps too fast for the distance loses nothing by it at the easier levels.
+		var fair := 1.0 - runner.distance / length_m
+		var most := lerpf(held_back, top_speed, smoothstep(fair, fair + 0.3, runner.energy))
+		out = maxf(minf(top_speed, most / maxf(runner.drive.drive, 0.1)), held_back) if runner.energy > 0.0 else out
+	return out
+
+
+## Pacing asks for far fewer steps than sprinting, so an easier level takes less off.
+func _taps_share(runner: RaceRunner) -> float:
+	return sqrt(Levels.taps(runner.level)) if uses_energy else Levels.taps(runner.level)
 
 
 func _drain_share(_runner: RaceRunner) -> float:
@@ -384,11 +399,11 @@ func autoplay(entrant_id: int, skill := 0.7) -> void:
 		press(entrant_id, &"step_left" if _auto.steps % 2 == 0 else &"step_right", _auto.next)
 		_auto.steps += 1
 		var rate := lerpf(5.0, 8.5, skill)
-		if auto_rate > 0.0:
+		if auto_rate > 0.0 and skill >= 0.0:   # someone new just taps
 			# Goes by feel, and by the marked range on the energy meter.
 			var fair := 1.0 - runner.distance / length_m
 			var correction := 0.9 if runner.energy < fair - FAIR_BY else (1.08 if runner.energy > fair + FAIR_BY else 1.0)
-			rate = minf(rate, auto_rate * _auto.judged * correction)
+			rate = minf(rate, auto_rate * _taps_share(runner) * _auto.judged * correction)
 		var gap := (1.0 + clampf(_auto_rng.randfn(0.0, 0.2), -0.4, 0.4) * loose + (0.1 if _auto.steps % 2 == 0 else -0.1) * loose) / rate
 		_auto.next += gap
 	if not runner.done and runner.dip_at == INF and length_m - runner.distance < runner.speed * _auto.dip_s:
@@ -403,7 +418,9 @@ func _add_runner(entrant: Dictionary, difficulty: String) -> void:
 	runner.name = str(entrant.get("name", ""))
 	runner.kind = str(entrant.get("kind", "local"))
 	runner.lane = int(entrant.lane)
-	runner.drive.set_best_rate(best_rate)
+	runner.level = Levels.of(entrant)
+	runner.drive.set_level(runner.level)
+	runner.drive.set_best_rate(best_rate * _taps_share(runner) / Levels.taps(runner.level))
 	runner.drive.kindness = KINDNESS
 	runner.figure = load("res://athletes/athlete.tscn").instantiate()
 	add_child(runner.figure)

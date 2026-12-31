@@ -10,6 +10,8 @@ const LEAN_OUT_S := 0.65
 var id := 0
 var name := ""
 var kind := "local"
+var level := Levels.UNSAID      ## how much is asked of this player, see Levels
+var helped := false             ## hurdles: this take-off was the athlete's own idea
 var lane := 1
 var figure: Athlete
 var kit := Color.WHITE

@@ -23,14 +23,15 @@ const UNSAID := "normal"        ## for an entrant without the key
 const PLAYER := {
 	## taps: steps a second for full speed, as a share of what hard asks. wobble: how uneven a step may be without loss.
 	## rough: how much uneven steps cost. free_s and window: see eased(). late_m: a foot this far over a line is put on it.
+	## pace: in the long races the athlete holds back at this share of the steady speed rather than run dry. 0: no help.
 	## held: the share of the wait after a false start. helps: see helps().
-	"beginner": {"taps": 0.4, "wobble": 1.0, "rough": 0.0, "free_s": 0.1, "window": 3.0, "late_m": 1.0, "held": 0.0, "helps": true},
-	"easy": {"taps": 0.62, "wobble": 0.3, "rough": 0.5, "free_s": 0.05, "window": 1.8, "late_m": 0.6, "held": 0.4, "helps": true},
-	"normal": {"taps": 0.87, "wobble": 0.17, "rough": 0.8, "free_s": 0.02, "window": 1.25, "late_m": 0.35, "held": 0.8, "helps": false},
-	"hard": {"taps": 1.0, "wobble": 0.12, "rough": 1.0, "free_s": 0.0, "window": 1.0, "late_m": 0.2, "held": 1.0, "helps": false}}
+	"beginner": {"taps": 0.47, "wobble": 1.0, "rough": 0.0, "free_s": 0.1, "window": 3.0, "late_m": 1.0, "pace": 0.74, "held": 0.0, "helps": true},
+	"easy": {"taps": 0.62, "wobble": 0.35, "rough": 0.4, "free_s": 0.05, "window": 1.8, "late_m": 0.6, "pace": 0.82, "held": 0.4, "helps": true},
+	"normal": {"taps": 0.87, "wobble": 0.17, "rough": 0.8, "free_s": 0.02, "window": 1.25, "late_m": 0.35, "pace": 0.0, "held": 0.8, "helps": false},
+	"hard": {"taps": 1.0, "wobble": 0.12, "rough": 1.0, "free_s": 0.0, "window": 1.0, "late_m": 0.2, "pace": 0.0, "held": 1.0, "helps": false}}
 
 ## Added to a rival's skill, which goes from 0 to 1, and how much a good or bad day can change it.
-const RIVALS := {"beginner": -0.55, "easy": -0.3, "normal": -0.05, "hard": 0.26}
+const RIVALS := {"beginner": -0.45, "easy": -0.3, "normal": -0.05, "hard": 0.26}
 const RIVALS_FORM := {"beginner": 0.12, "easy": 0.1, "normal": 0.07, "hard": 0.07}
 
 
@@ -48,6 +49,7 @@ static func wobble(level: String) -> float: return PLAYER[known(level)].wobble
 static func roughness(level: String) -> float: return PLAYER[known(level)].rough
 static func window(level: String) -> float: return PLAYER[known(level)].window
 static func late_m(level: String) -> float: return PLAYER[known(level)].late_m
+static func pace(level: String) -> float: return PLAYER[known(level)].pace
 static func held(level: String) -> float: return PLAYER[known(level)].held
 ## The athlete does alone what the player forgot or left too late: jumps, plants, lets go. Pressing well is still better.
 static func helps(level: String) -> bool: return PLAYER[known(level)].helps
@@ -58,3 +60,9 @@ static func helps(level: String) -> bool: return PLAYER[known(level)].helps
 static func eased(level: String, off_s: float) -> float:
 	var row: Dictionary = PLAYER[known(level)]
 	return signf(off_s) * maxf(absf(off_s) - row.free_s, 0.0) / row.window
+
+
+## The other way round: how far off a press may really be to count as this far off. For the good range of a meter.
+static func room(level: String, off_s: float) -> float:
+	var row: Dictionary = PLAYER[known(level)]
+	return off_s * row.window + row.free_s

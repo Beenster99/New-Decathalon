@@ -4,16 +4,16 @@ extends RefCounted
 ## with those of the rivals. test_balance.gd guards the result; events/tests/balance_report.gd prints all of it.
 
 const STEP := 1.0 / 120.0
-## What autoplay's skill stands for: a beginner, someone who has played an evening, a practised player, and one who hardly errs.
-const PLAYERS := {"weak": 0.3, "usual": 0.6, "good": 0.8, "near perfect": 0.95}
+## What autoplay's skill stands for: someone with a pad for the first time (3 taps a second, ragged, presses 0.18 s off), a beginner, someone who has played an evening, a practised player, and one who hardly errs.
+const PLAYERS := {"novice": -0.5, "weak": 0.3, "usual": 0.6, "good": 0.8, "near perfect": 0.95}
 
 
 ## The player's result, alone in the event because rivals' marks don't depend on them.
-static func play(event_id: String, skill: float, contest_seed: int) -> Dictionary:
+static func play(event_id: String, skill: float, contest_seed: int, level := Levels.UNSAID) -> Dictionary:
 	var game: GDScript = load("res://core/game.gd")
 	var event: SportEvent = load(game.EVENTS[event_id]).new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(event)
-	var contest := Contest.create([{"id": 1, "name": "A", "kind": "local", "look": {}}], 0, contest_seed)
+	var contest := Contest.create([{"id": 1, "name": "A", "kind": "local", "look": {}, "level": level}], 0, contest_seed)
 	event.setup(contest.field_for(event_id), contest.options_for(event_id))
 	event.start_at(-0.5)
 	while event.results().is_empty() and event.clock_s < 900.0:

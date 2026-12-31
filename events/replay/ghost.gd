@@ -1,7 +1,7 @@
 class_name Ghost
 extends Node
 ## The player's own best race, run again beside them as a see-through outline. It takes no part: no lane, no result, no place.
-## Runs are kept on this computer only, one for each race.
+## Runs are kept on this computer only, one for each race and level.
 ##
 ##   Ghost.attach(event, Net.local_entrant_id())     # does nothing for field events
 
@@ -106,7 +106,10 @@ func _move(t: float) -> void:
 
 
 func _path() -> String:
-	return folder.path_join(event.event_id() + ".json")
+	var runner: RaceRunner = event._runners.get(entrant_id)
+	var level := runner.level if runner != null else Levels.UNSAID
+	# The races that were run before there were levels were as hard as hard is now.
+	return folder.path_join(event.event_id() + ("" if level == "hard" else "_" + level) + ".json")
 
 
 func _load() -> Dictionary:

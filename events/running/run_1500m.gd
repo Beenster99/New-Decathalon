@@ -13,6 +13,8 @@ const KICK_S := 28.0            ## on the race clock
 const KICK_GAIN := 1.14
 const KICK_AFTER := 0.88
 const SPREAD_M := 90.0          ## the start line's curve is gone by here
+const HELP_KICK_M := 130.0       ## from here the athlete kicks alone at the easier levels
+const SOONEST_KICK_M := 260.0   ## and earlier than this they save it
 const SHELTER := 0.87           ## the share of energy used behind someone
 
 var _bell := false
@@ -64,6 +66,8 @@ func _extra_way(runner: RaceRunner) -> float:
 
 
 func _action(runner: RaceRunner, at_s: float) -> void:
+	if Levels.helps(runner.level) and length_m - runner.distance > SOONEST_KICK_M:
+		return
 	if runner.kick_at == INF and runner.speed > 4.0:
 		runner.kick_at = at_s
 		moment.emit(&"kick", {"id": runner.id})
@@ -121,6 +125,8 @@ func _move_out(delta: float) -> void:
 
 
 func _after_move(runner: RaceRunner, _before: float, _delta: float) -> void:
+	if runner.kind == "local" and Levels.helps(runner.level) and not runner.done and length_m - runner.distance < HELP_KICK_M:
+		_action(runner, clock_s)
 	if not _bell and runner.distance >= length_m - TrackPlan.LAP:
 		_bell = true
 		moment.emit(&"bell", {})
@@ -133,7 +139,7 @@ func _more_hud(runner: RaceRunner, told: Dictionary) -> void:
 		return
 	told.laps = laps
 	told.kick_ready = runner.kick_at == INF
-	if runner.kick_at == INF and left < 260.0:
+	if runner.kick_at == INF and left < SOONEST_KICK_M:
 		told.hint = "Press {action} to kick"
 	elif runner.sheltered and not told.has("hint"):
 		told.hint = "Sheltered: saving energy"
