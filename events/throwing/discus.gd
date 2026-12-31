@@ -1,21 +1,21 @@
 class_name Discus
 extends ThrowEvent
-## Tap the two step buttons in turn as each foot comes down: five steps, quicker and quicker. Then hold action to lift the arm and
-## let go as the athlete faces the field. The moment decides the direction, and how long action was held the height.
+## Tap the two step buttons in turn to spin faster, and press action once as the athlete faces the field. The tapping gives
+## the speed and the one press gives the direction. The first tap starts the turn, which always takes the same time.
 
-const STEPS := [0.52, 0.98, 1.38, 1.72, 2.02]      ## seconds after the first tap
-const BEST_AT_S := 2.62
+const BEST_AT_S := 2.62                            ## after the first tap
 const TOO_LATE_S := 3.0
-const STEP_REACH_S := 0.17                         ## a tap this far out earns nothing
+const LISTENS_S := 2.0                             ## presses before this do nothing, so a nervous thumb costs nothing
+const TOO_SOON_S := 2.3                            ## the same with help
+const SPUN_S := 1.9                                ## the spin is settled here, so that the hands are free for the press
 const TURN_RATE := 150.0                           ## degrees of direction for a second's error
 ## The stadium's cage: half as wide as this at the sides, narrowing to a gate this wide and this far ahead.
 const CAGE_SIDE := 4.9
 const CAGE_NARROWS := 3.0
 const GATE_SIDE := 3.3
 const GATE_AHEAD := 6.8
-const FLATTEST := 12.0
-const LIFT_RATE := 75.0
-const BEST_HOLD_S := 0.32
+const LIFT := 36.0                                 ## always the same, so there is one thing to time
+const GATHER_S := 0.42
 const WEAKEST := 14.5
 const STRONGEST := 23.4
 const RELEASE_AT := Vector3(0.75, 1.75, -0.8)
@@ -31,7 +31,7 @@ func _prepare() -> void:
 
 
 func _usual_lift() -> float:
-	return FLATTEST + LIFT_RATE * BEST_HOLD_S
+	return LIFT
 
 
 func _waiting_corner() -> Vector3:
@@ -52,49 +52,29 @@ func _loose_implement(_who: Thrower, at: Vector3, speed: Vector3) -> Node3D:
 func _tap(who: Thrower, action: StringName, at_s: float) -> void:
 	if who.phase == &"ready":
 		who.enter(&"build", clock_s - at_s)
-		who.auto.hits = {}
-		who.auto.first = action
-		return
-	var t := _when(who, at_s)
-	var nearest := 0
-	for i in STEPS.size():
-		if absf(STEPS[i] - t) < absf(STEPS[nearest] - t):
-			nearest = i
-	if t > STEPS[-1] + STEP_REACH_S:
-		return
-	if who.auto.hits.has(nearest):
-		who.score = maxf(who.score - 0.15, 0.0)            # extra taps break the turn
-		return
-	var worth := 1.0 - pow(clampf(absf(STEPS[nearest] - t) / STEP_REACH_S, 0.0, 1.0), 1.4)
-	if (action == who.auto.first) == (nearest % 2 == 0):    # the same foot twice
-		worth *= 0.5
-	who.auto.hits[nearest] = true
-	who.auto.said = "Good step" if worth > 0.7 else ("Too early" if t < STEPS[nearest] else "Too late")
-	who.score += worth
+	who.drive.step(action, at_s)
 
 
-## way holds when action went down.
+func _is_paced(who: Thrower) -> bool:
+	return who.phase == &"build"
+
+
 func _action_down(who: Thrower, at_s: float) -> void:
-	if who.phase == &"build" and who.way == 0.0 and _when(who, at_s) > 0.3:
-		who.way = _when(who, at_s)
-
-
-func _action_up(who: Thrower, at_s: float) -> void:
-	if who.phase != &"build" or who.way == 0.0:
+	if who.phase != &"build":
 		return
 	var t := _when(who, at_s)
-	var side := off_by(t, BEST_AT_S) * -TURN_RATE
-	if meets_net(clampf(side, -80.0, 80.0)):
+	if t < (TOO_SOON_S if who.rules.help else LISTENS_S):
+		return
+	var off := ThrowLevel.off(who.rules, t, BEST_AT_S)
+	var side := clampf(_side_of_throw(who, off * -TURN_RATE), -80.0, 80.0)
+	if meets_net(side):
 		who.why = "cage"
-	_let_go(who, speed_for(who.score / STEPS.size(), t), lift_for(t - who.way), clampf(side, -80.0, 80.0), RELEASE_AT, clock_s - at_s)
+	_let_go(who, speed_for(who.power, off), LIFT, side, RELEASE_AT, clock_s - at_s)
 
 
-static func lift_for(held_s: float) -> float:
-	return clampf(FLATTEST + LIFT_RATE * held_s, FLATTEST, 68.0)
-
-
-static func speed_for(share: float, t: float) -> float:
-	return lerpf(WEAKEST, STRONGEST, clampf(share, 0.0, 1.0)) * (1.0 - 0.25 * clampf(absf(off_by(t, BEST_AT_S)) / 0.3, 0.0, 1.0))
+## off is how many seconds from the best moment, as ThrowLevel counts it.
+static func speed_for(power: float, off: float) -> float:
+	return lerpf(WEAKEST, STRONGEST, clampf(power, 0.0, 1.0)) * (1.0 - 0.25 * clampf(absf(off) / 0.3, 0.0, 1.0))
 
 
 static func meets_net(side: float) -> bool:
@@ -123,37 +103,26 @@ func _work_out_flight(who: Thrower) -> void:
 	who.flight.land = at
 
 
-func _play(who: Thrower, _delta: float) -> void:
+func _play(who: Thrower, delta: float) -> void:
 	if who.phase != &"build" or who.kind == "remote":
 		return
-	who.power = who.score / STEPS.size()
-	who.lift = lift_for(who.t - who.way) if who.way > 0.0 else 0.0
+	who.drive.advance(delta, clock_s)
+	if who.t < SPUN_S:
+		who.power += (who.drive.drive - who.power) * (1.0 - exp(-delta * who.rules.pace / GATHER_S))
+	who.lift = LIFT * smoothstep(SPUN_S, BEST_AT_S - 0.1, who.t)
 	if who.t > TOO_LATE_S:
-		_foul(who, "step")
+		if who.rules.help:
+			_action_down(who, clock_s)
+		else:
+			_foul(who, "step")
 
 
 func _auto(who: Thrower, skill: float) -> void:
-	if not who.auto.has("list"):
-		var rng := _rng(who.id, who.attempt, "hand")
-		var loose := 1.0 - skill
-		var list := [[1.2, &"tap"]]
-		for step: float in STEPS:
-			list.append([step + rng.randfn(0.0, 0.14) * loose, &"tap"])
-		var off := clampf(rng.randfn(0.0, 0.11), -0.2, 0.2) * loose
-		list.append([BEST_AT_S + off - BEST_HOLD_S + clampf(rng.randfn(0.0, 0.12), -0.25, 0.25) * loose, &"down"])
-		list.append([BEST_AT_S + off, &"up"])
-		who.auto.list = list
-		who.auto.n = 0
-	while who.auto.n < who.auto.list.size() and who.phase in [&"ready", &"build"] and who.t >= who.auto.list[who.auto.n][0]:
-		if (who.auto.n == 0) != (who.phase == &"ready"):
-			return
-		var next: Array = who.auto.list[who.auto.n]
-		var at: float = clock_s - (who.t - next[0])
-		who.auto.n += 1
-		match next[1]:
-			&"tap": _tap(who, &"step_left" if who.auto.n % 2 else &"step_right", at)
-			&"down": _action_down(who, at)
-			&"up": _action_up(who, at)
+	if who.phase == &"ready" or who.t < SPUN_S:
+		_auto_taps(who, lerpf(4.0, 8.5, skill))
+	var miss := clampf(_rng(who.id, who.attempt, "hand").randfn(0.0, 0.11), -0.2, 0.2) * (1.0 - skill)
+	if who.phase == &"build" and who.t >= BEST_AT_S + miss:
+		_action_down(who, clock_s - (who.t - BEST_AT_S - miss) / who.rules.pace)
 
 
 ## Turns made by this time: slow at first and quickest at the release.
@@ -202,7 +171,7 @@ func _close_views() -> Vector3:
 
 
 func _guide_angle(who: Thrower) -> float:
-	return who.lift if who.lift > 0.0 else -1.0
+	return who.lift if who.phase == &"build" and who.t > SPUN_S else -1.0
 
 
 func _guide_from(_who: Thrower) -> Vector3:
@@ -210,24 +179,18 @@ func _guide_from(_who: Thrower) -> Vector3:
 
 
 func _tell(who: Thrower) -> Dictionary:
-	var power := {"id": "power", "value": who.power, "good_from": 0.8, "good_to": 1.0, "text": "Spin"}
+	var spin := {"id": "power", "value": who.power, "good_from": 0.8, "good_to": 1.0, "text": "Spin"}
 	match who.phase:
 		&"ready":
 			return {"title": "Discus" if who.attempt <= 1 else "Attempt %d" % who.attempt,
-				"hint": "Tap {step_left} {step_right} in turn, once for each step of the turn", "meters": [power]}
+				"hint": "Tap {step_left} {step_right} in turn, fast, to spin", "meters": [spin]}
 		&"build":
-			var next := 0
-			while next < STEPS.size() and who.t > STEPS[next] + 0.09:
-				next += 1
-			if next < STEPS.size():
-				var from: float = STEPS[next - 1] if next > 0 else 0.0
-				var full: float = (STEPS[next] - from) * 1.25
-				return {"title": "", "hint": who.auto.get("said", "Step with the beat"), "meters": [
-					{"id": "beat", "value": clampf((who.t - from) / full, 0.0, 1.0), "good_from": 0.8 - 0.07 / full, "good_to": minf(0.8 + 0.07 / full, 1.0), "text": "Step"}, power]}
-			var start: float = STEPS[-1]
-			var span := TOO_LATE_S - start
-			return {"title": "", "hint": "Let go as you face the field" if who.way > 0.0 else "Hold {action} to lift", "meters": [
-				{"id": "release", "value": clampf((who.t - start) / span, 0.0, 1.0), "good_from": (BEST_AT_S - 0.06 - start) / span,
-				"good_to": (BEST_AT_S + 0.09 - start) / span, "text": "Release"},
-				{"id": "angle", "value": who.lift / 68.0, "good_from": 30.0 / 68.0, "good_to": 42.0 / 68.0, "text": "Height"}, power]}
+			var turn := {"id": "turn", "value": clampf(who.t / TOO_LATE_S, 0.0, 1.0), "good_from": ThrowLevel.green(who.rules, BEST_AT_S)[0] / TOO_LATE_S,
+				"good_to": ThrowLevel.green(who.rules, BEST_AT_S)[1] / TOO_LATE_S, "text": "Turn"}
+			var hint := "Keep tapping {step_left} {step_right}"
+			if _is_time(who, BEST_AT_S):
+				hint = "Press {action} now!"
+			elif who.t > SPUN_S:
+				hint = "Press {action} in the green"
+			return {"title": "", "hint": hint, "meters": [turn, spin]}
 	return {"title": ""}

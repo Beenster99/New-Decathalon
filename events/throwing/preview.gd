@@ -1,7 +1,7 @@
 extends SceneTree
 ## A sheet of pictures from one throwing event, for checking by eye. Only the frames asked for are drawn. Use:
 ## xvfb-run -a godot --windowed --resolution 960x540 --audio-driver Dummy --script res://events/throwing/preview.gd -- \
-##   --event=shot_put --rivals=9 --out=/tmp/sheet.png --at=mine.build.2,mine.go.0.4,watch.flight.0.8 [--skill=0.7] [--columns=2]
+##   --event=shot_put --rivals=9 --out=/tmp/sheet.png --at=mine.build.2,mine.go.0.4,watch.flight.0.8 [--skill=0.7] [--level=beginner] [--columns=2]
 ## Each stop is mode.phase.seconds, and stops are met in order.
 
 var _event: ThrowEvent
@@ -23,7 +23,7 @@ func _initialize() -> void:
 	root.add_child(_hud)
 	_event = load("res://events/throwing/%s.gd" % args.get("event", "shot_put")).new()
 	root.add_child(_event)
-	var entrants := [{"id": 1, "country": "GBR", "name": "Player", "lane": 1, "kind": "local"}]
+	var entrants := [{"id": 1, "country": "GBR", "name": "Player", "lane": 1, "kind": "local", "level": args.get("level", "normal")}]
 	for rival: Dictionary in Rivals.pick(int(args.get("rivals", "9")), 1):
 		entrants.append({"id": rival.id, "country": rival.country, "name": rival.name, "lane": 1, "kind": "rival", "rival": rival})
 	_event.setup(entrants, {"seed": int(args.get("seed", "1"))})
