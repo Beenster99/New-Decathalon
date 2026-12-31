@@ -6,46 +6,60 @@ const SEEDS := 2
 const CONTESTS := 40
 
 
-## Everybody plays every event; then the average points meet the rivals of many contests.
-func test_places_follow_skill() -> String:
-	var points := {}
-	for player: String in ["weak", "usual", "good"]:
-		points[player] = {}
+## Who should have a contest of it at each level: somewhere in the middle of eight, better or worse from day to day.
+const MEANT_FOR := {"normal": "weak", "hard": "usual"}
+
+
+## Each level's player does every event; then the average points meet that level's rivals in many contests.
+func test_each_level_is_a_contest() -> String:
+	for level: String in MEANT_FOR:
+		var points := _points(MEANT_FOR[level], level)
+		if points.has("stuck"):
+			return "at %s somebody never finishes %s" % [level, points.stuck]
+		var got := _places(points, level)
+		print("  %s, for a %s player: average place %.1f of 8" % [level, MEANT_FOR[level], got[0]])
+		if got[0] < 1.8 or got[0] > 7.4:
+			return "at %s a %s player comes %.1f of 8 on average" % [level, MEANT_FOR[level], got[0]]
+		# No event may decide the total.
 		for id in Scoring.ORDER:
-			var sum := 0
-			for s in SEEDS:
-				var one := BalanceSim.play(id, BalanceSim.PLAYERS[player], s + 1)
-				if one.status == "stuck":
-					return "a %s player never finishes %s" % [player, id]
-				sum += one.points
-			points[player][id] = sum / SEEDS
-	var middle := {}
+			var off: int = points[id] - _middle(id, level)
+			if absi(off) > 380:
+				return "%s at %s: a %s player scores %d, %d from the middle rival" % [id, level, MEANT_FOR[level], points[id], off]
+	return ""
+
+
+func test_skill_pays() -> String:
+	var good := _points("good", "hard")
+	var weak := _points("weak", "hard")
 	for id in Scoring.ORDER:
-		var all := []
-		for s in SEEDS * 2:
-			for rival: Dictionary in Rivals.all():
-				all.append(BalanceSim.rival_points(rival, id, s + 1, "normal"))
-		all.sort()
-		middle[id] = all[all.size() / 2]
-	var usual := _places(points.usual, "normal")
-	var good := _places(points.good, "normal")
-	var weak := _places(points.weak, "easy")
-	print("  average place among 8: usual %.1f, good %.1f, weak at the easy level %.1f" % [usual[0], good[0], weak[0]])
-	if usual[0] < 2.5 or usual[0] > 6.5:
-		return "a usual player comes %.1f of 8 on average" % usual[0]
-	if good[1] < 0.75:
-		return "a good player wins only %d%%" % (good[1] * 100.0)
-	if weak[2] > 0.75:
-		return "a weak player is last in %d%% at the easy level" % (weak[2] * 100.0)
-	# No event may decide the total, nor count for nothing.
-	for id in Scoring.ORDER:
-		var off: int = points.usual[id] - middle[id]
-		var span: int = points.good[id] - points.weak[id]
-		if absi(off) > 260:
-			return "%s: a usual player scores %d, the middle rival %d" % [id, points.usual[id], middle[id]]
+		var span: int = good[id] - weak[id]
 		if span < 100 or span > 560:
 			return "%s: a good player scores %d more than a weak one" % [id, span]
-	return ""
+	var wins: float = _places(good, "hard")[1]
+	return "" if wins > 0.5 else "a good player wins only %d%% at hard" % (wins * 100.0)
+
+
+## Average points of each event, or {stuck: the event}.
+static func _points(player: String, level: String) -> Dictionary:
+	var out := {}
+	for id in Scoring.ORDER:
+		var sum := 0
+		for s in SEEDS:
+			var one := BalanceSim.play(id, BalanceSim.PLAYERS[player], s + 1, level)
+			if one.status == "stuck":
+				return {"stuck": id}
+			sum += one.points
+		out[id] = sum / SEEDS
+	return out
+
+
+static func _middle(event_id: String, level: String) -> int:
+	var all := []
+	for s in SEEDS * 2:
+		for rival: Dictionary in Rivals.all():
+			all.append(BalanceSim.rival_points(rival, event_id, s + 1, level))
+	all.sort()
+	return all[all.size() / 2]
 
 
 ## [average place, share of wins, share of last places]

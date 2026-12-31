@@ -5,7 +5,7 @@ extends RefCounted
 
 const STEP := 1.0 / 120.0
 ## What autoplay's skill stands for: someone with a pad for the first time (3 taps a second, ragged, presses 0.18 s off), a beginner, someone who has played an evening, a practised player, and one who hardly errs.
-const PLAYERS := {"novice": -0.5, "weak": 0.3, "usual": 0.6, "good": 0.8, "near perfect": 0.95}
+const PLAYERS := {"novice": -0.5, "new": 0.0, "weak": 0.3, "usual": 0.6, "good": 0.8, "near perfect": 0.95}
 
 
 ## The player's result, alone in the event because rivals' marks don't depend on them.

@@ -31,7 +31,7 @@ const PLAYER := {
 	"hard": {"taps": 1.0, "wobble": 0.12, "rough": 1.0, "free_s": 0.0, "window": 1.0, "late_m": 0.2, "pace": 0.0, "held": 1.0, "helps": false}}
 
 ## Added to a rival's skill, which goes from 0 to 1, and how much a good or bad day can change it.
-const RIVALS := {"beginner": -0.45, "easy": -0.3, "normal": -0.05, "hard": 0.26}
+const RIVALS := {"beginner": -0.45, "easy": -0.3, "normal": -0.16, "hard": 0.09}
 const RIVALS_FORM := {"beginner": 0.12, "easy": 0.1, "normal": 0.07, "hard": 0.07}
 
 
