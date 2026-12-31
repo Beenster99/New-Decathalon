@@ -70,6 +70,50 @@ func test_feet_do_not_slide() -> String:
 	return "" if worst < 0.03 else "a foot slides %.0f cm: %s" % [worst * 100.0, where]
 
 
+## Uneven taps make the speed jump. The body must not: no joint may change its speed by much in one step, and each landing is told once.
+func test_run_is_smooth() -> String:
+	var one := make()
+	var landings := [0]
+	var wrong := ""
+	one.foot_down.connect(func(_side: int) -> void: landings[0] += 1)
+	for rate: float in [4.0, 7.0, 11.0]:
+		var drive := RunDrive.new()
+		one.pose(&"set", 0.0, 0.0)
+		one.settle()
+		one.pose(&"set", 0.0, 0.0)
+		landings[0] = 0
+		var was := {}
+		var pace := {}
+		var worst := 0.0
+		var tap := 0
+		var next := 0.05
+		for i in 720:
+			var now := i / 120.0
+			while now >= next:
+				drive.step([&"l", &"r"][tap % 2], next)
+				tap += 1
+				next += (1.0 + 0.4 * sin(tap * 2.3)) / rate
+			drive.advance(1.0 / 120.0, now)
+			one.pose(&"run", drive.distance, drive.speed)
+			one.settle()
+			if now > 0.5:
+				for joint: String in ["hips", "head", "hand_l", "foot_l"]:
+					var at := one.rig.place(joint)
+					if was.has(joint):
+						var speed: Vector3 = (at - was[joint]) * 120.0
+						if pace.has(joint):
+							worst = maxf(worst, (speed - pace[joint]).length() * (0.2 if joint == "foot_l" else 1.0))
+						pace[joint] = speed
+					was[joint] = at
+		var steps := drive.distance / RunCycle.stride(drive.speed) * 2.0
+		if worst > 4.0:
+			wrong = "at %.0f taps a second a joint jumps by %.1f m/s in one step" % [rate, worst]
+		if landings[0] < steps * 0.9 or landings[0] > steps * 2.0:
+			wrong = "%d landings told in %.0f m" % [landings[0], drive.distance]
+	one.free()
+	return wrong
+
+
 func test_looks() -> String:
 	var seen := {}
 	for row: Dictionary in Rivals.all():

@@ -3,8 +3,12 @@ extends Node3D
 ## One athlete: a jointed figure in flat colour and ink, drawn by AthleteFigure, and every move. The origin is on the ground between
 ## the feet and the figure faces -Z. Whoever runs the event places and turns the figure; pose() only shapes the body.
 
+## A foot has just landed while running: 0 is the left, 1 the right.
+signal foot_down(side: int)
+
 const BLEND_S := 0.14           ## how long one move takes to melt into the next
 
+const PACE_S := 0.2            ## a tap changes the speed at once; the stride follows this slowly, as a body does
 const RUNS := [&"run", &"tired_run", &"pv_run", &"javelin_run", &"javelin_draw"]
 const OVER_RUN := [&"dip", &"stumble"]
 const HEIGHT_M := 1.83
@@ -20,6 +24,15 @@ var _move := &""
 var _phase := 0.0
 var _from_phase := 0.0
 var _run_at := 0.0
+var _pace := 0.0                ## the speed the stride is shaped for
+var _lean := 3.0
+var _crouched := false          ## the run began in a crouch, and the body rises from it bit by bit
+var _slip := Vector2()          ## how far ahead of the usual place each foot stands
+var _spot := Vector3()
+var _shown: AthleteRig          ## the body between two physics steps, for screens faster than those
+var _before := PackedFloat32Array()
+var _now := PackedFloat32Array()
+var _frame := -1
 var _was := PackedFloat32Array()
 var _changed_ms := -100000
 var _angles := AthleteRig.empty()
@@ -43,6 +56,8 @@ func set_look(new_look: Dictionary) -> void:
 		look.merge(Flags.colours(str(look.get("country", ""))), true)
 	rig = AthleteRig.new(float(look.get("height_m", HEIGHT_M)), 1.0 + 0.14 * (float(look.get("muscle", 0.72)) - 0.72))
 	rig.set_style(int(look.get("id", 0)))
+	_shown = AthleteRig.new(float(look.get("height_m", HEIGHT_M)), 1.0 + 0.14 * (float(look.get("muscle", 0.72)) - 0.72))
+	_frame = -1
 	figure = AthleteFigure.new(look, _palette(), rig)
 	_print()
 	if _picture == null:
@@ -102,7 +117,7 @@ func pose(move: StringName, progress: float, speed: float) -> void:
 		set_look(look)
 	if not has_move(move):
 		move = &"stand"
-	var now := Time.get_ticks_msec()
+	var now := _clock_ms()
 	if move != _move:
 		if _move != &"":
 			_was = rig.angles.duplicate()
@@ -112,7 +127,14 @@ func pose(move: StringName, progress: float, speed: float) -> void:
 		if move in RUNS:
 			_run_at = progress
 			if _move not in RUNS and _move not in OVER_RUN:
-				_phase = 0.0
+				_phase = 0.1 if _move in [&"set", &"marks", &"stand_start"] else 0.0      # out of the blocks the back leg comes through first
+				_crouched = _phase > 0.0
+				_pace = _shape_for(progress, speed)
+				_lean = 36.0 if _crouched else _push(progress, speed)
+				_slip = Vector2()
+				if _phase > 0.0:      # the front foot pushes from the very place where it stands
+					var stand := RunCycle.footing(rig, _pace, _lean)
+					_slip.x = clampf(-rig.places.toes_l.z - (stand.x + 0.02 - _phase * stand.y), -0.4, 0.4)
 		_from_phase = _phase
 		_move = move
 	if move in RUNS:
@@ -132,9 +154,11 @@ func pose(move: StringName, progress: float, speed: float) -> void:
 	var fast := speed if move in RUNS or move in OVER_RUN else 0.0
 	_angles[AthleteRig.TAIL_LAG] = clampf(fast * 0.11, 0.0, 1.15) + 0.14 * sin(TAU * _phase * 2.0) * clampf(fast / 6.0, 0.0, 1.0)
 	_angles[AthleteRig.TAIL_SWING] = 0.2 * sin(TAU * _phase) * clampf(fast / 6.0, 0.0, 1.0)
+	if is_inside_tree():
+		_spot = global_position
 	rig.solve(_angles)
 	var share := (now - _changed_ms) / 1000.0 / BLEND_S
-	if share < 1.0:
+	if share >= 0.0 and share < 1.0:
 		var mixed := rig.angles.duplicate()
 		mixed[AthleteRig.HIP_Y] = rig.hips_place.y / rig.stand_height
 		mixed[AthleteRig.GROUND] = 0.0
@@ -142,6 +166,42 @@ func pose(move: StringName, progress: float, speed: float) -> void:
 		for i in mixed.size():
 			mixed[i] = lerpf(_was[i], mixed[i], t)
 		rig.solve(mixed)
+	_keep()
+
+
+## Remembers this step's body and the one before it, to draw what lies between.
+func _keep() -> void:
+	var frame := Engine.get_physics_frames() if Engine.is_in_physics_frame() else -1
+	if frame < 0 or frame != _frame:
+		_before = _now
+		_now = rig.angles.duplicate()
+		if frame < 0 or _frame != frame - 1:
+			_before = _now
+	else:
+		_now = rig.angles.duplicate()
+	_now[AthleteRig.HIP_Y] = rig.hips_place.y / rig.stand_height
+	_now[AthleteRig.GROUND] = 0.0
+	_frame = frame
+
+
+## The body to draw now. Screens show more moments than the simulation has steps, and a foot on the ground must not tremble between them.
+func _between() -> AthleteRig:
+	if _frame < 0 or _frame != Engine.get_physics_frames() or not is_physics_interpolated_and_enabled() or _before.size() != _now.size():
+		return rig
+	var share := Engine.get_physics_interpolation_fraction()
+	var angles := _now.duplicate()
+	for i in angles.size():
+		var gap := _now[i] - _before[i]
+		if absf(gap) > 180.0:      # a whole turn, in the discus circle
+			gap -= 360.0 * signf(gap)
+		angles[i] = _now[i] - gap * (1.0 - share)
+	_shown.solve(angles)
+	return _shown
+
+
+## Time as the simulation counts it, so that a slow picture does not cut a move short.
+static func _clock_ms() -> int:
+	return roundi(Engine.get_physics_frames() * 1000.0 / Engine.physics_ticks_per_second) if Engine.is_in_physics_frame() else Time.get_ticks_msec()
 
 
 ## Finishes any melting between moves at once, for tests and stills.
@@ -151,15 +211,16 @@ func settle() -> void:
 
 func _run(progress: float, speed: float, move: StringName) -> void:
 	var gone := progress - _run_at
-	if absf(gone) > 4.0 or gone < -0.5:      # placed somewhere else: any step will do, but the same one everywhere
-		_phase = fposmod(progress / (RunCycle.stride(speed) * rig.stride_style), 1.0)
-	else:
-		_phase = fposmod(_phase + gone / (RunCycle.stride(speed) * rig.stride_style), 1.0)
 	_run_at = progress
-	# Speed gained in a short distance means a hard push, and a body that leans into it.
-	var push := speed * speed / (2.0 * maxf(progress, 0.35))
-	var lean := 3.0 + rig.lean_style + clampf((push - 0.6) * 6.5, 0.0, 40.0) * clampf(speed / 1.5, 0.0, 1.0)
-	_fill_run(speed, lean, 1.0 if move == &"tired_run" else 0.0)
+	if absf(gone) > 4.0 or gone < -0.5:      # placed somewhere else: any step will do, but the same one everywhere
+		_pace = speed
+		_crouched = false
+		_lean = _push(progress, speed)
+		_phase = fposmod(progress / (RunCycle.stride(speed) * rig.stride_style), 1.0)
+		_slip = Vector2()
+	else:
+		_stride(gone, speed, _shape_for(progress, speed), _push(progress, speed))
+	_fill_run(1.0 if move == &"tired_run" else 0.0)
 	match move:
 		&"pv_run":       # right hand by the hip, left hand in front of the ribs, both on the pole
 			_put_angles({"r_arm": -27, "r_wide": 14, "r_roll": 1, "r_elbow": 72, "r_palm": 30, "l_arm": 53, "l_wide": -22, "l_roll": 24, "l_elbow": 14, "l_palm": 40, "l_grip": 1, "r_grip": 1})
@@ -172,10 +233,47 @@ func _run(progress: float, speed: float, move: StringName) -> void:
 			_angles[AthleteRig.TWIST] = -48.0
 
 
+## Speed gained in a short distance means a hard push, and a body that leans into it.
+func _push(progress: float, speed: float) -> float:
+	var push := speed * speed / (2.0 * maxf(progress, 0.35))
+	var lean := clampf((push - 0.6) * 6.5, 0.0, 40.0) * clampf(speed / 1.5, 0.0, 1.0)
+	if _crouched:
+		lean = maxf(lean, 34.0 * (1.0 - clampf(progress / 10.0, 0.0, 1.0)) * clampf(0.5 + speed * 0.1, 0.0, 1.0))
+	return 3.0 + rig.lean_style + lean
+
+
+## The speed whose stride suits this moment. Nobody walks out of the blocks: the first steps are long and slow.
+func _shape_for(progress: float, speed: float) -> float:
+	return maxf(speed, 3.4 * (1.0 - smoothstep(2.0, 6.0, progress))) if _crouched else speed
+
+
+## Runs on by that many metres. The stride follows the speed smoothly, and a foot on the ground stays where it is meanwhile.
+func _stride(gone: float, speed: float, pace: float, lean: float) -> void:
+	var was := RunCycle.footing(rig, _pace, _lean)
+	var share := 1.0 - exp(-absf(gone) / maxf(speed, 0.5) / PACE_S)
+	_pace = lerpf(_pace, pace, share)
+	_lean = lerpf(_lean, lean, share)
+	var from := _phase
+	_phase = fposmod(_phase + gone / (RunCycle.stride(_pace) * rig.stride_style), 1.0)
+	var now := RunCycle.footing(rig, _pace, _lean)
+	for k in 2:
+		var p := fposmod(from + 0.5 * k, 1.0)
+		var q := fposmod(_phase + 0.5 * k, 1.0)
+		if q < p and gone > 0.0:
+			foot_down.emit(k)
+		elif p < was.z and q > p:
+			_slip[k] = clampf(_slip[k] + (was.x - p * was.y) - gone - (now.x - q * now.y), -0.45, 0.45)
+		else:
+			_slip[k] *= exp(-9.0 * absf(q - p))
+
+
 ## The legs run on underneath while the body does something else for a moment.
 func _over_run(move: StringName, t: float, speed: float) -> void:
-	_phase = fposmod(_from_phase + t * (0.5 if move == &"dip" else 1.0), 1.0)
-	_fill_run(speed, 5.0, 0.0)
+	if is_inside_tree():
+		_stride(clampf((global_position - _spot).dot(-global_basis.z.normalized()), 0.0, 0.5), speed, speed, 5.0)
+	else:
+		_phase = fposmod(_from_phase + t, 1.0)
+	_fill_run(0.0)
 	if move == &"dip":
 		var s := smoothstep(0.0, 0.7, t)
 		_mix_angles({"back": -44, "head": 14, "twist": -12, "l_arm": -58, "r_arm": -58, "l_elbow": 22, "r_elbow": 22, "l_wide": 24, "r_wide": 24, "effort": 1}, s)
@@ -187,10 +285,10 @@ func _over_run(move: StringName, t: float, speed: float) -> void:
 		_angles[AthleteRig.SIDE] += 16.0 * sin(TAU * t)
 
 
-func _fill_run(speed: float, lean: float, tired: float) -> void:
+func _fill_run(tired: float) -> void:
 	for i: int in [AthleteRig.GROUND, AthleteRig.HIP_X, AthleteRig.HIP_Z, AthleteRig.JOY]:
 		_angles[i] = 0.0
-	RunCycle.fill(_angles, rig, _phase, speed, lean, tired)
+	RunCycle.fill(_angles, rig, _phase, _pace, _lean, tired, _slip)
 
 
 func _put_angles(values: Dictionary) -> void:
@@ -222,6 +320,7 @@ func show_shape(kept: Array) -> void:
 		held.append_array([part.origin.x / 0.004, part.origin.y / 0.004, part.origin.z / 0.004])
 	held.resize(AthleteRig.COUNT)
 	rig.solve(held)
+	_frame = -1
 
 
 ## Where the "l" or "r" hand grips, in the world, after the last pose. y runs along what is held, towards the thumb.
@@ -234,14 +333,15 @@ func hand_position(side: StringName) -> Vector3:
 
 
 func _paint(on: Flat) -> void:
-	var spot := on.at(rig.hips_place)
+	var body := _between()
+	var spot := on.at(body.hips_place)
 	var room := on.px(2.6)
 	if spot.x < -room or spot.x > on.get_viewport_rect().size.x + room:
 		return
 	var beat := (Time.get_ticks_msec() + get_instance_id() % 3000) % 3700
 	var effort := rig.angles[AthleteRig.EFFORT]
 	var joy := rig.angles[AthleteRig.JOY]
-	figure.draw(on, rig, joy - 0.35 * effort, clampf(maxf(effort - 0.15, joy * 0.75), 0.0, 1.0), clampf(1.0 - absf(beat - 90.0) / 90.0, 0.0, 1.0))
+	figure.draw(on, body, joy - 0.35 * effort, clampf(maxf(effort - 0.15, joy * 0.75), 0.0, 1.0), clampf(1.0 - absf(beat - 90.0) / 90.0, 0.0, 1.0))
 
 
 ## A soft-edged patch would be a gradient, so the shadow is one flat oval that shrinks as the body rises.
