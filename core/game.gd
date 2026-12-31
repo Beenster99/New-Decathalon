@@ -131,7 +131,11 @@ func _physics_process(delta: float) -> void:
 
 ## The player's best attempt again, before the results.
 func _start_replay() -> bool:
-	return not _smoke and _event != null and _replay.play()
+	if _smoke or _event == null or not _replay.play():
+		return false
+	# The replay moves things once a picture, not once a step, so there is nothing to smooth.
+	_event.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	return true
 
 
 func _replaying() -> bool:

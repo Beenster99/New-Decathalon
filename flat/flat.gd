@@ -31,7 +31,7 @@ func _process(_delta: float) -> void:
 	var thing := get_parent() as Node3D
 	visible = _view != null and thing != null and thing.is_visible_in_tree()
 	if visible:
-		var world := thing.global_transform
+		var world := thing.get_global_transform_interpolated()   # smooth at any screen rate
 		_middle = _view.point(world.origin)
 		_turn = _view.axes(world.origin).transposed() * world.basis
 		z_index = FlatView.layer(_view.flat(world.origin).z) + layer_shift

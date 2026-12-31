@@ -13,6 +13,7 @@ func _ready() -> void:
 	var field := Rivals.pick(PACK.size(), Screens.new_seed())
 	for rival: Dictionary in field:
 		var runner: Athlete = load("res://athletes/athlete.tscn").instantiate()
+		runner.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # moved once a picture
 		add_child(runner)
 		runner.set_look(rival)
 		_runners.append(runner)

@@ -26,6 +26,7 @@ func build(best: Array, looks: Dictionary) -> void:
 	Flat.of(self, _paint_papers, 60)
 	for place in mini(best.size(), STEPS.size()):
 		var figure: Athlete = load("res://athletes/athlete.tscn").instantiate()
+		figure.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # moved once a picture
 		add_child(figure)
 		figure.set_look(looks.get(int(best[place].id), {}))
 		figure.position = _spot(STEPS[place][0], STEPS[place][1])
