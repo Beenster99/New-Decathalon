@@ -70,8 +70,8 @@ func test_every_event_replays() -> String:
 
 func test_the_ghost_runs_the_best_race() -> String:
 	for id: String in ["100m", "110m_hurdles", "1500m"]:
-		if FileAccess.file_exists(FOLDER + id + ".json"):
-			DirAccess.remove_absolute(FOLDER + id + ".json")
+		if FileAccess.file_exists(FOLDER + id + "_normal.json"):
+			DirAccess.remove_absolute(FOLDER + id + "_normal.json")
 		var first := make(id, 0)
 		var ghost := Ghost.attach(first, 1, true, FOLDER)
 		ghost.set_physics_process(false)
@@ -95,7 +95,7 @@ func test_the_ghost_runs_the_best_race() -> String:
 			worst = maxf(worst, absf(again._runner.distance - d))
 		var nobody_else: bool = second.results().is_empty() and second.standing().size() == 1
 		second.queue_free()
-		DirAccess.remove_absolute(FOLDER + id + ".json")
+		DirAccess.remove_absolute(FOLDER + id + "_normal.json")
 		if worst > 0.1 or not nobody_else:
 			return "%s: the ghost is %.2f m out, takes no part: %s" % [id, worst, nobody_else]
 	return ""
@@ -104,14 +104,14 @@ func test_the_ghost_runs_the_best_race() -> String:
 func test_a_damaged_ghost_file_is_ignored() -> String:
 	DirAccess.make_dir_recursive_absolute(FOLDER)
 	for text: String in ["", "{", "[]", '{"format":1,"mark":9.9,"rows":[[1,2],[3]]}', '{"format":9,"mark":9.9,"rows":[]}']:
-		var file := FileAccess.open(FOLDER + "100m.json", FileAccess.WRITE)
+		var file := FileAccess.open(FOLDER + "100m_normal.json", FileAccess.WRITE)
 		file.store_string(text)
 		file.close()
 		var event := make("100m", 0)
 		var ghost := Ghost.attach(event, 1, true, FOLDER)
 		var ignored := ghost.mark() == 0.0
 		event.queue_free()
-		DirAccess.remove_absolute(FOLDER + "100m.json")
+		DirAccess.remove_absolute(FOLDER + "100m_normal.json")
 		if not ignored:
 			return "took " + text
 	return ""

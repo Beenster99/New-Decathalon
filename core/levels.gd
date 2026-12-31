@@ -25,8 +25,8 @@ const PLAYER := {
 	## rough: how much uneven steps cost. free_s and window: see eased(). late_m: a foot this far over a line is put on it.
 	## pace: in the long races the athlete holds back at this share of the steady speed rather than run dry. 0: no help.
 	## held: the share of the wait after a false start. helps: see helps().
-	"beginner": {"taps": 0.47, "wobble": 1.0, "rough": 0.0, "free_s": 0.1, "window": 3.0, "late_m": 1.0, "pace": 0.74, "held": 0.0, "helps": true},
-	"easy": {"taps": 0.62, "wobble": 0.35, "rough": 0.4, "free_s": 0.05, "window": 1.8, "late_m": 0.6, "pace": 0.82, "held": 0.4, "helps": true},
+	"beginner": {"taps": 0.47, "wobble": 1.0, "rough": 0.0, "free_s": 0.1, "window": 3.0, "late_m": 1.0, "pace": 0.68, "held": 0.0, "helps": true},
+	"easy": {"taps": 0.62, "wobble": 0.35, "rough": 0.4, "free_s": 0.05, "window": 1.8, "late_m": 0.6, "pace": 0.77, "held": 0.4, "helps": true},
 	"normal": {"taps": 0.87, "wobble": 0.17, "rough": 0.8, "free_s": 0.02, "window": 1.25, "late_m": 0.35, "pace": 0.0, "held": 0.8, "helps": false},
 	"hard": {"taps": 1.0, "wobble": 0.12, "rough": 1.0, "free_s": 0.0, "window": 1.0, "late_m": 0.2, "pace": 0.0, "held": 1.0, "helps": false}}
 

@@ -1,8 +1,8 @@
 extends RefCounted
 
 
-static func race(steps_a_second: Variant, uneven := 0.0, first := 0.16, at_action := Callable(), event: RaceEvent = null) -> Dictionary:
-	var run := RaceSim.open(event if event != null else Sprint100m.new())
+static func race(steps_a_second: Variant, uneven := 0.0, first := 0.16, at_action := Callable(), event: RaceEvent = null, level := "hard") -> Dictionary:
+	var run := RaceSim.open(event if event != null else Sprint100m.new(), 0, 1, level)
 	var out := RaceSim.run(run, steps_a_second, uneven, first, at_action)
 	run.queue_free()
 	return out
@@ -36,6 +36,33 @@ func test_times_make_sense() -> String:
 	if mashing < best - 0.15:
 		return "tapping past the best rate still pays"
 	return ""
+
+
+## The first time with a pad: three ragged taps a second and nothing else.
+func test_a_beginner_gets_round() -> String:
+	var got := {}
+	for level in ["beginner", "easy", "normal"]:
+		got[level] = [race(3.0, 0.25, 0.4, Callable(), null, level), race(3.0, 0.25, 0.4, Callable(), Hurdles110m.new(), level),
+			race(3.0, 0.25, 0.4, Callable(), Run400m.new(), level), race(3.0, 0.25, 0.4, Callable(), Run1500m.new(), level)].map(
+			func(one: Dictionary) -> float: return one.mark)
+	print("  3 taps a second: beginner %s, easy %s, normal %s" % ["beginner", "easy", "normal"].map(func(level: String) -> Array:
+		return got[level].map(func(mark: float) -> float: return snappedf(mark, 0.1))))
+	var most := [12.2, 16.0, 53.0, 295.0]
+	for i in 4:
+		if got.beginner[i] == 0.0 or got.beginner[i] > most[i] or got.beginner[i] > got.easy[i] + (5.0 if i == 3 else 0.0) or got.easy[i] > got.normal[i]:
+			return "race %d: beginner %.1f, easy %.1f, normal %.1f" % [i, got.beginner[i], got.easy[i], got.normal[i]]
+	return ""
+
+
+func test_mashing_costs_a_beginner_nothing() -> String:
+	var lap: float = race(9.0, 0.3, 0.16, Callable(), Run400m.new(), "beginner").mark
+	var calm: float = race(3.0, 0.0, 0.16, Callable(), Run400m.new(), "beginner").mark
+	return "" if lap < calm + 1.0 else "mashing takes %.1f, tapping calmly %.1f" % [lap, calm]
+
+
+func test_a_beginner_is_not_held_for_a_false_start() -> String:
+	var early := race(3.0, 0.0, -0.4, Callable(), null, "beginner")
+	return "" if early.runner.held_until == 0.0 and early.mark < 12.5 else "%.2f, held until %.2f" % [early.mark, early.runner.held_until]
 
 
 func test_false_start_costs_time_not_the_race() -> String:

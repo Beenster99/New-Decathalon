@@ -5,9 +5,9 @@ extends RefCounted
 const STEP := 1.0 / 120.0
 
 
-static func open(event: RaceEvent, rivals := 0, seed_value := 1) -> RaceEvent:
+static func open(event: RaceEvent, rivals := 0, seed_value := 1, level := "hard") -> RaceEvent:
 	(Engine.get_main_loop() as SceneTree).root.add_child(event)
-	var contest := Contest.create([{"id": 1, "name": "A", "kind": "local"}], rivals, seed_value)
+	var contest := Contest.create([{"id": 1, "name": "A", "kind": "local", "level": level}], rivals, seed_value)
 	event.setup(contest.field_for(event.event_id()), contest.options_for(event.event_id()))
 	event.start_at(-0.5)
 	return event
