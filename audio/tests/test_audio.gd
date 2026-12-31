@@ -3,7 +3,7 @@ extends RefCounted
 
 
 func test_own_sounds_exist() -> String:
-	for sound_name: String in ["ui_move", "ui_choose", "ui_back", "throw", "crowd_clap", "gun", "step"]:
+	for sound_name: String in ["ui_move", "ui_choose", "ui_back", "throw", "crowd_clap", "gun", "foot_1", "foot_8"]:
 		if Audio.sound(sound_name) == null:
 			return "%s is missing" % sound_name
 	return "" if Audio.sound("no_such_sound") == null else "A sound that does not exist was found"
@@ -15,7 +15,7 @@ func test_every_cue_can_be_made() -> String:
 	var known: Array = listed.effects.keys()
 	for who: String in listed.voices:
 		known += listed.voices[who].lines.keys().map(func(line: String) -> String: return who + "_" + line)
-	var wanted: Array = Audio.BY_EVENT.landing.values() + Audio.BY_EVENT.plant.values() + Audio.LOOPS + Audio.MUSIC + ["step_1", "step_2", "crowd_roar", "crowd_applause", "crowd_groan"]
+	var wanted: Array = Audio.BY_EVENT.landing.values() + Audio.BY_EVENT.plant.values() + Audio.LOOPS + Audio.MUSIC + ["crowd_roar", "crowd_applause", "crowd_groan"]
 	for parts: Array in Audio.CUES.values():
 		wanted += parts.map(func(part: Dictionary) -> String: return part.sound)
 	for event_id: String in Scoring.ORDER:
@@ -30,16 +30,33 @@ func test_every_cue_can_be_made() -> String:
 	return ""
 
 
-func test_steps_match_the_pace() -> String:
+## The runner is drawn at 120 steps a second and heard at 60 frames, from a walk to a sprint. Every landing must be heard once,
+## with the right foot, within 30 ms.
+func test_steps_fall_with_the_feet() -> String:
+	var figure: Athlete = load("res://athletes/athlete.tscn").instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(figure)
 	var feet := {}
-	var steps := 0
+	var landed := []
+	var heard := []
 	var d := 0.0
-	for i in 600:   # five seconds at 11 metres a second
-		d += 11.0 / 120.0
-		steps += 1 if Audio.footfall(feet, 1, d, 11.0) else 0
-	if steps < 23 or steps > 26:
-		return "55 metres at full speed made %d steps" % steps
-	return "" if not Audio.footfall(feet, 1, 0.0, 0.0) else "Going back to the start made a step"
+	for i in 1200:
+		var t := i / 120.0
+		var before := figure._phase
+		d += lerpf(1.0, 11.0, t / 10.0) / 120.0
+		figure.pose(&"run", d, lerpf(1.0, 11.0, t / 10.0))
+		if i > 2 and floori(figure._phase * 2.0) != floori(before * 2.0):
+			landed.append([t, floori(figure._phase * 2.0)])
+		if i % 2 == 1:
+			var side := Audio.landing(feet, 1, d, figure._phase)
+			if side >= 0:
+				heard.append([t, side])
+	figure.free()
+	if landed.size() < 25 or heard.size() != landed.size():
+		return "%d landings, %d heard" % [landed.size(), heard.size()]
+	for i in landed.size():
+		if absf(landed[i][0] - heard[i][0]) > 0.03 or landed[i][1] != heard[i][1]:
+			return "Landing %s was heard as %s" % [landed[i], heard[i]]
+	return "" if Audio.landing(feet, 1, 0.0, 0.1) < 0 and Audio.landing(feet, 1, 0.1, -1.0) < 0 else "Going back to the start, or flying, made a step"
 
 
 func test_crowd_rises_and_falls() -> String:

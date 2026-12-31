@@ -1,10 +1,10 @@
 class_name Pads
 extends Node
 ## What the player holds: which gamepad or keyboard was used last, so that prompts show the right buttons. Any connected
-## gamepad works. Also turns triggers into the action, gives a held D-pad or stick a steady repeat in the menus, and shakes
+## gamepad works. Also turns triggers into presses, gives a held D-pad or stick a steady repeat in the menus, and shakes
 ## the gamepad at the moments that Audio.cue() tells of. Settings makes the one in use.
 
-signal changed                           ## another kind of device is in use
+signal changed                           ## another kind of device is in use, or its buttons do something else
 signal connection(text: String, lost: bool)
 
 const REPEAT_AFTER_S := 0.38
@@ -18,7 +18,6 @@ const WAYS := {"ui_left": [JOY_BUTTON_DPAD_LEFT, JOY_AXIS_LEFT_X, -1.0], "ui_rig
 const SHAKES := {"gun": [0.5, 0.7, 0.18], "take_off": [0.3, 0.7, 0.16], "plant": [0.5, 0.8, 0.22], "release": [0.6, 0.6, 0.16], "landing": [0.4, 1.0, 0.3],
 	"clearance": [0.5, 0.0, 0.12], "hurdle_down": [0.7, 1.0, 0.28], "bar_down": [0.6, 0.7, 0.3], "foul": [0.2, 0.9, 0.45], "false_start": [0.2, 0.9, 0.45],
 	"finish": [0.5, 0.8, 0.4], "kick": [0.6, 0.3, 0.25]}
-const STEP := [0.22, 0.0, 0.04]
 
 static var now: Pads
 
@@ -48,6 +47,9 @@ func _ready() -> void:
 			if event is InputEventJoypadMotion:
 				InputMap.action_erase_event(action, event)
 	Input.joy_connection_changed.connect(_connection_changed)
+	Settings.changed.connect(func(key: String, _value: Variant) -> void:
+		if key.begins_with("controls/"):
+			changed.emit())
 	var here := Input.get_connected_joypads()
 	if not here.is_empty():
 		_use(brand(Input.get_joy_name(here[0])), here[0])
@@ -102,8 +104,6 @@ func _connection_changed(which: int, connected: bool) -> void:
 func _seen(event: InputEvent) -> void:
 	if event is InputEventJoypadButton and event.pressed:
 		_use(brand(Input.get_joy_name(event.device)), event.device)
-		if not in_menus and (event.is_action("step_left") or event.is_action("step_right")):
-			shake(STEP)
 	elif event is InputEventJoypadMotion:
 		if absf(event.axis_value) > 0.5:
 			_use(brand(Input.get_joy_name(event.device)), event.device)
@@ -119,7 +119,9 @@ func _pull(which: Array, value: float) -> void:
 	if value > (0.35 if down else 0.5) == down:
 		return
 	_pulled[which] = not down
-	_send("action", not down)
+	for action: String in Settings.PAD:
+		if Settings.TRIGGER + int(which[1]) in Settings.buttons("pad", action):
+			_send(action, not down)
 
 
 func _send(action: String, down: bool) -> void:

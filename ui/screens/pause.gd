@@ -7,6 +7,7 @@ func build() -> void:
 	heading(column, "Paused" if screens.solo else "Menu", "" if screens.solo else "The event goes on while this is open.")
 	lane(column, "Carry on", back)
 	lane(column, "How to play", func() -> void: screens.show_page("help"), 0, 44 if screens.solo else 36)
+	lane(column, "Change the buttons", func() -> void: screens.show_page("controls"), 0, 44 if screens.solo else 36)
 	if screens.solo:
 		lane(column, "Start again" if screens.practice != "" else "Start the contest again", screens.again)
 	elif Net.is_host() and Net.has_method("cancel_event"):

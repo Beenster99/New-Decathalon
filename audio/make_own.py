@@ -60,9 +60,16 @@ def gun():
     return crack + 0.6 * np.sin(2 * np.pi * 90 * t) * np.exp(-t / 0.03)
 
 
-def step():
-    t = seconds(0.12)
-    return band(rng.normal(size=len(t)), 70, 420) * np.exp(-t / 0.018) + 0.12 * band(rng.normal(size=len(t)), 1800, 5000) * np.exp(-t / 0.008)
+def step(which):
+    """A shoe on a rubber track: a short soft pat with a little grit, gone in under a tenth of a second, so that the fastest
+    runner's steps never run into each other. The left foot is a shade lower than the right, and no two pats are alike."""
+    dice = np.random.default_rng(400 + which)
+    t = seconds(0.11)
+    low = 150 * (1.0 if which % 2 else 1.12) * dice.uniform(0.95, 1.05)
+    pat = band(dice.normal(size=len(t)), low, low * 5) * np.exp(-t / 0.013)
+    grit = band(dice.normal(size=len(t)), 1500, 5500) * np.exp(-((t - 0.012) / 0.012) ** 2)
+    pat, grit = pat / np.sqrt((pat ** 2).sum()), grit / np.sqrt((grit ** 2).sum())
+    return (pat + dice.uniform(0.28, 0.42) * grit) * np.minimum(1, t / 0.0015) * np.minimum(1, (0.11 - t) / 0.02)
 
 
 def rain():
@@ -85,4 +92,5 @@ save("ui_back", np.concatenate([tone(660, 0.055, 0.03), tone(440, 0.14, 0.04)]),
 save("throw", whoosh(), 0.45)
 save("crowd_clap", claps(), 0.4)
 save("gun", gun(), 0.85)
-save("step", step(), 0.5)
+for i in range(1, 9):
+    save(f"foot_{i}", step(i), 0.4)

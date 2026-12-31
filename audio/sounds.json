@@ -31,16 +31,6 @@
 			"db": -21,
 			"text": "Large stadium crowd groans together in disappointment, a long falling ohhh, then murmur, no music"
 		},
-		"step_1": {
-			"s": 0.5,
-			"db": -20,
-			"text": "One single light running shoe footfall on a rubber athletics track, close, dry, no reverb"
-		},
-		"step_2": {
-			"s": 0.5,
-			"db": -20,
-			"text": "One single quick sprinter spike footstep on a synthetic running track, close, dry, soft thud with slight scratch"
-		},
 		"take_off": {
 			"s": 0.7,
 			"db": -17,

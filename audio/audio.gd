@@ -4,6 +4,7 @@ extends Node
 ## Sounds in audio/licensed/ are not in git and may be missing. Those in audio/own/ always exist and stand in where they can.
 
 signal cued(cue: StringName, data: Dictionary)
+signal footstep(id: int, side: int)      ## a step is heard: side is 0 for the left foot
 
 const BUSES := {"Effects": "audio/effects", "Crowd": "audio/crowd", "Voices": "audio/voices", "Music": "audio/music"}
 ## What each cue plays: {sound, db, bus, spread (how far the pitch may wander), delay}. "Effects" unless bus says otherwise.
@@ -18,11 +19,11 @@ const CUES := {
 ## Moments that sound different in each event: what is landed on, and what the last foot or the pole is planted on.
 const BY_EVENT := {
 	"landing": {"long_jump": "land_sand", "high_jump": "land_mat", "pole_vault": "land_mat", "shot_put": "land_heavy", "discus": "land_heavy", "javelin": "land_stick"},
-	"plant": {"long_jump": "take_off", "high_jump": "step_2", "pole_vault": "plant"}}
+	"plant": {"long_jump": "take_off", "high_jump": "take_off", "pole_vault": "plant"}}
 const LOOPS := ["crowd_calm", "crowd_excited", "crowd_clap", "rain"]
 const MUSIC := ["music_title", "music_results", "music_day_two", "music_podium"]
 const VOICES_AT_ONCE := 24
-const STEP_M := [0.8, 2.2]       ## metres a step covers at a walk and at full speed
+const FEET_HEARD := 3            ## rivals whose steps are heard
 
 var _players: Array[AudioStreamPlayer] = []
 var _loops := {}
@@ -36,7 +37,8 @@ var _event: SportEvent
 var _heat := 0.0              ## 0 calm to 1 roaring, falling back towards what the event deserves
 var _rest_heat := 0.0
 var _clapping := 0.0
-var _feet := {}               ## entrant id -> {d, part}
+var _feet := {}               ## entrant id -> {d, half}
+var _pat := 0
 var _closest_shown := false
 var deaf := DisplayServer.get_name() == "headless"   ## checks run faster than real time, and sounds would only pile up
 
@@ -272,33 +274,67 @@ func _mix(loop_name: String, loudness: float, delta: float) -> void:
 		player.stop()
 
 
-## A footfall each time a runner has covered another step. Works for every event whose state has d and v.
+## A step sounds when a foot lands in the picture: the player's, and those of the nearest rivals in a race, far quieter.
 func _hear_feet() -> void:
 	var race := Scoring.is_race(_event.event_id())
-	var heard := 0
+	var places := {}
+	var mine := -1
 	for entrant: Dictionary in _event.entrants:
-		var mine: bool = entrant.kind == "local"
-		if not mine and (not race or heard >= 3):
+		if entrant.kind == "local":
+			mine = entrant.id
+		elif not race:
 			continue
 		var state := _event.entrant_state(entrant.id)
-		if not state.has("d"):
+		if state.has("d"):
+			places[entrant.id] = state
+		else:
 			_feet.erase(entrant.id)
+	var near := places.keys()
+	if places.has(mine):
+		near.sort_custom(func(a: int, b: int) -> bool: return absf(places[a].d - places[mine].d) < absf(places[b].d - places[mine].d))
+	for id: int in near.slice(0, FEET_HEARD + 1):
+		var figure := figure_of(_event, id)
+		if figure == null:
 			continue
-		if not mine:
-			heard += 1
-		if footfall(_feet, entrant.id, state.d, float(state.get("v", 0.0))):
-			play("step_%d" % randi_range(1, 2) if sound("step_1") != null else "step", -1.0 if mine else -15.0, "Effects", 0.09)
+		if figure.has_signal("foot_down"):
+			if not figure.has_meta("heard"):
+				figure.set_meta("heard", true)
+				figure.connect("foot_down", func(side: int) -> void: _step(id, side))
+			continue
+		var side := landing(_feet, id, places[id].d, figure._phase if figure._move in Athlete.RUNS else -1.0)
+		if side >= 0:
+			_step(id, side)
 
 
-## Keeps count of the metres since the last step in feet. True when a new one lands.
-static func footfall(feet: Dictionary, id: int, d: float, v: float) -> bool:
-	var foot: Dictionary = feet.get_or_add(id, {"d": d, "part": 0.0})
-	var gone := d - float(foot.d)
-	foot.d = d
-	if gone <= 0.0 or gone > 3.0:   # standing, or back at the start for another attempt
-		return false
-	foot.part += gone / lerpf(STEP_M[0], STEP_M[1], clampf(v / 11.0, 0.0, 1.0))
-	if foot.part < 1.0:
-		return false
-	foot.part = fmod(foot.part, 1.0)
-	return true
+func _step(id: int, side: int) -> void:
+	if _event == null or not is_instance_valid(_event):
+		return
+	var mine := id == Net.local_entrant_id()
+	var speed := float(_event.entrant_state(id).get("v", 0.0))
+	if speed < 0.4:
+		return
+	# Four pats for each foot, never the same one twice running.
+	_pat = (_pat + randi_range(1, 3)) % 4
+	footstep.emit(id, side)
+	play("foot_%d" % (_pat * 2 + 1 + side), lerpf(-11.0, -5.0, clampf(speed / 9.0, 0.0, 1.0)) - (0.0 if mine else 13.0), "Effects", 0.03)
+
+
+## Whoever draws this entrant, in any of the events.
+static func figure_of(event: SportEvent, id: int) -> Athlete:
+	for all: String in ["_runners", "jumpers", "_throwers"]:
+		var table: Variant = event.get(all)
+		if table is Dictionary and table.has(id):
+			return table[id].figure
+	return null
+
+
+## 0 when the left foot has just landed, 1 for the right one, and otherwise -1. phase is where the legs are in their stride,
+## which is 0 as the left foot lands and 0.5 as the right one does, or -1 when they don't run.
+static func landing(feet: Dictionary, id: int, d: float, phase: float) -> int:
+	var before: Dictionary = feet.get(id, {})
+	var half := floori(phase * 2.0) if phase >= 0.0 else -1
+	feet[id] = {"d": d, "half": half}
+	if before.is_empty() or half < 0 or before.half < 0 or half == before.half:
+		return -1
+	var gone: float = d - before.d
+	return half if gone > 0.0 and gone < 3.0 else -1      # not when put back at the start for another attempt

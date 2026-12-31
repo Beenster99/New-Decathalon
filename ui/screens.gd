@@ -165,7 +165,7 @@ func show_page(page: String) -> void:
 	_screen.screens = self
 	_screen.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(_screen)
-	var over_event := page in ["pause", "help"] and event_is_on()
+	var over_event := page in ["pause", "help", "controls"] and event_is_on()
 	hud.visible = page == "pause"
 	Pads.now.in_menus = true
 	get_tree().paused = solo and over_event

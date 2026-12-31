@@ -76,9 +76,14 @@ class Steps extends Control:
 			y += 124.0
 		draw_line(Vector2(0, y), Vector2(size.x, y), Look.LINE, 2.0)
 		_words(steps[-1], 12, y + 54, 30, Look.QUIET)
-		var also := ["You can also run with A and D.", "A gamepad is better for this game."]
-		if Prompts.kind() != "keyboard":
-			also = ["You can also run with the D-pad's left and {back}, and use either trigger for {action}.", "{menu} opens the menu during an event."]
+		var on_keys := Prompts.kind() == "keyboard"
+		var others := []
+		for action: String in ["step_left", "step_right", "action"]:
+			for code: int in Settings.buttons("keys" if on_keys else "pad", action).slice(1):
+				others.append("{#%d} for {%s}" % [code, action])
+		var also := ["You can also use " + ", ".join(others) if not others.is_empty() else "", "{menu} opens the menu during an event."]
+		if on_keys:
+			also[1] += "  A gamepad is better for this game."
 		Prompts.write(self, also[0], 12, size.y - 66, 28, Look.INK)
 		Prompts.write(self, also[1], 12, size.y - 24, 28, Look.INK)
 
