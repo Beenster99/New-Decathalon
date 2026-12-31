@@ -154,7 +154,7 @@ func _ready() -> void:
 	var settings := get_node_or_null("/root/Settings")
 	if settings != null:
 		settings.connect("changed", func(key: String, _value: Variant) -> void:
-			if key == "multiplayer/country" and _state != "offline":
+			if key in ["multiplayer/country", "gameplay/level"] and _state != "offline":
 				_to_host(_ask_profile, [_own_profile()]))
 
 
@@ -165,8 +165,9 @@ func get_state() -> String:
 	return _state
 
 
-## [{id, name, country, profile, lane, is_local, is_host, connected, ready, load_progress, waiting, ping_ms}]
-## country is a three-letter code or "", from the setting multiplayer/country. id is from 1 to 99 and stays with a player who drops out and comes back. waiting: came in during an event and joins from the next one.
+## [{id, name, country, level, profile, lane, is_local, is_host, connected, ready, load_progress, waiting, ping_ms}]
+## country is a three-letter code or "", from the setting multiplayer/country. level is how hard the game is for this player, one of
+## Contest.LEVELS, from the setting gameplay/level; a change during an event counts from the next one. id is from 1 to 99 and stays with a player who drops out and comes back. waiting: came in during an event and joins from the next one.
 func get_roster() -> Array:
 	var out := _roster.duplicate(true)
 	for seat: Dictionary in out:
@@ -368,16 +369,18 @@ func set_profile(profile: Dictionary) -> void:
 
 
 func _own_profile() -> Dictionary:
-	return _checked_profile(_profile.merged({"country": str(_setting("multiplayer/country", ""))}, true))
+	return _checked_profile(_profile.merged({"country": str(_setting("multiplayer/country", "")), "level": str(_setting("gameplay/level", Contest.LEVEL))}, true))
 
 
-## A country is always there, if only as "". What decides who a player is can't be set this way.
+## A country is always there, if only as "", and a level too. What decides who a player is can't be set this way.
 static func _checked_profile(profile: Dictionary) -> Dictionary:
 	var out := profile.duplicate()
 	for key: String in ["id", "name", "kind", "away", "lane", "rival"]:
 		out.erase(key)
 	var country := str(out.get("country", ""))
 	out.country = country if RegEx.create_from_string("^[A-Z]{3}$").search(country) != null else ""
+	if not out.get("level") in Contest.LEVELS:
+		out.level = Contest.LEVEL
 	return out
 
 
@@ -857,7 +860,7 @@ func _push_roster() -> void:
 		for i in _seats.size():
 			_seats[i].lane = LANE_ORDER[i]
 	for seat in _seats:
-		out.append({"id": seat.id, "name": seat.name, "country": seat.profile.country, "profile": seat.profile, "lane": seat.lane if seat.playing else 0, "is_local": false, "is_host": seat.peer_id == 1,
+		out.append({"id": seat.id, "name": seat.name, "country": seat.profile.country, "level": seat.profile.level, "profile": seat.profile, "lane": seat.lane if seat.playing else 0, "is_local": false, "is_host": seat.peer_id == 1,
 			"connected": seat.connected, "ready": seat.ready, "load_progress": 1.0 if seat.loaded else 0.0, "waiting": not seat.playing, "ping_ms": 0})
 	_take_roster(out)
 	for seat in _friends():

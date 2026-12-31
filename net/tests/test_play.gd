@@ -76,6 +76,22 @@ func test_possible_marks() -> String:
 		var best: float = Rivals.RANGE[event_id][1]
 		if not MarkCheck.is_possible(event_id, best, "ok", 10000.0):
 			return "an excellent %s is refused" % event_id
+	for event_id: String in MarkCheck.LIMIT_S:
+		var race: RaceEvent = load(load("res://core/game.gd").EVENTS[event_id]).new()
+		var ends := race.time_limit_s / race.clock_rate
+		race.free()
+		if ends >= MarkCheck.time_limit(event_id):
+			return "the host stops the %s before it ends" % event_id
+	return ""
+
+
+func test_a_save_without_levels() -> String:
+	var old := Contest.create([{"id": 1, "name": "A", "kind": "local"}, {"id": 2, "name": "B", "kind": "remote", "level": "easy"}], 3, 9)
+	var contest := Contest.from_data(old.to_data())
+	for list: Array in [contest.players, contest.entrants(), contest.field_for("100m"), old.entrants()]:
+		for who: Dictionary in list:
+			if who.get("level") != {1: "normal", 2: "easy"}.get(int(who.id)):
+				return str(who)
 	return ""
 
 

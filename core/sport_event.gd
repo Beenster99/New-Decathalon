@@ -14,7 +14,7 @@ const OK := "ok"
 const FOUL := "foul"
 const DID_NOT_FINISH := "dnf"
 
-var entrants: Array = []      ## [{id, name, lane, kind, country}], kind is "local", "remote" or "rival". A rival also has "rival", its row of rivals.json
+var entrants: Array = []      ## [{id, name, lane, kind, country}], kind is "local", "remote" or "rival". A player also has "level", one of Contest.LEVELS, and a rival "rival", its row of rivals.json
 var clock_s := 0.0            ## Event time. For races 0 is the gun, and it is negative before it.
 var _results := {}
 
