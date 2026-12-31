@@ -239,7 +239,7 @@ func advice(j: Jumper) -> String:
 
 func auto_run(j: Jumper) -> void:
 	if j.turn_d < 0.0:
-		if j.drive.distance >= TURN_AT + j.auto.turn:
+		if j.drive.distance >= TURN_AT + j.auto.turn and not j.ease.curve:
 			press(j.id, &"action", clock_s)
 	elif j.drive.distance >= ideal_toe(j) - (j.auto.short - 0.12) * 0.4:
 		press(j.id, &"action", clock_s)

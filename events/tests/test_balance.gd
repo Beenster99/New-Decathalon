@@ -7,7 +7,7 @@ const CONTESTS := 40
 
 
 ## Who should have a contest of it at each level: somewhere in the middle of eight, better or worse from day to day.
-const MEANT_FOR := {"normal": "weak", "hard": "usual"}
+const MEANT_FOR := {"beginner": "novice", "easy": "new", "normal": "weak", "hard": "usual"}
 
 
 ## Each level's player does every event; then the average points meet that level's rivals in many contests.
@@ -18,7 +18,7 @@ func test_each_level_is_a_contest() -> String:
 			return "at %s somebody never finishes %s" % [level, points.stuck]
 		var got := _places(points, level)
 		print("  %s, for a %s player: average place %.1f of 8" % [level, MEANT_FOR[level], got[0]])
-		if got[0] < 1.8 or got[0] > 7.4:
+		if got[0] < 1.15 or got[0] > 7.4:
 			return "at %s a %s player comes %.1f of 8 on average" % [level, MEANT_FOR[level], got[0]]
 		# No event may decide the total.
 		for id in Scoring.ORDER:

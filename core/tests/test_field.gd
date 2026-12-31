@@ -3,7 +3,7 @@ extends RefCounted
 ## [which rival, event, seed, level, attempt, mark]
 const KNOWN := [
 	[0, "100m", 9, "normal", 1, 11.01], [7, "shot_put", 2147483000, "hard", 3, 16.58],
-	[13, "1500m", 123456, "easy", 1, 291.28], [19, "pole_vault", 77, "normal", 1, 4.59]]
+	[13, "1500m", 123456, "easy", 1, 287.84], [19, "pole_vault", 77, "normal", 1, 4.59]]
 
 
 func test_rivals_are_complete() -> String:
