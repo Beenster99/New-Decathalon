@@ -17,6 +17,7 @@ func _init(with_colour: Color, high: float) -> void:
 func put(mark: float) -> void:
 	visible = mark > 2.0
 	position = Vector3(0, 0, -mark)
+	reset_physics_interpolation()
 
 
 func _paint_line(on: Flat) -> void:

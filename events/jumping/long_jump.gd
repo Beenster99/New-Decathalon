@@ -13,7 +13,6 @@ const HIPS_UP := 1.12
 const HIPS_DOWN := 0.5
 const REACH := Vector2(0.42, 0.75)   ## heels ahead of the hips: with no second press, and with a perfect one
 const REACH_BEFORE := 0.18       ## the best second press comes this long before landing
-const LATE_M := 0.2              ## a foot this little over the line is put on it: a hand or a gamepad is always a touch late
 const TOO_LATE_M := 0.8
 const G := 9.81
 const PIT_END := 10.8
@@ -31,19 +30,19 @@ func kindness() -> float: return 0.62
 func run_length() -> float: return 38.0
 func ideal_toe(_j: Jumper) -> float: return run_length()
 func too_late(j: Jumper) -> bool: return j.drive.distance > run_length() + TOO_LATE_M
+func good_zone() -> Vector2: return Vector2(0.8, -0.24)
 func hold_ideal() -> float: return 0.2
 func hold_most() -> float: return 0.42
 func second_moment() -> StringName: return &"reach"
 func second_ideal(j: Jumper) -> float: return j.flight.end - REACH_BEFORE
 
 
-## Far from the board a press does nothing, so that a slip costs no attempt.
-func _action_on_run(j: Jumper, at_s: float) -> void:
-	if run_length() - j.drive.distance < 5.0:
-		_plant(j, at_s)
-		if j.toe_d > run_length() and j.toe_d < run_length() + LATE_M:
-			j.toe_d = run_length()
-			j.flight = launch(j)
+func _eased_toe(j: Jumper, toe: float) -> float:
+	if toe <= run_length():
+		return toe
+	# A foot a little over the line is put on it: a hand or a gamepad is always a touch late.
+	var over := toe - run_length()
+	return run_length() - over * j.ease.pull if over < maxf(Levels.late_m(j.level), j.ease.late * j.drive.speed + 0.3 if j.ease.late > 0.0 else 0.0) else toe
 
 
 func launch(j: Jumper) -> Dictionary:
@@ -186,6 +185,7 @@ func _mark_sand(mark: float) -> void:
 		return
 	_dent.position = Vector3(0, 0, -mark)
 	_dent.visible = true
+	_dent.reset_physics_interpolation()
 	_burst.start(Vector3(0, 0, -mark))
 
 
@@ -212,7 +212,7 @@ func hud(entrant_id: int) -> Dictionary:
 	out.attempts = ATTEMPTS
 	if _begun and shown == j and j.phase == Jumper.Phase.READY:
 		out.title = "Attempt %d of %d" % [j.attempt, ATTEMPTS]
-		out.hint = "Tap {step_left} and {step_right} to run. Hold {action} at the white board, let go to rise, and press again to land"
+		out.hint = "1  Tap {step_left} {step_right} to run    2  Hold {action} at the white board    3  Let go to fly    4  {action} again before landing"
 	return out
 
 

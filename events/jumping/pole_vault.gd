@@ -21,6 +21,7 @@ const NEED := 0.1               ## the hips pass this far above the bar
 const G := 9.81
 
 var _pole: VaultPole
+var _left_at := Vector3.ZERO      ## the hand when it last held the pole
 
 
 func event_id() -> String: return "pole_vault"
@@ -31,6 +32,8 @@ func run_length() -> float: return 35.0
 func ideal_toe(_j: Jumper) -> float: return run_length() - TOE_Z
 func run_move() -> StringName: return &"pv_run"
 func too_late(j: Jumper) -> bool: return j.drive.distance > run_length() - TOE_LATEST
+func second_last(_j: Jumper) -> float: return SWING_S + 0.25
+func in_reach(j: Jumper) -> bool: return run_length() - j.drive.distance < TOE_SOONEST
 func hold_ideal() -> float: return 0.4
 func hold_most() -> float: return 0.75
 func second_moment() -> StringName: return &"push"
@@ -55,11 +58,6 @@ func build_venue() -> void:
 	bar.set_up(opening(), true)
 	_pole = VaultPole.new()
 	add_child(_pole)
-
-
-func _action_on_run(j: Jumper, at_s: float) -> void:
-	if run_length() - j.drive.distance < TOE_SOONEST:
-		_plant(j, at_s)
 
 
 ## Whoever forgets to plant still runs into the box, and gets little from it.
@@ -164,12 +162,15 @@ func flight_drawn(j: Jumper, t: float) -> void:
 		return
 	var f := j.flight
 	if t <= f.off:
+		_left_at = hand_now
 		# It takes a moment for the push to bow it.
 		_pole.draw(FOOT, hand_now, lerpf(minf(f.length, hand_now.distance_to(FOOT)), f.length, pow(smoothstep(0.0, 0.4, t), 2.0)))
 		return
-	var hand: Vector3 = _on_pole(f, f.off).hand - FOOT
+	var hand: Vector3 = (_left_at if _left_at.y > 1.5 else _on_pole(f, f.off).hand) - FOOT
+	var up := 0.2 * smoothstep(0.0, 0.5, t - f.off)   # out of the box
+	var long: float = lerpf(hand.length(), f.length, smoothstep(0.0, 0.3, t - f.off))
 	var angle := maxf(atan2(hand.y, hand.z) - 0.9 * pow(t - f.off, 2.0), 0.06)
-	_pole.draw(FOOT + Vector3(0, 0.2, 0), FOOT + Vector3(0.0, 0.2 + sin(angle) * f.length, cos(angle) * f.length), 1.0)
+	_pole.draw(FOOT + Vector3(0, up, 0), FOOT + Vector3(0, up + sin(angle) * long, cos(angle) * long), 1.0)
 
 
 func rival_run(j: Jumper) -> void:
@@ -204,7 +205,7 @@ func advice(j: Jumper) -> String:
 # --- Screen ---
 
 func how_to() -> String:
-	return "Tap {step_left} and {step_right} to run, hold {action} at the box to plant, let go to swing up, then press again at the top"
+	return "1  Tap {step_left} {step_right} to run    2  Hold {action} at the yellow mark    3  Let go to swing up    4  {action} again at the top"
 
 
 func run_meters(j: Jumper) -> Array:

@@ -41,8 +41,11 @@ func _init(half: float, high: float) -> void:
 	_bar.add_child(shape)
 	add_child(_bar)
 	Flat.of(self, _paint_plate, -60)
-	Flat.of(self, _paint_far, -14)
-	Flat.of(self, _paint_near, 14)
+	var post := roundi(half * 20.0) + 2   # by their depth, so that whoever runs a curve passes on the right side of each
+	Flat.of(self, _paint_post.bind(-1.0), -post)
+	Flat.of(self, _paint_bar.bind(-1.0), -14)
+	Flat.of(self, _paint_bar.bind(1.0), 14)
+	Flat.of(self, _paint_post.bind(1.0), post)
 
 
 ## Back on its rests at this height. It slides there unless at_once is true.
@@ -56,6 +59,9 @@ func set_up(at_height: float, at_once := false) -> void:
 	_bar.linear_velocity = Vector3.ZERO
 	_bar.angular_velocity = Vector3.ZERO
 	step(0.0)
+	_bar.reset_physics_interpolation()
+	if at_once:
+		_rest.reset_physics_interpolation()
 
 
 func step(delta: float) -> void:
@@ -96,16 +102,6 @@ func _seen(on: Flat, at: Vector3) -> Vector2:
 	return on.at(at + Vector3(0, 0, at.x * OBLIQUE))
 
 
-func _paint_far(on: Flat) -> void:
-	_paint_post(on, -1.0)
-	_paint_bar(on, -1.0)
-
-
-func _paint_near(on: Flat) -> void:
-	_paint_bar(on, 1.0)
-	_paint_post(on, 1.0)
-
-
 func _paint_post(on: Flat, side: float) -> void:
 	var x := side * (half_width + 0.09)
 	var foot := _seen(on, Vector3(x, 0, 0))
@@ -119,14 +115,15 @@ func _paint_post(on: Flat, side: float) -> void:
 		on.draw_line(_seen(on, Vector3(x, y, 0)) - Vector2(on.px(0.03), 0), _seen(on, Vector3(x, y, 0)) + Vector2(on.px(0.03), 0), FlatStyle.CORAL, on.px(0.03), true)
 	JumpInk.straight(on, _seen(on, Vector3(x, post_height - 0.12, 0)), _seen(on, Vector3(x, post_height, 0)), 0.075, FlatStyle.CORAL)
 	# The peg that the bar lies on.
-	var peg := _seen(on, Vector3(x, _rest.position.y - 0.07, 0))
-	JumpInk.straight(on, peg, _seen(on, Vector3(side * (half_width - 0.05), _rest.position.y - 0.07, 0)), 0.045, FlatStyle.TEAL)
+	var peg := _seen(on, Vector3(x, JumpInk.smooth(_rest).origin.y - 0.07, 0))
+	JumpInk.straight(on, peg, _seen(on, Vector3(side * (half_width - 0.05), JumpInk.smooth(_rest).origin.y - 0.07, 0)), 0.045, FlatStyle.TEAL)
 
 
 func _paint_bar(on: Flat, side: float) -> void:
+	var lies := JumpInk.smooth(_bar)
 	var points := PackedVector2Array()
 	for i in BANDS + 1:
-		points.append(_seen(on, _bar.transform * Vector3(side * half_width * i / BANDS, 0, 0)))
+		points.append(_seen(on, lies * Vector3(side * half_width * i / BANDS, 0, 0)))
 	on.draw_polyline(points, FlatStyle.INK, on.px(SHOWN + FlatStyle.CONTOUR_M * 1.6), true)
 	on.draw_circle(points[-1], on.px(SHOWN / 2.0 + FlatStyle.CONTOUR_M * 0.8), FlatStyle.INK, true, -1.0, true)
 	for i in BANDS:
@@ -142,4 +139,4 @@ func _paint_plate(on: Flat) -> void:
 	JumpInk.straight(on, foot + Vector2(-w * 0.6, 0), middle + Vector2(-w * 0.4, 0), 0.04, FlatStyle.TEAL)
 	JumpInk.straight(on, foot + Vector2(w * 0.6, 0), middle + Vector2(w * 0.4, 0), 0.04, FlatStyle.TEAL)
 	JumpInk.shape(on, PackedVector2Array([middle + Vector2(-w, -h), middle + Vector2(w, -h * 0.94), middle + Vector2(w * 0.98, h), middle + Vector2(-w * 1.01, h * 0.96)]), FlatStyle.INK)
-	JumpInk.words(on, "%.2f" % _rest.position.y, middle, 0.3, FlatStyle.SUN, "strong")
+	JumpInk.words(on, "%.2f" % JumpInk.smooth(_rest).origin.y, middle, 0.3, FlatStyle.SUN, "strong")

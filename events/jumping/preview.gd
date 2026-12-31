@@ -15,7 +15,7 @@ func _initialize() -> void:
 	stadium.set_ground(args[0])
 	var event: JumpEvent = load("res://events/jumping/%s.gd" % args[0]).new()
 	root.add_child(event)
-	var entrants := [{"id": 1, "name": "Player", "lane": 1, "kind": "local"}]
+	var entrants := [{"id": 1, "name": "Player", "lane": 1, "kind": "local", "level": OS.get_environment("LEVEL")}]
 	for rival: Dictionary in Rivals.pick(int(args[3]), 3):
 		entrants.append({"id": rival.id, "name": rival.name, "country": rival.country, "lane": 1, "kind": "rival", "rival": rival})
 	event.setup(entrants, {"seed": 3})

@@ -70,3 +70,16 @@ static func words(on: Flat, text: String, middle: Vector2, high: float, colour: 
 	var font := Look.font(weight)
 	var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	on.draw_string(font, middle + Vector2(-wide / 2.0, size * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, colour)
+
+
+## Where a child is within its parent, between two steps of the simulation, for a smooth picture at any screen rate.
+static func smooth(child: Node3D) -> Transform3D:
+	return child.get_parent_node_3d().get_global_transform_interpolated().affine_inverse() * child.get_global_transform_interpolated()
+
+
+## Puts a node somewhere. A leap, such as back to the start, is no movement and must not be drawn as one.
+static func put(node: Node3D, to: Transform3D) -> void:
+	var leap := node.position.distance_to(to.origin) > 0.8
+	node.transform = to
+	if leap:
+		node.reset_physics_interpolation()

@@ -1,14 +1,15 @@
 class_name HighJump
 extends BarJump
 ## Run in, press to start the curve, press and hold to take off, let go for lift, and press again to arch over the bar.
-## In the event's own space the bar is above z = 0 and the mat lies towards -Z. The picture is seen from the side, so the
-## curve is kept as time, speed and the turn of the body, but not as a step towards or away from us.
+## In the event's own space the bar is above z = 0 and the mat lies towards -Z. The run begins on
+## the near side, straight at the mat, and then curves away from us towards the middle of the bar.
 
-const START := Vector3(0, 0, 19.4)
+const START := Vector3(5.4, 0, 19.4)
 const TURN_AT := 12.0           ## metres run at the best moment to start the curve
 const TURN_SOONEST := 7.0       ## a press before this does nothing
 const TURN_LATEST := 15.0       ## after which the curve starts by itself
 const IDEAL_TURN := 0.96        ## radians turned by a good take-off
+const TOE_X := 0.8              ## and every curve ends here, whenever it began
 const MOST_TURN := 1.25
 const TURN_COST := 0.055        ## lift lost for each metre that the curve starts early or late
 const TOE_Z := 1.0              ## the best take-off is this far in front of the bar
@@ -47,14 +48,31 @@ func build_venue() -> void:
 	add_child(bar)
 	bar.set_up(opening(), true)
 	var spot := Node3D.new()
-	spot.position = Vector3(0, 0, START.z - TURN_AT)
+	spot.position = START - Vector3(0, 0, TURN_AT)
 	add_child(spot)
 	Flat.of(spot, _paint_spot, -60)
+	var path := Node3D.new()
+	add_child(path)
+	Flat.of(path, _paint_path, -70)
 
 
 ## Where the best curve begins: a strip of tape on the ground.
 func _paint_spot(on: Flat) -> void:
+	if focus != null and focus.ease.curve:
+		return
 	JumpInk.straight(on, on.at(Vector3(0.55, 0, 0)), on.at(Vector3(-0.55, 0, 0)), 0.09, FlatStyle.SUN, 6)
+
+
+## The way in, chalked on the ground: straight at first, then the curve.
+func _paint_path(on: Flat) -> void:
+	var end := TURN_AT + curve_radius(TURN_AT) * IDEAL_TURN
+	var d := 0.0
+	while d < end - 0.5:
+		var dash := PackedVector2Array()
+		for i in 4:
+			dash.append(on.at(spot_after(d + 0.5 * i / 3.0, TURN_AT).pos))
+		on.draw_polyline(dash, FlatStyle.LINE, on.px(0.06), true)
+		d += 0.9
 
 
 func _seat(index: int) -> Vector3:
@@ -74,7 +92,8 @@ static func spot_after(run: float, turned: float) -> Dictionary:
 	var radius := curve_radius(turned)
 	var angle := minf((run - turned) / radius, MOST_TURN)
 	var rest := run - turned - angle * radius
-	var pos := START - Vector3(0, 0, turned + radius * sin(angle) + rest * cos(angle))
+	var aside := (START.x - TOE_X) * (1.0 - cos(angle) + rest / radius * sin(angle)) / (1.0 - cos(IDEAL_TURN))
+	var pos := START - Vector3(aside, 0, turned + radius * sin(angle) + rest * cos(angle))
 	return {"pos": pos, "yaw": angle, "lean": 0.28 * smoothstep(0.0, 1.5, run - turned) * (1.0 - smoothstep(0.0, 1.0, rest))}
 
 
@@ -88,16 +107,27 @@ func ideal_toe(j: Jumper) -> float:
 
 
 func _action_on_run(j: Jumper, at_s: float) -> void:
-	if j.turn_d < 0.0:
-		if j.drive.distance < TURN_SOONEST:
-			return
-		j.turn_d = j.drive.distance + j.drive.speed * clampf(at_s - clock_s, -0.05, 0.05)
-	elif run_spot(j).pos.z < TOE_SOONEST:
-		_plant(j, at_s)
+	if j.turn_d >= 0.0:
+		super(j, at_s)
+	elif j.drive.distance >= TURN_SOONEST and not j.ease.curve:
+		var error := j.drive.distance + j.drive.speed * clampf(at_s - clock_s, -0.05, 0.05) - TURN_AT
+		j.turn_d = TURN_AT + j.eased_m(error)
+
+
+func expected_turn() -> float:
+	return TURN_AT
+
+
+func second_last(j: Jumper) -> float:
+	return second_ideal(j) + ARCH_BEFORE - 0.01
+
+
+func in_reach(j: Jumper) -> bool:
+	return run_spot(j).pos.z < TOE_SOONEST
 
 
 func run_step(j: Jumper) -> void:
-	if j.turn_d < 0.0 and j.drive.distance > TURN_LATEST:
+	if j.turn_d < 0.0 and j.drive.distance > (TURN_AT if j.ease.curve else TURN_LATEST):
 		j.turn_d = j.drive.distance
 
 
@@ -121,7 +151,7 @@ func launch(j: Jumper) -> Dictionary:
 	var heading: float = spot.yaw * 0.62
 	var up: float = 2.0 + 2.6 * j.plant_speed / BEST_SPEED * (0.45 + 0.55 * held) * curve
 	# What is not turned into lift carries on forwards, so the best take-off spot is the same for everybody.
-	var out := {"at": spot.pos, "yaw": spot.yaw, "arch": j.second, "up": up, "on": Vector3(0, 0, -cos(heading)) * clampf(11.6 / up, 2.2, 4.5)}
+	var out := {"at": spot.pos, "yaw": spot.yaw, "arch": j.second, "up": up, "on": Vector3(-sin(heading), 0, -cos(heading)) * clampf(11.6 / up, 2.2, 4.5)}
 	derive(out, j.height)
 	return out
 
@@ -218,11 +248,17 @@ func auto_run(j: Jumper) -> void:
 # --- Screen ---
 
 func how_to() -> String:
-	return "Tap {step_left} and {step_right} to run, press {action} at the yellow line to curve, hold it to take off, then press again to arch"
+	if focus != null and focus.ease.curve:
+		return "1  Tap {step_left} {step_right} to run    2  Hold {action} at the yellow mark    3  Let go to rise    4  {action} again over the bar"
+	return "1  Tap {step_left} {step_right}    2  {action} at the line to curve    3  Hold {action} at the yellow mark    4  Let go    5  {action} over the bar"
+
+
+func run_cue(j: Jumper) -> String:
+	return spot_cue(j, TURN_AT, "{action} to curve") if j.turn_d < 0.0 and not j.ease.curve else super(j)
 
 
 func run_meters(j: Jumper) -> Array:
-	if j.turn_d < 0.0:
+	if j.turn_d < 0.0 and not j.ease.curve:
 		return [spot_meter("turn", j.drive.distance, TURN_AT, 0.6, 0.6, "Curve", 8.0)]
 	return [spot_meter("take_off", j.drive.distance, ideal_toe(j), 0.25, 0.25, "Take off", 7.0)]
 
@@ -230,9 +266,11 @@ func run_meters(j: Jumper) -> Array:
 func view() -> Dictionary:
 	var j := shown
 	if j == null or j.phase in [Jumper.Phase.CHOOSE, Jumper.Phase.REST, Jumper.Phase.OVER]:
-		return _seen_at(Vector3(0, 0, 0.8), 12.5, Vector2(0.5, 0.7))
+		return _seen_at(Vector3(0.6, 0, 0.8), 12.5, Vector2(0.5, 0.7))
 	if not j.flight.is_empty() and j.phase >= Jumper.Phase.PLANT:
 		return _seen_at(Vector3(0, 0, -0.5), 11.0, Vector2(0.5, 0.7))
+	# Far enough back to see the whole curve, and it never follows the step away from us, so that the curve shows.
 	var z := j.pivot.position.z
-	var near := smoothstep(10.0, 2.0, z)
-	return _seen_at(Vector3(0, 0, lerpf(z, -0.2, near)), lerpf(16.0, 11.0, near), Vector2(lerpf(0.3, 0.52, near), 0.7))
+	var near := smoothstep(11.0, 5.0, z)
+	var close := smoothstep(4.0, 1.5, z)
+	return _seen_at(Vector3(lerpf(2.4, 0.4, close), 0, lerpf(z, 3.0, near) if close <= 0.0 else lerpf(3.0, -0.2, close)), lerpf(lerpf(16.0, 14.5, near), 11.5, close), Vector2(lerpf(0.3, 0.5, near), 0.72))

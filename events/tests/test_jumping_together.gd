@@ -12,7 +12,7 @@ static func together(script: GDScript) -> String:
 	for me in 2:
 		var event: JumpEvent = script.new()
 		(Engine.get_main_loop() as SceneTree).root.add_child(event)
-		event.setup([{"id": 1, "name": "A", "kind": "local" if me == 0 else "remote"}, {"id": 2, "name": "B", "kind": "local" if me == 1 else "remote"}], {"seed": 5 + me})
+		event.setup([{"id": 1, "name": "A", "level": "hard", "kind": "local" if me == 0 else "remote"}, {"id": 2, "name": "B", "level": "hard", "kind": "local" if me == 1 else "remote"}], {"seed": 5 + me})
 		event.start_at(-0.2)
 		events.append(event)
 	for me in 2:
