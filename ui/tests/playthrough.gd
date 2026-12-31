@@ -1,7 +1,7 @@
 extends Node
 ## Plays the real game with nothing but gamepad buttons, from the title to the ceremony, and fails when it gets stuck:
 ## xvfb-run -a godot --windowed --resolution 1920x1080 --fixed-fps 60 --audio-driver Dummy res://ui/tests/playthrough.tscn
-## -- [folder for pictures or -] [practice] [events ...]. It knows no event: it reads the meters, as a player does.
+## -- [folder for pictures or -] [practice] [level] [events ...]. It knows no event: it reads the meters, as a player does.
 
 const TAP_S := 0.125
 const STUCK_S := 420.0                 ## without a new page or event
@@ -34,6 +34,11 @@ func _ready() -> void:
 	_folder = args.pop_front() if not args.is_empty() else "-"
 	_practice = "practice" in args
 	args.erase("practice")
+	for level: String in Levels.ALL:
+		if level in args:
+			Settings.set_value("gameplay/level", level)
+			Settings.set_value("contest/difficulty", level)
+			args.erase(level)
 	_events = args if not args.is_empty() else Array(Scoring.ORDER)
 	_game = load("res://core/game.tscn").instantiate()
 	get_tree().root.add_child(_game)
@@ -149,7 +154,7 @@ func _play(delta: float) -> void:
 			_wait_s = 0.7
 			_picture("%s_%s" % [event.event_id(), "watch" if told.has("watching") else "ready"])
 			# A step starts the run, or raises a bar; the action takes a height or ends the watching.
-			if told.has("watching") or str(told.get("hint", "")).contains("{action} jump"):
+			if told.has("watching") or str(told.get("hint", "")).containsn("{action} jump"):
 				_tap(JOY_BUTTON_A)
 			elif str(told.get("hint", "")).contains("{step_left}"):
 				_tap(JOY_BUTTON_LEFT_SHOULDER)
