@@ -170,5 +170,6 @@ func obey(order: Dictionary) -> void:
 				"id": net.local_entrant_id(), "starts": starts, "page": game._screens.page_name() if game != null else "", "playing": game != null and is_instance_valid(game._event), "states": states, "moments": moments, "gun": gun_at, "watched": watched,
 				"paused": paused, "standings": net.contest.standings() if net.contest != null else [],
 				"contest": net.contest.to_data() if net.contest != null else {},
+				"levels": event.entrants.filter(func(e: Dictionary) -> bool: return e.kind != "rival").map(func(e: Dictionary) -> String: return e.level) if is_instance_valid(event) else [],
 				"event_clock": event.clock_s if is_instance_valid(event) else 0.0,
 				"attempts": event.attempts if is_instance_valid(event) and "attempts" in event else {}})

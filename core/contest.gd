@@ -3,7 +3,10 @@ extends RefCounted
 ## A whole competition: who takes part, which event is next, and the points so far. Plain data goes in and out, so that
 ## the host can save it after every event and send it to a player who comes back.
 
-var players: Array = []            ## [{id, name, kind: "local" | "remote", country, look, away}]. away: has left, but keeps a line
+const LEVELS := ["beginner", "easy", "normal", "hard"]   ## how hard the game is, for each player by themselves
+const LEVEL := "normal"            ## for a player without one, as in older saves
+
+var players: Array = []            ## [{id, name, kind: "local" | "remote", country, level, look, away}]. away: has left, but keeps a line
 var rivals: Array = []             ## rows of rivals.json
 var events: PackedStringArray = Scoring.ORDER
 var contest_seed := 0
@@ -31,6 +34,8 @@ func current_event() -> String:
 
 func entrants() -> Array:
 	var out := players.duplicate(true)
+	for player: Dictionary in out:
+		player.merge({"level": LEVEL})
 	for rival: Dictionary in rivals:
 		out.append({"id": rival.id, "name": rival.name, "country": rival.country, "kind": "rival", "rival": rival})
 	return out
@@ -84,6 +89,8 @@ func to_data() -> Dictionary:
 static func from_data(data: Dictionary) -> Contest:
 	var out := Contest.new()
 	out.players = data.players.duplicate(true)
+	for player: Dictionary in out.players:
+		player.merge({"level": LEVEL})
 	# In the order they were picked, because lanes follow it.
 	var by_id := {}
 	for rival: Dictionary in Rivals.all():

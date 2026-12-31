@@ -225,7 +225,7 @@ def test_code_only(s):
     r = h.until(lambda r: len(r["roster"]) == 3)
     assert sorted(x["id"] for x in r["roster"]) == [1, 2, 3] and len({x["lane"] for x in r["roster"]}) == 3, r["roster"]
     a.call("set_ready", True); a.order(do="setting", key="multiplayer/country", value="NOR"); a.call("set_profile", {"look": "tall", "id": 9}); h.call("set_options", {"rivals": 5})
-    b.until(lambda r: seat(r, "Bob")["ready"] and seat(r, "Bob")["country"] == "NOR" and seat(r, "Bob")["profile"] == {"country": "NOR", "look": "tall"} and r["options"].get("rivals") == 5)
+    b.until(lambda r: seat(r, "Bob")["ready"] and seat(r, "Bob")["country"] == "NOR" and seat(r, "Bob")["profile"] == {"country": "NOR", "level": "normal", "look": "tall"} and r["options"].get("rivals") == 5)
     h.call("start_contest", {"rivals": 1, "seed": 3})
     b.until(lambda r: r["contest"] and next(p for p in r["contest"]["players"] if p["name"] == "Bob")["country"] == "NOR")
     b.call("leave_session"); h.until(lambda r: len(r["roster"]) == 2)
@@ -442,6 +442,26 @@ def test_whole_game(s):
     for p in (h, a, c): page(p, "lobby")
     ui(h, "screens", "leave")
     for p in (a, c): page(p, "title")
+
+
+def test_levels(s):
+    """Everybody has a level of their own. A change during an event counts from the next one, and the save keeps it."""
+    players = gather(s, 3, delay=0.02); h, a, b = players
+    level = lambda p, to: p.order(do="setting", key="gameplay/level", value=to)
+    h.call("set_options", {"note": 1}); level(a, "beginner"); level(b, "wizard")
+    for p in players: p.until(lambda r: [x["level"] for x in r["roster"]] == ["normal", "beginner", "normal"])
+    marks = begin(players)
+    for p in players: assert p.report()["levels"] == ["normal", "beginner", "normal"], p.report()["levels"]
+    level(a, "easy"); level(h, "hard")
+    b.until(lambda r: [x["level"] for x in r["roster"]] == ["hard", "easy", "normal"])
+    for p in players: assert p.report()["levels"] == ["normal", "beginner", "normal"], "changed during the event"
+    same_results(players, marks)
+    marks = [p.mark() for p in players]; h.call("start_event")
+    for p, m in zip(players, marks): p.state("in_event", 20, m); assert p.report()["levels"] == ["hard", "easy", "normal"], p.report()["levels"]
+    crash(s, a); time.sleep(1); a = s.player("Bob"); level(a, "easy"); a.call("join_session", f"{s.code}@127.0.0.1:{s.port}")
+    a.until(lambda r: r["levels"] == ["hard", "easy", "normal"])
+    same_results([h, a, b], [marks[0], 0, marks[2]])
+    assert [p["level"] for p in b.report()["contest"]["players"]] == ["hard", "easy", "normal"]
 
 
 def test_gone_for_good(s):
