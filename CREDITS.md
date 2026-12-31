@@ -10,10 +10,10 @@ Everything in the game that was not made for it is listed here, with its source 
 | Type in `ui/fonts/` | [Barlow Condensed](https://github.com/jpt/barlow) by the Barlow Project Authors | SIL Open Font Licence 1.1, in `ui/fonts/OFL.txt` |
 | Lettering on the boards and signs in `stadium/textures/` | Drawn with Barlow Condensed | SIL Open Font Licence 1.1 |
 | Everything else in `stadium/` | Made for this game; painted by `stadium/art/paint.py` | Own work |
-| Athletes' bodies, faces and skin weights in `athletes/models/` | Made with `athletes/build/` from the [MakeHuman](https://github.com/makehumancommunity/mpfb2) base mesh and shape data | CC0 1.0 |
 | Lettering in `stadium/textures/boards.png` | Drawn with the Inter font | SIL Open Font Licence 1.1 |
 | Everything else in `stadium/` | Made for this game; textures by `stadium/textures/make_textures.py` | Own work |
 | Athletes, drawn in `athletes/figure.gd` and `athletes/look/figure.gdshader` | Made for this game | Our own work |
+| How athletes run, `athletes/strides.gd` | Averages made by `athletes/make/strides.py` from recordings of real runners in the [Carnegie Mellon University motion capture library](http://mocap.cs.cmu.edu), in Bruce Hahne's BVH conversion. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. | Free for use in research and commercial projects worldwide |
 | Lettering on kits, `athletes/look/Oswald.ttf` | [Oswald](https://github.com/google/fonts/tree/main/ofl/oswald), licence beside it | SIL Open Font Licence 1.1 |
 | National flags in `athletes/flags/` | [country-flags](https://github.com/hampusborgos/country-flags), drawings from Wikimedia Commons, made smaller by `athletes/make/flags.py` | Public domain |
 | Starting gun, crowd, footsteps, landings and voices | Made with [ElevenLabs](https://elevenlabs.io) from `audio/sounds.json`, with stock voices | ElevenLabs terms: inside the game, not as loose files, so they are not in this repository |
