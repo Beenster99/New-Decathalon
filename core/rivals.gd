@@ -11,9 +11,6 @@ const RANGE := {
 	"high_jump": [1.75, 2.15, "jump"], "400m": [54.0, 46.5, "sprint"], "110m_hurdles": [16.4, 13.6, "sprint"],
 	"discus": [33.0, 54.0, "throw"], "pole_vault": [3.9, 5.5, "jump"], "javelin": [44.0, 72.0, "throw"],
 	"1500m": [292.0, 249.0, "stamina"]}
-const DIFFICULTY := {"easy": -0.38, "normal": 0.0, "hard": 0.26}
-## How much a rival's day can lift or lower them. More at the easy level, so that someone is within reach of a beginner.
-const FORM := {"easy": 0.12, "normal": 0.07, "hard": 0.07}
 const BEND := 0.12              ## this near to either end of the range, marks start to crowd together
 
 
@@ -42,7 +39,7 @@ static func mark(rival: Dictionary, event_id: String, contest_seed: int, difficu
 	var span: Array = RANGE[event_id]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d/%d/%s/%d" % [contest_seed, rival.id, event_id, attempt])
-	var skill: float = float(rival[span[2]]) + float(DIFFICULTY.get(difficulty, 0.0)) + clampf(rng.randfn(0.0, 0.09), -0.2, 0.2)
+	var skill: float = float(rival[span[2]]) + float(Levels.RIVALS[Levels.known(difficulty)]) + clampf(rng.randfn(0.0, 0.09), -0.2, 0.2)
 	return lerpf(span[0], span[1], _inside(skill + form(rival, contest_seed, difficulty)))
 
 
@@ -51,7 +48,7 @@ static func mark(rival: Dictionary, event_id: String, contest_seed: int, difficu
 static func form(rival: Dictionary, contest_seed: int, difficulty := "normal") -> float:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d/%d/form" % [contest_seed, rival.id])
-	return clampf(rng.randfn(), -2.0, 2.0) * float(FORM.get(difficulty, FORM.normal))
+	return clampf(rng.randfn(), -2.0, 2.0) * float(Levels.RIVALS_FORM[Levels.known(difficulty)])
 
 
 ## Never beyond the range, and bending gently towards its ends, so that several very good rivals don't share one mark.

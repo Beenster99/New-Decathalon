@@ -2,8 +2,8 @@ extends RefCounted
 
 ## [which rival, event, seed, level, attempt, mark]
 const KNOWN := [
-	[0, "100m", 9, "normal", 1, 10.75], [7, "shot_put", 2147483000, "hard", 3, 16.89],
-	[13, "1500m", 123456, "easy", 1, 291.14], [19, "pole_vault", 77, "normal", 1, 4.84]]
+	[0, "100m", 9, "normal", 1, 10.83], [7, "shot_put", 2147483000, "hard", 3, 16.89],
+	[13, "1500m", 123456, "easy", 1, 289.82], [19, "pole_vault", 77, "normal", 1, 4.76]]
 
 
 func test_rivals_are_complete() -> String:
@@ -50,7 +50,7 @@ func test_marks_stay_in_range_and_strengths_show() -> String:
 	for event_id: String in Scoring.ORDER:
 		var span: Array = Rivals.RANGE[event_id]
 		var middling := {}
-		for level: String in Rivals.DIFFICULTY:
+		for level: String in Levels.ALL:
 			for rival: Dictionary in rivals:
 				var sum := 0.0
 				for s in 30:
