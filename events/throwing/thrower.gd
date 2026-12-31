@@ -27,6 +27,7 @@ var throw: Array = []               ## speed, up, side, x, y, z at release
 var flight := {}
 var why := ""                       ## why the attempt is a foul
 var tries: Array = []               ## [{mark, status, side}]
+var rules := ThrowLevel.of("hard")  ## see ThrowLevel
 var drive := RunDrive.new()
 var plan := {}                      ## a rival's throw, decided before it starts
 var heard_at := -INF                ## when another computer last told us about them
@@ -60,6 +61,7 @@ func begin(number: int) -> void:
 	last = {}
 	auto = {}
 	drive = RunDrive.new()
+	drive.set_level(rules.level)
 	enter(&"ready")
 
 

@@ -6,6 +6,7 @@ extends ThrowEvent
 const RADIUS := 1.0675
 const BEST_AT_S := 0.8            ## after action goes down
 const TOO_LATE_S := 1.16
+const TOO_SOON_S := 0.45          ## with help, letting go before this is not a throw yet
 const BEST_LIFT := 39.0
 const LIFT_RATE := 85.0           ## degrees a second round the best moment
 const WEAKEST := 7.4              ## metres a second at no power
@@ -49,15 +50,19 @@ func _action_up(who: Thrower, at_s: float) -> void:
 	if who.phase != &"go":
 		return
 	var t := _when(who, at_s)
-	_let_go(who, speed_for(who.power, t), lift_for(t), (1.0 - who.drive.evenness) * 14.0 + off_by(t, BEST_AT_S) * -22.0, RELEASE_AT, clock_s - at_s)
+	if who.rules.help and t < TOO_SOON_S:
+		return
+	var off := ThrowLevel.off(who.rules, t, BEST_AT_S)
+	_let_go(who, speed_for(who.power, off), lift_for(off), _side_of_throw(who, (1.0 - who.drive.evenness) * 14.0 + off * -22.0), RELEASE_AT, clock_s - at_s)
 
 
-static func lift_for(t: float) -> float:
-	return clampf(BEST_LIFT + off_by(t, BEST_AT_S) * LIFT_RATE, 4.0, 62.0)
+## off is how many seconds from the best moment, as ThrowLevel counts it.
+static func lift_for(off: float) -> float:
+	return clampf(BEST_LIFT + off * LIFT_RATE, 4.0, 62.0)
 
 
-static func speed_for(power: float, t: float) -> float:
-	var miss := clampf(absf(off_by(t, BEST_AT_S)) / 0.35, 0.0, 1.0)
+static func speed_for(power: float, off: float) -> float:
+	var miss := clampf(absf(off) / 0.35, 0.0, 1.0)
 	return lerpf(WEAKEST, STRONGEST, power) * (1.0 - 0.35 * pow(miss, 1.5))
 
 
@@ -65,10 +70,13 @@ func _play(who: Thrower, delta: float) -> void:
 	if who.phase == &"build" and who.kind != "remote":
 		who.drive.advance(delta, clock_s)
 		# Strength gathers behind the tapping, and fades for someone who waits too long.
-		var most := 1.0 - 0.07 * maxf(0.0, who.t - TIRED_AFTER_S)
+		var most := 1.0 if who.rules.help else 1.0 - 0.07 * maxf(0.0, who.t - TIRED_AFTER_S)
 		who.power += (minf(who.drive.drive, most) - who.power) * (1.0 - exp(-delta / 0.8))
 	elif who.phase == &"go" and who.t > TOO_LATE_S and who.kind != "remote":
-		_foul(who, "step")
+		if who.rules.help:
+			_action_up(who, clock_s)
+		else:
+			_foul(who, "step")
 
 
 func _auto(who: Thrower, skill: float) -> void:
@@ -111,7 +119,7 @@ func _pose(who: Thrower) -> void:
 
 
 func _guide_angle(who: Thrower) -> float:
-	return lift_for(who.t) if who.phase == &"go" and who.t > 0.4 else -1.0
+	return lift_for(ThrowLevel.off(who.rules, who.t, BEST_AT_S)) if who.phase == &"go" and who.t > 0.4 else -1.0
 
 
 func _guide_from(_who: Thrower) -> Vector3:
@@ -125,9 +133,10 @@ func _tell(who: Thrower) -> Dictionary:
 			return {"title": "Shot put" if who.attempt <= 1 else "Attempt %d" % who.attempt,
 				"hint": "Tap {step_left} {step_right} in turn to build power", "meters": [power]}
 		&"build":
-			return {"title": "", "hint": "Hold {action} to drive.  Let go as your arm reaches up", "meters": [power]}
+			var enough: bool = who.power > 0.82 or who.t > 3.5
+			return {"title": "", "hint": "Hold {action} now" if enough else "Keep tapping {step_left} {step_right} to fill the bar", "meters": [power]}
 		&"go":
-			return {"title": "", "hint": "Let go!" if who.t > BEST_AT_S - 0.2 else "", "meters": [
-				{"id": "release", "value": clampf(who.t / TOO_LATE_S, 0.0, 1.0), "good_from": (BEST_AT_S - 0.06) / TOO_LATE_S,
-				"good_to": (BEST_AT_S + 0.09) / TOO_LATE_S, "text": "Release"}, power]}
+			return {"title": "", "hint": "Let go of {action} now!" if _is_time(who, BEST_AT_S) else "Keep holding {action}", "meters": [
+				{"id": "release", "value": clampf(who.t / TOO_LATE_S, 0.0, 1.0), "good_from": ThrowLevel.green(who.rules, BEST_AT_S)[0] / TOO_LATE_S,
+				"good_to": ThrowLevel.green(who.rules, BEST_AT_S)[1] / TOO_LATE_S, "text": "Release"}, power]}
 	return {"title": ""}

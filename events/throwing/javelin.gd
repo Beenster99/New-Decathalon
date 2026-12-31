@@ -8,6 +8,8 @@ const TOP_SPEED := 8.4
 const FLATTEST := 14.0
 const LIFT_RATE := 60.0           ## degrees a second while action is held
 const BEST_LIFT := 35.0
+const BEST_HOLD_S := (BEST_LIFT - FLATTEST) / LIFT_RATE
+const TOO_SOON_S := 0.12          ## with help, letting go before this is not a throw yet
 const WEAKEST := 14.0             ## metres a second from a standing throw
 const STRONGEST := 28.4
 const HAND := Vector3(0.3, 2.0, -0.45)
@@ -70,21 +72,32 @@ func _tap(who: Thrower, action: StringName, at_s: float) -> void:
 
 
 func _action_down(who: Thrower, at_s: float) -> void:
-	if who.phase == &"build" and who.way > 1.0:
+	if who.phase == &"build" and who.way > (START_M - 14.0 if who.rules.help else 1.0):
 		who.enter(&"go", clock_s - at_s)
 
 
 func _action_up(who: Thrower, at_s: float) -> void:
 	if who.phase != &"go":
 		return
+	if who.rules.help and who.way < START_M and _when(who, at_s) < TOO_SOON_S:
+		return
 	var late := clock_s - at_s
 	var left := START_M - who.way + who.drive.speed * late
-	if left <= -who.drive.speed * FREE_LATE_S:
+	if left <= -_forgiven_m(who) and not who.rules.help:
 		_foul(who, "line")
 		return
 	left = maxf(left, 0.02)
-	var side := (1.0 - who.drive.evenness) * 12.0 * (1.0 if who.attempt % 2 else -1.0)
-	_let_go(who, speed_for(who.drive.speed), lift_for(_when(who, at_s)), side, HAND + Vector3(0, 0, left), late)
+	var side := _side_of_throw(who, (1.0 - who.drive.evenness) * 12.0 * (1.0 if who.attempt % 2 else -1.0))
+	_let_go(who, speed_for(who.drive.speed), _lift_after(who, _when(who, at_s)), side, HAND + Vector3(0, 0, left), late)
+
+
+## Metres over the line that still count as on it.
+func _forgiven_m(who: Thrower) -> float:
+	return maxf(Levels.late_m(who.rules.level), who.drive.speed * ThrowLevel.PAD_LATE_S)
+
+
+func _lift_after(who: Thrower, held_s: float) -> float:
+	return lift_for(BEST_HOLD_S + ThrowLevel.off(who.rules, held_s, BEST_HOLD_S))
 
 
 static func lift_for(held_s: float) -> float:
@@ -101,12 +114,18 @@ func _play(who: Thrower, delta: float) -> void:
 	if who.kind == "remote":
 		who.way += who.drive.speed * delta
 	else:
+		if who.rules.help and who.phase == &"go":
+			who.drive._last_at = clock_s                # the run does not fade while the arm is drawn back
 		who.drive.advance(delta, clock_s)
 		who.way = who.drive.distance
 	who.power = who.drive.speed / TOP_SPEED
-	who.lift = lift_for(who.t) if who.phase == &"go" else 0.0
-	if who.kind != "remote" and who.way >= START_M + (who.drive.speed * FREE_LATE_S if who.phase == &"go" else 0.0):
-		_foul(who, "line")
+	who.lift = _lift_after(who, who.t) if who.phase == &"go" else 0.0
+	if who.kind != "remote" and who.way >= START_M + (_forgiven_m(who) if who.phase == &"go" else 0.0):
+		if who.rules.help:
+			who.phase = &"go"
+			_action_up(who, clock_s)
+		else:
+			_foul(who, "line")
 
 
 func _auto(who: Thrower, skill: float) -> void:
@@ -171,6 +190,11 @@ func _guide_angle(who: Thrower) -> float:
 	return who.lift if who.phase == &"go" else -1.0
 
 
+## Close enough to the line to draw the arm back, with time to read this and act on it.
+func _is_near(who: Thrower) -> bool:
+	return START_M - who.way < who.drive.speed * (BEST_HOLD_S / who.rules.pace + 0.75)
+
+
 func _tell(who: Thrower) -> Dictionary:
 	var speed := {"id": "speed", "value": who.power, "good_from": 0.85, "good_to": 1.0, "text": "Speed"}
 	var runway := {"id": "runway", "value": clampf(who.way / START_M, 0.0, 1.0), "good_from": (START_M - 5.0) / START_M, "good_to": (START_M - 2.5) / START_M, "text": "Line"}
@@ -178,8 +202,8 @@ func _tell(who: Thrower) -> Dictionary:
 		&"ready":
 			return {"title": "Javelin" if who.attempt <= 1 else "Attempt %d" % who.attempt, "hint": "Tap {step_left} {step_right} in turn to run", "meters": [speed, runway]}
 		&"build":
-			return {"title": "", "hint": "Hold {action} near the line.  Let go before you cross it", "meters": [speed, runway]}
+			return {"title": "", "hint": "Hold {action} now" if _is_near(who) else "Keep tapping {step_left} {step_right}, quick and even", "meters": [speed, runway]}
 		&"go":
-			return {"title": "", "hint": "Let go!" if who.lift > BEST_LIFT - 12.0 else "", "meters": [
+			return {"title": "", "hint": "Let go of {action} now!" if _is_time(who, BEST_HOLD_S) else "Keep holding {action}", "meters": [
 				{"id": "angle", "value": who.lift / 65.0, "good_from": 30.0 / 65.0, "good_to": 41.0 / 65.0, "text": "Height"}, runway, speed]}
 	return {"title": ""}

@@ -4,8 +4,6 @@ extends SportEvent
 ## Each player has the circle to themselves on their own screen. Between their own throws they watch one other athlete.
 ## This node stands in the middle of the circle or on the javelin line. Subclasses give the controls and the movement.
 
-const FREE_LATE_S := 0.045        ## see off_by()
-const FREE_EARLY_S := 0.02
 const WALL_SHARE := 0.36          ## the stadium's wall stands this share of the view's width behind the middle
 const ATTEMPTS := 3
 const START_LIMIT_S := 30.0         ## to start an attempt
@@ -15,6 +13,8 @@ const SKIP_AFTER_S := 0.8           ## so that the key that made the throw does 
 const EASE_S := 0.8                 ## an athlete who walks off is posed until they have eased into standing
 const FOUL_TEXT := {"step": "Stepped out", "sector": "Outside the lines", "cage": "Into the net", "time": "Out of time",
 	"line": "Over the line"}
+const FOUL_HELP := {"step": "Act sooner, while the bar is in the green", "sector": "Wait for the green, and tap evenly",
+	"cage": "Wait until the bar is in the green", "line": "Let go of {action} before the line", "time": "Start sooner"}
 
 var ground := ThrowGround.new()
 var _throwers := {}                 # entrant id -> Thrower
@@ -36,6 +36,8 @@ var _aloft := Node3D.new()          # part of the implement, and only visible wh
 var _trail := ThrowTrail.new()
 var _guide := Node3D.new()          # the arrow that shows the angle before letting go
 var _guide_gap := 0.45             # metres from the hand to the start of the arrow
+var _jumped := true                 # whoever is on show has just come to a new place
+var _in_hand_at := -9               # the step of the game in which the implement was last in a hand
 var _trail_after_s := 0.0
 var _view := FlatView.START
 
@@ -90,10 +92,9 @@ func _close_views() -> Vector3:
 	return Vector3(12.0, 11.0, 1.2)
 
 
-## A press this little after the best moment, or before it, still counts as perfect: pads and screens are a moment late.
-static func off_by(t: float, best: float) -> float:
-	var off := t - best
-	return maxf(off - FREE_LATE_S, 0.0) if off > 0.0 else minf(off + FREE_EARLY_S, 0.0)
+## True while time goes by at the pace of the player's level: from the drive to the release.
+func _is_paced(who: Thrower) -> bool:
+	return who.phase == &"go"
 
 
 ## Degrees up if the hand opened now, or -1 when there is nothing to show yet.
@@ -148,6 +149,8 @@ func setup(for_entrants: Array, options := {}) -> void:
 		add_child(who.figure)
 		if not who.look.is_empty():
 			who.figure.set_look(who.look)
+		# Rivals throw what was settled for them, at full pace.
+		who.rules = ThrowLevel.of("hard" if who.kind == "rival" else Levels.of(entrant))
 		who.home = _waiting_place(_throwers.size())
 		_throwers[who.id] = who
 		if who.kind == "local" and _mine == null:
@@ -173,6 +176,7 @@ func _send_home(who: Thrower) -> void:
 	who.figure.position = who.home
 	who.figure.rotation = Vector3(0, atan2(who.home.x, who.home.z) + 0.2 * sin(who.id), 0)
 	who.figure.pose(&"stand", 0.0, 0.0)
+	who.figure.reset_physics_interpolation()
 	who.easing_s = EASE_S
 
 
@@ -233,7 +237,7 @@ func advance(delta: float) -> void:
 
 
 func _step(who: Thrower, delta: float) -> void:
-	who.t += delta
+	who.t += delta * (who.rules.pace if _is_paced(who) else 1.0)
 	if who.is_acting() and _mode != &"before":
 		who.since_start += delta
 	if who.kind == "rival" and who == _shown and who.phase in [&"ready", &"build", &"go"]:
@@ -346,6 +350,7 @@ func _show(who: Thrower) -> void:
 	if _shown != null and _shown != who:
 		_send_home(_shown)
 	_shown = who
+	_jumped = true
 	if _loose != null:
 		_loose.queue_free()
 		_loose = null
@@ -493,6 +498,8 @@ func _draw() -> void:
 		return
 	var who := _shown
 	_pose(who)
+	if _jumped:                          # nobody slides from where they were before
+		who.figure.reset_physics_interpolation()
 	var flying := who.phase == &"flight" and not who.flight.is_empty()
 	_implement.visible = who.phase in [&"ready", &"build", &"go"] or flying or who.phase == &"down" and who.throw.is_empty()
 	_aloft.visible = flying and who.t > _trail_after_s
@@ -500,11 +507,30 @@ func _draw() -> void:
 		_implement.transform = _flying(who, who.t)
 	elif _implement.visible:
 		_implement.transform = _held(who)
+	_in_hand_at = Engine.get_physics_frames() if _implement.visible and not flying else -9
+	# In the hand it follows the picture of the hand, see _process(). In the air it is smoothed like everything else.
+	var smoothing := PHYSICS_INTERPOLATION_MODE_INHERIT if flying else PHYSICS_INTERPOLATION_MODE_OFF
+	if _implement.physics_interpolation_mode != smoothing or _jumped:
+		_implement.physics_interpolation_mode = smoothing
+		_implement.reset_physics_interpolation()
+	_jumped = false
+	var was_shown := _guide.visible
 	var up := _guide_angle(who) if who.phase in [&"build", &"go"] else -1.0
 	_guide.visible = up >= 0.0
 	if _guide.visible:
 		_guide.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(up)), _guide_from(who))
+		if not was_shown:
+			_guide.reset_physics_interpolation()
 	_aim(who)
+
+
+## Between two steps of the game the body is drawn a little behind its newest place, so what it holds goes back as far.
+func _process(_delta: float) -> void:
+	if _shown == null or Engine.get_physics_frames() - _in_hand_at > 2 or physics_interpolation_mode == PHYSICS_INTERPOLATION_MODE_OFF:     # off in a replay
+		return
+	var body := _shown.figure
+	_implement.transform = _held(_shown)
+	_implement.global_position += body.get_global_transform_interpolated().origin - body.global_position
 
 
 ## The implement on the ground after landing. Jolt rolls it. This is only for show, because the mark is already known.
@@ -517,6 +543,7 @@ func _drop(who: Thrower) -> void:
 	var speed := (points[-1] - points[-2]) / ThrowFlight.STEP_S
 	_loose = _loose_implement(who, points[-1], speed)
 	add_child(_loose)
+	_loose.reset_physics_interpolation()
 	var turf := Node3D.new()
 	turf.set_meta(&"not_in_replay", true)
 	turf.position = points[-1]
@@ -611,7 +638,7 @@ func _result_of(who: Thrower) -> Dictionary:
 	if who.last.is_empty():
 		return {}
 	if who.last.status == FOUL:
-		return {"title": FOUL_TEXT.get(who.why, "No throw"), "hint": "This one does not count"}
+		return {"title": FOUL_TEXT.get(who.why, "No throw"), "hint": "%s.  This one does not count" % FOUL_HELP[who.why] if FOUL_HELP.has(who.why) else "This one does not count"}
 	var hint := "%d points" % Scoring.points(event_id(), who.last.mark)
 	if who.tries.size() > 1 and who.last.mark >= who.best():
 		hint += ".  Best so far"
@@ -646,4 +673,14 @@ func press_as(who: Thrower, action: StringName, at_s: float) -> void:
 
 ## The time in this thrower's phase when the event clock showed at_s.
 func _when(who: Thrower, at_s: float) -> float:
-	return who.t + at_s - clock_s
+	return who.t + (at_s - clock_s) * (who.rules.pace if _is_paced(who) else 1.0)
+
+
+## When the screen should say "now": early enough to react to, and not before it would count.
+func _is_time(who: Thrower, best: float) -> bool:
+	return who.t > best - maxf(who.rules.early, 0.2 * who.rules.pace)
+
+
+## With help a throw always comes down between the lines.
+func _side_of_throw(who: Thrower, side: float) -> float:
+	return clampf(side, -0.6 * ground.half_angle, 0.6 * ground.half_angle) if who.rules.help else side

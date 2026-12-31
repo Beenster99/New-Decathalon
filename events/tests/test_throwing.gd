@@ -1,7 +1,7 @@
 extends RefCounted
 
 const FILES := {"shot_put": "shot", "discus": "discus", "javelin": "javelin"}
-## The marks wanted from a poor, a fair and a faultless player.
+## The marks wanted from a poor, a fair and a faultless player at the hard level.
 const WANTED := {"shot_put": [9.0, 13.5, 17.0, 19.5], "discus": [20.0, 38.0, 52.0, 62.0], "javelin": [30.0, 50.0, 70.0, 85.0]}
 
 
@@ -24,8 +24,76 @@ static func field(rivals: int, kind := "local") -> Array:
 	return out
 
 
-static func play(id: String, skill: float, rivals := 0, contest_seed := 1) -> Array:
-	var event := make(id, field(rivals), {"seed": contest_seed})
+static func at_level(level: String, kind := "local") -> Array:
+	var out := field(0, kind)
+	out[0].level = level
+	return out
+
+
+## Someone who only does what the screen says, a little after it says so, tapping slowly and unevenly.
+## Returns the three attempts.
+static func follow_the_hints(id: String, level: String, rate: float, wobble: float, off_s: float, contest_seed: int) -> Array:
+	var event := make(id, at_level(level), {"seed": contest_seed})
+	var tries := []
+	event.attempt_ended.connect(func(_who: int, attempt: Dictionary) -> void: tries.append(attempt))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = contest_seed
+	var heard := []                        # what the screen has said: [when, words]
+	var wants := ""
+	var next_tap := 0.0
+	var foot := false
+	var down := false
+	while tries.size() < 3 and event.clock_s < 120.0:
+		var words: String = event.hud(1).get("hint", "")
+		if heard.is_empty() or heard[-1][1] != words:
+			heard.append([event.clock_s + 0.25 + rng.randf_range(0.0, off_s), words])
+		while not heard.is_empty() and heard[0][0] <= event.clock_s:
+			wants = heard[0][1]
+			if heard.size() == 1:
+				break
+			heard.pop_front()
+		if event._mine.phase in [&"ready", &"build", &"go"]:
+			if ("Tap" in wants or "tapping" in wants) and event.clock_s >= next_tap:
+				foot = not foot
+				event.press(1, &"step_left" if foot else &"step_right", event.clock_s)
+				next_tap = event.clock_s + (1.0 + rng.randf_range(-wobble, wobble)) / rate
+			if ("Hold {action}" in wants or "now!" in wants and "Press" in wants) and not down:
+				down = true
+				event.press(1, &"action", event.clock_s)
+			elif "Let go" in wants and "now!" in wants and down:
+				down = false
+				event.release(1, &"action", event.clock_s)
+		else:
+			down = false
+			wants = ""
+		event.advance(1.0 / 120.0)
+	event.queue_free()
+	return tries
+
+
+func test_a_first_time_player_gets_by_on_the_hints() -> String:
+	var least := {"shot_put": 11.0, "discus": 33.0, "javelin": 44.0}
+	var out := ""
+	for id: String in events():
+		for level: String in Levels.ALL:
+			var good := 0
+			var total := 0.0
+			var low := INF
+			for s in 5:
+				for one: Dictionary in follow_the_hints(id, level, 3.0, 0.25, 0.15, s):
+					good += 1 if one.status == "ok" else 0
+					total += one.mark
+					low = minf(low, one.mark)
+			print("  %s, %s: %d of 15 valid, average %.1f, worst %.1f" % [id, level, good, total / maxf(good, 1.0), low])
+			if level == "beginner" and (good < 15 or low < least[id]):
+				out = "%s: a beginner has %d of 15 valid, the worst %.1f" % [id, good, low]
+	return out
+
+
+static func play(id: String, skill: float, rivals := 0, contest_seed := 1, level := "normal") -> Array:
+	var players := field(rivals)
+	players[0].level = level
+	var event := make(id, players, {"seed": contest_seed})
 	while event.results().size() < event.entrants.size() and event.clock_s < 300.0:
 		event.autoplay(1, skill)
 		event.advance(1.0 / 120.0)
@@ -40,7 +108,7 @@ func test_marks_follow_skill() -> String:
 		for skill: float in [0.1, 0.6, 1.0]:
 			var total := 0.0
 			for s in 4:
-				total += play(id, skill, 0, s)[0].mark / 4.0
+				total += play(id, skill, 0, s, "hard")[0].mark / 4.0
 			marks.append(total)
 		print("  %s: poor %.2f, fair %.2f, faultless %.2f" % [id, marks[0], marks[1], marks[2]])
 		var w: Array = WANTED[id]
@@ -197,11 +265,11 @@ func test_coming_back() -> String:
 
 
 func test_shot_release_matters() -> String:
-	var best := ShotPut.speed_for(0.9, ShotPut.BEST_AT_S)
-	if ShotPut.speed_for(0.9, 0.5) > best * 0.8 or ShotPut.speed_for(0.4, ShotPut.BEST_AT_S) > best * 0.85:
+	var best := ShotPut.speed_for(0.9, 0.0)
+	if ShotPut.speed_for(0.9, -0.28) > best * 0.8 or ShotPut.speed_for(0.4, 0.0) > best * 0.85:
 		return "timing or power hardly matters"
 	# Holding on too long steps out.
-	var event := make("shot_put", field(0))
+	var event := make("shot_put", at_level("hard"))
 	var why := [""]
 	event.moment.connect(func(what: StringName, data: Dictionary) -> void:
 		if what == &"foul":
@@ -217,8 +285,8 @@ func test_shot_release_matters() -> String:
 
 
 ## Plays one attempt by hand: presses is a list of [seconds, action, down], timed from the first key.
-static func attempt_by_hand(id: String, presses: Array) -> Dictionary:
-	var event := make(id, field(0))
+static func attempt_by_hand(id: String, presses: Array, level := "hard") -> Dictionary:
+	var event := make(id, at_level(level))
 	var out := {}
 	event.attempt_ended.connect(func(_who: int, attempt: Dictionary) -> void:
 		if out.is_empty():
@@ -236,44 +304,39 @@ static func attempt_by_hand(id: String, presses: Array) -> Dictionary:
 	return out
 
 
-static func turn(release_at: float, held := Discus.BEST_HOLD_S, rate := 1.0) -> Dictionary:
-	var keys := [[0.0, &"step_left", true]]
-	for i in Discus.STEPS.size():
-		keys.append([Discus.STEPS[i] * rate, &"step_right" if i % 2 == 0 else &"step_left", true])
-	keys.append([release_at - held, &"action", true])
-	keys.append([release_at, &"action", false])
-	return attempt_by_hand("discus", keys)
+## One discus throw: taps at this rate, and one press this long after the best moment. Times are as the level counts them.
+static func turn(late_s: float, rate := 8.0, level := "hard") -> Dictionary:
+	var pace: float = ThrowLevel.of(level).pace
+	var best := Discus.BEST_AT_S / pace
+	var keys := []
+	var at := 0.0
+	while at < best - 0.5:
+		keys.append([at, &"step_right" if keys.size() % 2 else &"step_left", true])
+		at += 1.0 / rate
+	keys.append([best + late_s, &"action", true])
+	return attempt_by_hand("discus", keys, level)
 
 
-func test_discus_direction_and_steps() -> String:
-	var clean := turn(Discus.BEST_AT_S)
-	var late := turn(Discus.BEST_AT_S + 0.08)
-	var wide := turn(Discus.BEST_AT_S + 0.18)
-	var net := turn(Discus.BEST_AT_S - 0.35)
-	var never := turn(Discus.TOO_LATE_S + 0.2)
-	var flat := turn(Discus.BEST_AT_S, 0.05)
-	var rushed := turn(Discus.BEST_AT_S, Discus.BEST_HOLD_S, 0.85)
-	if clean.get("status") != "ok" or late.get("status") != "ok" or late.mark >= clean.mark or late.side > -4.0:
+func test_discus_needs_taps_and_one_press() -> String:
+	var clean := turn(0.0)
+	var pad := turn(0.04)
+	var late := turn(0.1)
+	var wide := turn(0.18)
+	var net := turn(-0.4)
+	var never := turn(9.0)
+	var slow := turn(0.0, 3.5)
+	if clean.get("status") != "ok" or late.get("status") != "ok" or late.mark >= clean.mark or absf(late.side) < 4.0:
 		return "a clean throw gives %s and a late one %s" % [clean, late]
-	var pad := turn(Discus.BEST_AT_S + 0.04)          # a pad's lag costs only what the longer lift does
-	if pad.side != clean.side or pad.mark < clean.mark * 0.97:
+	if absf(pad.mark - clean.mark) > 0.01:                                  # a pad's lag costs nothing
 		return "clean %s, 0.04 s late %s" % [clean, pad]
 	if wide.get("why") != "sector" or net.get("why") != "cage" or never.get("why") != "step":
 		return "wide %s, early %s, never %s" % [wide, net, never]
-	if flat.mark > clean.mark * 0.8 or rushed.mark > clean.mark * 0.9:
-		return "clean %.1f, flat %.1f, rushed %.1f" % [clean.mark, flat.mark, rushed.mark]
-	# Hammering the keys must not pay.
-	var keys := []
-	for i in 40:
-		keys.append([i * 0.06, &"step_left" if i % 2 else &"step_right", true])
-	keys.append_array([[2.4, &"action", true], [Discus.BEST_AT_S, &"action", false]])
-	var hammered := attempt_by_hand("discus", keys)
-	return "" if hammered.mark < clean.mark * 0.8 else "hammering gives %.1f against %.1f" % [hammered.mark, clean.mark]
+	return "" if slow.mark < clean.mark * 0.8 else "slow taps give %.1f against %.1f" % [slow.mark, clean.mark]
 
 
 ## A foot over the line is forgiven for as long as a pad may lag, and measured from the line.
 func test_javelin_line_forgives_a_late_pad() -> String:
-	var event := make("javelin", field(0))
+	var event := make("javelin", at_level("hard"))
 	var out := {}
 	event.attempt_ended.connect(func(_who: int, attempt: Dictionary) -> void: out.merge(attempt))
 	while event.clock_s < 20.0 and out.is_empty():
@@ -292,7 +355,7 @@ func test_javelin_line_forgives_a_late_pad() -> String:
 func test_javelin_line_and_angle() -> String:
 	var tried := {}
 	for hold: float in [0.05, 0.35, 0.8, 9.0]:
-		var event := make("javelin", field(0))
+		var event := make("javelin", at_level("hard"))
 		var out := {}
 		event.attempt_ended.connect(func(_who: int, attempt: Dictionary) -> void:
 			if out.is_empty():

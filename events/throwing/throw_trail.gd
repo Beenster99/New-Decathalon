@@ -19,7 +19,7 @@ func note() -> void:
 	if not thing.is_visible_in_tree():
 		_places.clear()
 		return
-	var now := thing.global_position
+	var now := thing.get_global_transform_interpolated().origin
 	if not _places.is_empty():
 		var moved := _places[-1].distance_to(now)
 		if moved < STEP_M:
