@@ -1,7 +1,8 @@
 class_name Records
 extends RefCounted
 ## The player's own best marks, one for each event and one for each kind of contest, kept in user://records.cfg.
-## A key is an event id, or "total/" and the contest's name, such as "total/Decathlon".
+## A key is an event id, or "total/" and the contest's name, such as "total/Decathlon". Each level of difficulty has its own.
+## In the file the level comes first, except for the hard one: up to version 0.2.0 there was no other.
 
 const FILE := "user://records.cfg"
 
@@ -22,17 +23,21 @@ static func open(path: String) -> void:
 
 
 ## {mark, when}, or {} if there is none yet.
-static func best(key: String) -> Dictionary:
-	return _best.get(key, {})
+static func best(key: String, level: String) -> Dictionary:
+	return _best.get(_place(key, level), {})
+
+
+static func _place(key: String, level: String) -> String:
+	return key if level == "hard" else level + "/" + key
 
 
 ## Takes a mark if it is better than the one that is kept. Gives {new, before}, where before is 0 for the first one.
-static func offer(key: String, mark: float) -> Dictionary:
-	var before: float = best(key).get("mark", 0.0)
+static func offer(key: String, mark: float, level: String) -> Dictionary:
+	var before: float = best(key, level).get("mark", 0.0)
 	var better := mark < before if Scoring.is_race(key) else mark > before
 	if mark <= 0.0 or before > 0.0 and not better:
 		return {"new": false, "before": before}
-	_best[key] = {"mark": mark, "when": Time.get_unix_time_from_system()}
+	_best[_place(key, level)] = {"mark": mark, "when": Time.get_unix_time_from_system()}
 	if _file != "":
 		var file := ConfigFile.new()
 		for each: String in _best:
@@ -43,16 +48,16 @@ static func offer(key: String, mark: float) -> Dictionary:
 
 
 ## What one event's result and, after the last one, the whole contest mean for the records:
-## {event id or "total": {new, before, key}}
-static func take(contest: Contest, event_id: String, me: int) -> Dictionary:
+## {event id or "total": {new, before}}. total_level is the easiest level that this contest was played at.
+static func take(contest: Contest, event_id: String, me: int, level: String, total_level: String) -> Dictionary:
 	var out := {}
 	for result: Dictionary in contest.done.get(event_id, []):
 		if result.id == me and result.status == SportEvent.OK:
-			out[event_id] = offer(event_id, result.mark)
+			out[event_id] = offer(event_id, result.mark, level)
 	if contest.current_event() == "" and contest.events.size() > 1:
 		for row: Dictionary in contest.standings():
 			if row.id == me:
-				out["total"] = offer("total/" + Programme.name_of(Array(contest.events)), float(row.total))
+				out["total"] = offer("total/" + Programme.name_of(Array(contest.events)), float(row.total), total_level)
 	return out
 
 

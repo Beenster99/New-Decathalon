@@ -17,6 +17,8 @@ var coach_tries: Array = []    ## what the coach said about each try
 var news := {}                 ## what the last result means for the records, from Records.take()
 var message := ""              ## shown once by the next screen that opens
 var podium: Ceremony           ## while the best three are being cheered
+var _level := Levels.DEFAULT   ## of the event on show
+var _easiest := ""             ## the easiest level in this contest so far, which its total counts for
 var _jog: Jog                  ## behind the menus
 var _root := Control.new()
 var _toast := Toast.new()
@@ -79,6 +81,9 @@ func event_opened(event: SportEvent, entrants: Array) -> void:
 	if Net.contest != null:
 		names.merge(names_from(Net.contest.entrants()))
 	close_page()
+	_level = Levels.known(Settings.get_value("gameplay/level"))      # a change from here on counts from the next event
+	if _easiest == "" or Levels.ALL.find(_level) < Levels.ALL.find(_easiest):
+		_easiest = _level
 	hud.open(event, names, _event_heading(event.event_id()))
 	coach = Coach.attach(event, Net.local_entrant_id()) if practice != "" else null
 	Audio.open(event)
@@ -252,6 +257,7 @@ func start_practice(event_id: String) -> void:
 
 
 func _begin(what: Dictionary) -> void:
+	_easiest = ""
 	if solo and Net.get_state() in ["loading", "in_event"]:      # from the pause: what is on now is thrown away
 		_leaving = true
 		_event = null
@@ -277,11 +283,22 @@ func resume_contest(file: String) -> void:
 		show_page("saved")
 		return
 	practice = ""
+	_easiest = Levels.known(Net.contest.difficulty) if solo else ""
 	plan = {"rivals": Net.contest.rivals.size(), "difficulty": Net.contest.difficulty, "seed": Net.contest.contest_seed, "events": Array(Net.contest.events)}
 	if solo:
 		Net.start_event()
 	else:
 		show_page("lobby")
+
+
+## The player's own level. Alone it is the rivals' as well, also in the middle of a contest.
+func set_level(level: String) -> void:
+	Settings.set_value("gameplay/level", level)
+	if solo:
+		plan.difficulty = level
+		Settings.set_value("contest/difficulty", level)
+		if Net.contest != null:
+			Net.contest.difficulty = level
 
 
 func next_event() -> void:
@@ -322,7 +339,7 @@ func _on_state(state: String) -> void:
 
 
 func _on_result(event_id: String, _results: Array) -> void:
-	news = Records.take(Net.contest, event_id, Net.local_entrant_id()) if Net.contest != null else {}
+	news = Records.take(Net.contest, event_id, Net.local_entrant_id(), _level, _easiest) if Net.contest != null else {}
 	if coach != null and is_instance_valid(coach):
 		coach_tries = coach.tries
 	if practice != "":

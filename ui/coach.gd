@@ -19,7 +19,8 @@ const FAULTS := {
 	"runway": ["Throw from closer to the line", ""],
 	"speed": ["Run faster: tap quicker, in an even rhythm", ""],
 	"power": ["Tap quicker and evenly to build more power", ""],
-	"Spin": ["Tap right on the beat, as the marker reaches the green", ""]}
+	"Spin": ["Tap quicker to spin faster", ""],
+	"turn": ["Press {action} a little later", "Press {action} a little sooner"]}
 const MISSED := {"reach": "Press {action} again just before you land, to throw your heels forward", "arch": "Press {action} again just before the bar, to arch over it",
 	"push": "Press {action} again at the top, to push off the pole"}
 const FOULS := {"over_line": "Hold {action} a little sooner. Your foot was over the board", "short": "Build more speed, and hold {action} at the white board",
@@ -147,7 +148,7 @@ func _close() -> void:
 	var out := _worst()
 	if _done.status != SportEvent.OK:
 		if FOULS.has(_why):
-			out = FOULS[_why]
+			out = "Press {action} sooner, before you step out" if _why == "step" and event.event_id() == "discus" else FOULS[_why]
 		elif _why in ["bar", "under"] and _word != "" and not _word.ends_with("short"):
 			out = _word
 		elif out == GOOD_TRY:

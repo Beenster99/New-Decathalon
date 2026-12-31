@@ -193,13 +193,9 @@ func _play(delta: float) -> void:
 			_button(JOY_BUTTON_A, true)
 			return
 		_down.get_or_add("power_at", _clock)
-		if event.event_id() == "discus" and _wait_s > 0.0:
-			return
 	_tap_s -= delta
 	if _tap_s <= 0.0:
 		_tap_s += TAP_S if _tap_s > -TAP_S else -_tap_s + TAP_S
-		if event.event_id() == "discus":
-			_wait_s = 0.2
 		if _energy_is_fine(meters):
 			_step()
 	if meters.has("speed") and meters.speed.value > 0.7:

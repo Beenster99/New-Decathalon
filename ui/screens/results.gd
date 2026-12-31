@@ -44,7 +44,8 @@ func build() -> void:
 		for standing: Dictionary in contest.standings():
 			if standing.id == Net.local_entrant_id():
 				left.add_child(Look.label("%s overall, %s points after %d of %d" % [Look.place(standing.place), Look.thousands(standing.total), contest.done.size(), contest.events.size()], 32, "text", Look.QUIET))
-	gap(left, 44)
+	easier(left, mine.get("points", 0))
+	gap(left, 34)
 	if not (screens.solo or Net.is_host()):
 		left.add_child(Look.note("The host decides what comes next." if over else "The host starts the next event."))
 		gap(left, 20)
@@ -57,6 +58,7 @@ func build() -> void:
 		lane(left, "Back to the lobby", _to_lobby, 0, 36)
 	if several:
 		_turn = lane(left, "Show the overall standings", _swap, 0, 36)
+	level_entry(left, "Level")
 	lane(left, "Leave", screens.leave, 0, 36)
 
 	var right := VBoxContainer.new()

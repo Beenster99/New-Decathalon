@@ -26,8 +26,8 @@ const DEFAULTS := {
 	"gameplay/show_ghost": true,          ## your best run beside you in the races
 	"gameplay/light_tapping": false,      ## fewer taps a second for the same speed. Read by the running code.
 	"gameplay/rumble": 7,                 ## how hard the gamepad shakes, 0 to 10
-	"gameplay/level": "beginner",         ## how hard the player's own task is
-	"contest/rivals": 7, "contest/difficulty": "beginner",
+	"gameplay/level": Levels.DEFAULT,     ## how hard the player's own task is
+	"contest/rivals": 7, "contest/difficulty": Levels.DEFAULT,
 	"controls/pad": PAD, "controls/keys": KEYS,
 	"audio/everything": 8, "audio/effects": 8, "audio/crowd": 7, "audio/voices": 8, "audio/music": 6,   ## 0 to 10
 	"video/fullscreen": true, "video/vsync": true}
@@ -98,6 +98,9 @@ func load_from(path: String) -> void:
 	# Those versions had no levels, and played like the hard one.
 	if not file.has_section_key("gameplay", "level"):
 		_values["contest/difficulty"] = DEFAULTS["contest/difficulty"]
+	for key: String in ["gameplay/level", "contest/difficulty"]:
+		if _values[key] not in Levels.ALL:
+			_values[key] = Levels.DEFAULT
 
 
 ## Buttons from a file: every action has some, and none belongs to two.

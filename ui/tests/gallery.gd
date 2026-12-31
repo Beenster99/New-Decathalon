@@ -27,6 +27,11 @@ func _ready() -> void:
 	_screens.plan.rivals = 0
 	await _page("setup", "setup_alone")
 	await _page("options")
+	Pads.now.kind = "xbox"
+	await _page("controls")
+	if "controls" in _wanted or _wanted.is_empty():
+		_screens.page()._ask(_screens.page()._cells[["action", 1]])
+		await _take("controls_ask")
 	await _page("help")
 	await _page("credits")
 	if "saved" in _wanted:
@@ -37,15 +42,15 @@ func _ready() -> void:
 		_net.leave_session()
 		await _page("saved")
 		_net.forget_contest(_net.saved_contests()[0].file)
-	Records.offer("100m", 10.87)
-	Records.offer("pole_vault", 4.9)
-	Records.offer("total/Day one", 4212.0)
+	Records.offer("100m", 10.87, "beginner")
+	Records.offer("pole_vault", 4.9, "beginner")
+	Records.offer("total/Day one", 4212.0, "beginner")
 	await _page("practice")
 	if _wanted.is_empty() or "tried" in _wanted:
 		_net.host_session({"solo": true})
 		_net.start_contest({"rivals": 0, "seed": 4, "events": ["pole_vault"]})
 		_net.contest.add_results("pole_vault", [{"id": 1, "mark": 5.0, "status": "ok", "points": 910}])
-		_screens.news = Records.take(_net.contest, "pole_vault", 1)
+		_screens.news = Records.take(_net.contest, "pole_vault", 1, "beginner", "beginner")
 		_screens.coach_tries = [[2.8, "ok", Coach.GOOD_TRY], [4.6, "ok", Coach.FAULTS.push[0]], [5.0, "ok", Coach.MISSED.push], [5.2, "foul", Coach.FAULTS.plant[0]],
 			[5.2, "foul", "3 cm short. A faster run-up carries you higher"], [5.2, "foul", Coach.FAULTS.lift[1]]].map(func(t: Array) -> Dictionary: return {"mark": t[0], "status": t[1], "tip": t[2]})
 		await _page("tried")
@@ -128,7 +133,7 @@ func _ready() -> void:
 				results.append({"id": player.id, "mark": mark, "status": "foul" if bad else "ok", "points": 0 if bad else Scoring.points(event_id, mark)})
 			contest.add_results(event_id, results)
 			if event_id == "100m":
-				_screens.news = Records.take(contest, event_id, 1)
+				_screens.news = Records.take(contest, event_id, 1, "beginner", "beginner")
 			if many == 20 and event_id == "100m":
 				_screens.solo = false
 				await _page("results", "results_28")
@@ -138,7 +143,7 @@ func _ready() -> void:
 			await _take("ceremony_early")
 			_screens.podium.clock = 7.6
 			await _take("ceremony")
-		_screens.news = Records.take(contest, events[-1], 1)
+		_screens.news = Records.take(contest, events[-1], 1, "beginner", "beginner")
 		await _page("results", "results_solo" if many == 7 else "final_28")
 	get_tree().quit()
 

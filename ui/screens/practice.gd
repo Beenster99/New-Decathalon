@@ -9,11 +9,13 @@ var _marks := Marks.new()
 
 func build() -> void:
 	var column := panel(0.46)
-	heading(column, "Practice", "One event on your own, with a tip after each try.")
+	heading(column, "Practice")
+	level_entry(column, "Level", _marks.queue_redraw).big = true
+	gap(column, 10)
 	for i in Scoring.ORDER.size():
 		var id: String = Scoring.ORDER[i]
 		var button := lane(column, Look.event_name(id), _go.bind(id), i + 1, 34)
-		button.custom_minimum_size.y = 58
+		button.custom_minimum_size.y = 55
 		button.focus_entered.connect(func() -> void:
 			_marks.chosen = id
 			_marks.queue_redraw())
@@ -24,7 +26,7 @@ func build() -> void:
 	spring(column)
 	keys(column, "{accept} start   {back} back")
 	var side := plate(0.52)
-	side.add_child(Look.label("Your records", 44, "strong"))
+	side.add_child(Look.label("Your records at this level", 44, "strong"))
 	gap(side, 10)
 	_marks.size_flags_vertical = SIZE_EXPAND_FILL
 	side.add_child(_marks)
@@ -39,12 +41,13 @@ class Marks extends Control:
 	var chosen := ""
 
 	func _draw() -> void:
+		var level: String = Settings.get_value("gameplay/level")
 		var tall := minf(56.0, size.y / 16.5)
 		var y := 0.0
 		var sum := 0
 		var count := 0
 		for id: String in Scoring.ORDER:
-			var best := Records.best(id)
+			var best := Records.best(id, level)
 			var points := Scoring.points(id, best.mark) if not best.is_empty() else 0
 			sum += points
 			count += 0 if best.is_empty() else 1
@@ -54,7 +57,7 @@ class Marks extends Control:
 		_row(y, tall, "All your best marks together", "", "%s points" % Look.thousands(sum) if count > 0 else "", false, "strong")
 		y += tall * 1.4
 		for total: String in TOTALS:
-			var best := Records.best("total/" + total)
+			var best := Records.best("total/" + total, level)
 			_row(y, tall, {"Decathlon": "Best decathlon"}.get(total, "Best " + total.to_lower()), "", "%s points" % Look.thousands(int(best.mark)) if not best.is_empty() else "Not finished yet", false)
 			y += tall
 

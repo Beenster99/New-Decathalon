@@ -1,8 +1,6 @@
 extends Page
 ## What to play, against how many rivals and how good they are.
 
-const LEVELS := ["easy", "normal", "hard"]
-
 var _offers: Array
 var _board := Board.new()
 
@@ -11,6 +9,9 @@ func build() -> void:
 	_offers = Programme.offers(Programme.playable())
 	var column := panel(0.56)
 	heading(column, "Set up your contest" if screens.solo else "Set up for friends")
+	if screens.solo:
+		screens.plan.difficulty = Settings.get_value("gameplay/level")
+	level_entry(column, "Level" if screens.solo else "Your level").big = true
 	var chosen := 0
 	for i in _offers.size():
 		if _offers[i].events == screens.plan.events:
@@ -20,7 +21,8 @@ func build() -> void:
 	choice(column, "Computer rivals", range(Rivals.MOST + 1), screens.plan.rivals, func(i: int) -> void:
 		screens.plan.rivals = i
 		_show_field(), true)
-	choice(column, "Their level", ["Easy", "Normal", "Hard"], maxi(LEVELS.find(screens.plan.difficulty), 0), func(i: int) -> void: screens.plan.difficulty = LEVELS[i])
+	if not screens.solo:
+		choice(column, "Rivals' level", Levels.ALL.map(func(id: String) -> String: return Levels.NAMES[id]), maxi(Levels.ALL.find(screens.plan.difficulty), 0), func(i: int) -> void: screens.plan.difficulty = Levels.ALL[i])
 	name_entry(column)
 	nation_entry(column)
 	gap(column, 34)

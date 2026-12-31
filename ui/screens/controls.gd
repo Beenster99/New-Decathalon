@@ -36,6 +36,10 @@ func build() -> void:
 			_cells[[action, place]] = cell
 			row.add_child(cell)
 		column.add_child(row)
+	_first = _cells[["step_left", 0]]
+	_which.focus_neighbor_bottom = _which.get_path_to(_first)
+	for place in Settings.MOST_BUTTONS:
+		_cells[["step_left", place]].focus_neighbor_top = _cells[["step_left", place]].get_path_to(_which)
 	gap(column, 14)
 	_notice = PromptLine.new("", 32, Look.CORAL)
 	column.add_child(_notice)

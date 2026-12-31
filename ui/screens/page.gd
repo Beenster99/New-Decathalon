@@ -2,6 +2,8 @@ class_name Page
 extends Control
 ## What every screen shares: a sheet of paper for reading, the stadium behind it, a heading and a column of lanes.
 
+const POOR := 500                      ## points in an event below which an easier level is suggested
+
 var screens: Screens
 var _first: Control
 
@@ -176,6 +178,30 @@ func record_line(column: Container, key: String) -> void:
 	if not news.is_empty():
 		var words := Records.news_text(key, news)
 		column.add_child(Look.label(words, 34, "strong" if news.new else "text", Look.CORAL if news.new else Look.QUIET))
+
+
+## How hard the game is for this player, with a sentence about each level.
+func level_entry(column: Container, title := "Level", do := Callable(), before := "") -> ChoiceRow:
+	var note := Look.note(before + Levels.ABOUT[Settings.get_value("gameplay/level")] + ".", 0, 26)
+	var row := choice(column, title, Levels.ALL.map(func(id: String) -> String: return Levels.NAMES[id]), Levels.ALL.find(Settings.get_value("gameplay/level")), func(i: int) -> void:
+		screens.set_level(Levels.ALL[i])
+		note.text = before + Levels.ABOUT[Levels.ALL[i]] + "."
+		if do.is_valid():
+			do.call())
+	var indent := MarginContainer.new()
+	indent.add_theme_constant_override("margin_left", 28)
+	indent.add_theme_constant_override("margin_top", 4)
+	indent.add_theme_constant_override("margin_bottom", 12)
+	indent.add_child(note)
+	column.add_child(indent)
+	return row
+
+
+## After a poor event an easier level is suggested. points are the event's.
+func easier(column: Container, points: int) -> void:
+	var at := Levels.ALL.find(Settings.get_value("gameplay/level"))
+	if at > 0 and points < POOR:
+		column.add_child(Look.note("Too hard? %s may be more fun." % Levels.NAMES[Levels.ALL[at - 1]], 0, 30, Look.CORAL))
 
 
 ## The line at the foot that says which buttons do what.

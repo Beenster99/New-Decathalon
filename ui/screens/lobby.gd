@@ -15,7 +15,7 @@ var _out: HBoxContainer        ## one button for each guest, for the host only
 
 func build() -> void:
 	var host: bool = Net.is_host()
-	var column := panel(0.52)
+	var column := panel(0.46)
 	column.add_child(Look.label("Lobby", 88, "display"))
 	if host:
 		column.add_child(Look.label("Give friends this room code", 30, "text", Look.QUIET))
@@ -40,6 +40,7 @@ func build() -> void:
 			lane(column, "Change the contest", func() -> void: screens.show_page("setup"), 0, 34)
 	else:
 		_go = lane(column, "I'm ready", _toggle_ready, 0, 48)
+	level_entry(column, "Your level")
 	lane(column, "Leave", screens.leave, 0, 34)
 	if host and Net.has_method("remove_player"):
 		_out = HBoxContainer.new()
@@ -48,7 +49,7 @@ func build() -> void:
 	_notice = Look.note(screens.message, 0, 26)
 	column.add_child(_notice)
 
-	var side := plate(0.57)
+	var side := plate(0.5)
 	_board.size_flags_vertical = SIZE_EXPAND_FILL
 	_board.row_most = 74
 	side.add_child(_board)
@@ -87,10 +88,10 @@ func _refresh() -> void:
 			elif seat.get("waiting", false):
 				state = "Joins next"
 			rows.append({"rank": i + 1, "name": seat.name, "country": seat.get("country", ""), "mine": seat.is_local, "faint": not seat.connected,
-				"cells": ["%d ms" % seat.ping_ms if int(seat.get("ping_ms", 0)) > 0 else "", state]})
+				"cells": [Levels.NAMES[Levels.of(seat)], "%d ms" % seat.ping_ms if int(seat.get("ping_ms", 0)) > 0 else "", state]})
 		else:
 			rows.append({"rank": i + 1, "name": "Free lane", "faint": true})
-	_board.show_rows(rows, [{"title": "Delay", "width": 130}, {"title": "", "width": 170}])
+	_board.show_rows(rows, [{"title": "Level", "width": 130}, {"title": "Delay", "width": 115}, {"title": "", "width": 170}])
 	var plan: Dictionary = screens.plan
 	if not Net.is_host() and Net.has_method("get_options"):
 		plan = Net.call("get_options")
@@ -125,7 +126,7 @@ static func describe(plan: Dictionary) -> String:
 	if plan.get("events", []).is_empty():
 		return ""
 	var many := int(plan.get("rivals", 0))
-	var others := "no computer rivals" if many == 0 else "%d computer rival%s, %s level" % [many, "" if many == 1 else "s", plan.get("difficulty", "normal")]
+	var others := "no computer rivals" if many == 0 else "%d computer rival%s at %s level" % [many, "" if many == 1 else "s", Levels.known(plan.get("difficulty"))]
 	return "%s, %s" % [Programme.name_of(Array(plan.events)), others]
 
 

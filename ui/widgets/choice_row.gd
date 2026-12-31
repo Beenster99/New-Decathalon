@@ -16,6 +16,11 @@ var disabled := false:
 		focus_mode = FOCUS_NONE if to else FOCUS_ALL
 		queue_redraw()
 
+var big := false:                ## for the choice that matters most on a page
+	set(to):
+		big = to
+		custom_minimum_size.y = 92 if to else 66
+
 const VALUE_AT := 0.42
 
 
@@ -96,7 +101,7 @@ func _draw() -> void:
 	if on:
 		Look.inked(self, Look.slanted(Rect2(4, 5, size.x - size.y * Look.SLANT - 8, size.y - 12), false), Look.SUN, 11)
 	var fade := 0.45 if disabled else 1.0
-	Look.write(self, title, 28, middle, 32, Color(Look.INK, fade))
+	Look.write(self, title, 28, middle, 44 if big else 32, Color(Look.INK, fade))
 	if choices.is_empty():
 		return
 	var left := size.x * VALUE_AT
@@ -112,10 +117,11 @@ func _draw() -> void:
 			Look.stripe(self, Rect2(from + i * step, middle - 13, step - 5, 26), Color(Look.INK if on else Look.CORAL, fade) if full else Look.LINE)
 		Look.write(self, str(choices[index]), size.x - 58, middle, 38, Color(Look.INK, fade), "strong", HORIZONTAL_ALIGNMENT_RIGHT)
 	else:
+		var px := 50 if big else 34
 		var code: String = flags[index] if index < flags.size() else ""
 		var wide := Look.flag(self, code, left + 48, middle, 34)
 		var free := left + 48 + wide + 14 if wide > 0.0 else left + 40
-		Look.write(self, Look.fit(str(choices[index]), Look.font("strong"), 34, size.x - free - 40), (free + size.x - 40) / 2.0, middle, 34, Color(Look.INK, fade), "strong", HORIZONTAL_ALIGNMENT_CENTER)
+		Look.write(self, Look.fit(str(choices[index]), Look.font("strong"), px, size.x - free - 40), (free + size.x - 40) / 2.0, middle, px, Color(Look.INK, fade), "strong", HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _arrow(at: Vector2, way: float, colour: Color) -> void:

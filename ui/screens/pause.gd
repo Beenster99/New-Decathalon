@@ -14,6 +14,7 @@ func build() -> void:
 		lane(column, "Stop waiting for the others", _do.bind("end_waiting"), 0, 36)
 		lane(column, "Call this event off", _do.bind("cancel_event"), 0, 36)
 		lane(column, "End the contest for everyone", _do.bind("return_to_lobby"), 0, 36)
+	level_entry(column, "Level", Callable(), "From the next event on. ")
 	lane(column, "Leave", screens.leave, 0, 44 if screens.solo else 36)
 	if screens.message != "":
 		gap(column, 24)

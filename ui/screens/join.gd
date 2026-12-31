@@ -11,6 +11,7 @@ func build() -> void:
 	heading(column, "Join friends", "Ask the host for the room code on their screen. Capital letters and dashes don't matter.")
 	name_entry(column)
 	nation_entry(column)
+	level_entry(column, "Your level")
 	_code = entry(column, "Room code", "", 400, func(_text: String) -> void: _update())
 	_code.placeholder_text = "Ten letters and numbers"
 	_code.set_meta("write", func() -> void: open(LetterGrid.for_code(_code.text, func(text: String) -> void:

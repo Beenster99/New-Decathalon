@@ -193,10 +193,10 @@ func test_records() -> String:
 	var path := "user://test_records.cfg"
 	DirAccess.remove_absolute(path)
 	Records.open(path)
-	var steps := [Records.offer("100m", 11.0), Records.offer("100m", 11.2), Records.offer("100m", 10.9), Records.offer("javelin", 50.0), Records.offer("javelin", 49.0), Records.offer("discus", 0.0)]
+	var steps := [Records.offer("100m", 11.0, "easy"), Records.offer("100m", 11.2, "easy"), Records.offer("100m", 10.9, "easy"), Records.offer("javelin", 50.0, "easy"), Records.offer("javelin", 49.0, "easy"), Records.offer("discus", 0.0, "easy")]
 	var new := steps.map(func(s: Dictionary) -> bool: return s.new)
 	Records.open(path)                       # as after a restart
-	var kept: Array = [Records.best("100m").get("mark"), Records.best("javelin").get("mark"), Records.best("discus")]
+	var kept: Array = [Records.best("100m", "easy").get("mark"), Records.best("javelin", "easy").get("mark"), Records.best("discus", "easy")]
 	Records.open("")
 	DirAccess.remove_absolute(path)
 	return "" if new == [true, false, true, true, false, false] and kept == [10.9, 50.0, {}] else "New: %s, kept: %s" % [new, kept]
@@ -244,6 +244,87 @@ func test_saved_contest_reads_well() -> String:
 	return "" if title == "Decathlon, 4 of 10 done" and page.when_text(0).contains("1970") == false and page.when_text(86400 * 40).begins_with("on ") else title
 
 
+## What version 0.2.0 saved: a nation nobody chose becomes Great Britain, a chosen one stays, and everyone starts as a beginner.
+func test_old_settings() -> String:
+	var path := "user://test_old.cfg"
+	var usual: String = load("res://ui/settings.gd").nation_of(OS.get_locale())
+	for pair: Array in [[usual, "GBR"], ["", "GBR"], ["BRA" if usual != "BRA" else "KEN", "BRA" if usual != "BRA" else "KEN"]]:
+		var file := ConfigFile.new()
+		file.set_value("multiplayer", "country", pair[0])
+		file.set_value("contest", "difficulty", "normal")
+		file.save(path)
+		var settings: Node = load("res://ui/settings.gd").new()
+		settings.load_from(path)
+		var got: Array = [settings.get_value("multiplayer/country"), settings.get_value("gameplay/level"), settings.get_value("contest/difficulty")]
+		# Picked now, saved and read again: it stays, even if it is the region's own.
+		settings._values["multiplayer/country_chosen"] = true
+		settings._values["multiplayer/country"] = usual
+		settings.save_to(path)
+		settings.load_from(path)
+		var again: String = settings.get_value("multiplayer/country")
+		settings.free()
+		DirAccess.remove_absolute(path)
+		if got != [pair[1], "beginner", "beginner"] or again != usual:
+			return "%s became %s, then %s" % [pair[0], got, again]
+	return ""
+
+
+func test_buttons_can_change() -> String:
+	var before: Dictionary = Settings.get_value("controls/pad").duplicate(true)
+	Settings.set_value("controls/pad", Settings.PAD.duplicate(true))
+	var screens := await _screens()
+	var fault := await _change_buttons(screens)
+	screens.free()
+	Settings.set_value("controls/pad", before)
+	return fault
+
+
+func _change_buttons(screens: Screens) -> String:
+	const A := JOY_BUTTON_A
+	const X := JOY_BUTTON_X
+	Pads.now.kind = "xbox"                 # another test may have pressed a key
+	screens.show_page("controls")
+	await _pad(screens, [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, A, X])            # the left foot's first place gets X
+	if Settings.buttons("pad", "step_left")[0] != X or Prompts.shown("step_left") != ["face", "X"]:
+		return "The left foot has %s" % [Settings.buttons("pad", "step_left")]
+	var press := InputEventJoypadButton.new()
+	press.button_index = X
+	press.pressed = true
+	if not press.is_action("step_left"):
+		return "X does not run"
+	if Settings.bind("pad", "action", 0, X) == "" or Settings.buttons("pad", "step_left")[0] != A or Settings.buttons("pad", "action")[0] != X:
+		return "A button in use does not change places"
+	if Settings.bind("pad", "step_left", 0, JOY_BUTTON_START) == "" or Settings.buttons("pad", "menu") != [JOY_BUTTON_START]:
+		return "Start can be taken from the menu"
+	Settings.unbind("pad", "step_left", 1)
+	if Settings.unbind("pad", "step_left", 0) == "" or Settings.buttons("pad", "step_left").size() != 1:
+		return "An action can lose all its buttons"
+	# In the menus A and B are what they always were.
+	var page := screens.page()
+	page._reset()
+	if Settings.buttons("pad", "step_left") != Settings.PAD.step_left:
+		return "The usual buttons did not come back"
+	Settings.bind("pad", "step_right", 0, Settings.TRIGGER + JOY_AXIS_TRIGGER_RIGHT)
+	var heard := []
+	var ear := func(event: InputEvent) -> void:
+		if event is InputEventAction and event.pressed:
+			heard.append(event.action)
+	screens.get_tree().root.window_input.connect(ear)
+	for value: float in [0.9, 0.0]:
+		var pull := InputEventJoypadMotion.new()
+		pull.axis = JOY_AXIS_TRIGGER_RIGHT
+		pull.axis_value = value
+		Input.parse_input_event(pull)
+		await screens.get_tree().process_frame
+		await screens.get_tree().process_frame
+	screens.get_tree().root.window_input.disconnect(ear)
+	if heard != [&"step_right"]:
+		return "The right trigger made %s" % [heard]
+	await screens.get_tree().create_timer(0.5).timeout
+	await _pad(screens, [JOY_BUTTON_B])
+	return "" if screens.page_name() == "options" and Pads.now.in_menus else "B led to %s" % screens.page_name()
+
+
 func test_settings_survive_a_bad_file() -> String:
 	var path := "user://test_settings.cfg"
 	var file := ConfigFile.new()
@@ -261,7 +342,7 @@ func test_settings_survive_a_bad_file() -> String:
 
 func test_every_page_opens() -> String:
 	var screens := await _screens()
-	for page: String in ["title", "setup", "practice", "help", "options", "credits", "saved", "join", "check"]:
+	for page: String in ["title", "setup", "practice", "controls", "help", "options", "credits", "saved", "join", "check"]:
 		screens.show_page(page)
 		await screens.get_tree().process_frame
 		if screens.page_name() != page or screens.get_viewport().gui_get_focus_owner() == null:
