@@ -16,6 +16,7 @@ func _init() -> void:
 	tired_speed = 0.45
 	auto_rate = 4.3
 	how_to = "Tap {step_left} and {step_right} evenly: uneven steps cost energy. Keep your energy inside the marked range, and dip with {action}"
+	how_to_helped = "Tap {step_left} and {step_right} to run. Your athlete saves energy for the end. Dip with {action}"
 
 
 func event_id() -> String:

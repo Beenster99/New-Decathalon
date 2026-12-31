@@ -3,12 +3,12 @@ extends SceneTree
 ## xvfb-run -a godot --fixed-fps 60 --windowed --resolution 1280x720 --audio-driver Dummy --script res://events/running/preview.gd -- \
 ##   --event=400m --rivals=7 --at=-3,5,20.5,49 --out=/tmp/400
 ## --replay=1,3,5 shows the replay instead, so many seconds in. It works for every event.
-## --ghost=/tmp/ghosts/ keeps and shows the best run in that folder. --skill=0 to 1 is how well the player taps.
+## --ghost=/tmp/ghosts/ keeps and shows the best run in that folder. --skill=0 to 1 is how well the player taps, --level= the level of player and rivals.
 
 
 func _initialize() -> void:
 	await process_frame
-	var told := {"event": "100m", "rivals": "7", "at": "2", "out": "/tmp/race", "seed": "1"}
+	var told := {"event": "100m", "rivals": "7", "at": "2", "out": "/tmp/race", "seed": "1", "level": "normal"}
 	for arg in OS.get_cmdline_user_args():
 		told[arg.get_slice("=", 0).trim_prefix("--")] = arg.get_slice("=", 1)
 	var game: GDScript = load("res://core/game.gd")   # not earlier: it needs the autoloads
@@ -20,7 +20,7 @@ func _initialize() -> void:
 	root.add_child(eye)
 	var event: SportEvent = load(game.EVENTS[told.event]).new()
 	root.add_child(event)
-	var contest := Contest.create([{"id": 1, "name": "You", "kind": "local", "look": {}}], int(told.rivals), int(told.seed))
+	var contest := Contest.create([{"id": 1, "name": "You", "kind": "local", "look": {}, "level": told.level}], int(told.rivals), int(told.seed), told.level)
 	event.setup(contest.field_for(told.event), contest.options_for(told.event))
 	event.start_at(-4.0)
 	if told.has("ghost"):

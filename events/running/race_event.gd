@@ -31,6 +31,8 @@ var most_width := 24.0         ## as far as the picture widens to keep the leade
 var middle_m := TrackPlan.LANES * TrackPlan.LANE_WIDTH / 2.0   ## this far out from the inside edge is the middle of the picture
 var how_to := "Tap {step_left} and {step_right} in turn. An even rhythm is a fast one"
 
+var how_to_helped := ""        ## the same at the levels where the athlete helps, if it is different
+
 var _runners := {}              # entrant id -> RaceRunner
 var _running_order: Array[RaceRunner] = []
 var _set_at := -1.6
@@ -133,6 +135,8 @@ func _build() -> void:
 
 ## The action key during the race. Here: the dip.
 func _action(runner: RaceRunner, at_s: float) -> void:
+	if Levels.helps(runner.level) and length_m - runner.distance > 12.0:
+		return   # a slip, far from the line
 	if runner.dip_at == INF and runner.speed > 3.0:
 		runner.dip_at = at_s
 
@@ -325,7 +329,7 @@ func hud(entrant_id: int) -> Dictionary:
 	if runner == null:
 		return {}
 	if clock_s < _set_at or clock_s < 0.0 and not has_set and runner.held_until == 0.0:
-		return {"title": "On your marks", "hint": how_to}
+		return {"title": "On your marks", "hint": how_to_helped if how_to_helped != "" and Levels.helps(runner.level) else how_to}
 	if clock_s < 0.0:
 		return {"title": "Set" if has_set else "Wait", "hint": "Too soon. You will be held back at the start" if runner.held_until > 0.0 else ""}
 	var time := Scoring.mark_text(event_id(), runner.mark) if runner.done and runner.status == OK else _clock_text()

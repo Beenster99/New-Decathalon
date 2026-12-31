@@ -37,6 +37,7 @@ func _init() -> void:
 	auto_rate = 2.4
 	middle_m = 4.0
 	how_to = "Tap {step_left} and {step_right} evenly and stay close behind someone. Press {action} once for your final kick"
+	how_to_helped = "Tap {step_left} and {step_right} to run. Your athlete judges the pace. On the last lap, press {action} for a final kick"
 
 
 func event_id() -> String:
