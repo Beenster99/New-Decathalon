@@ -114,8 +114,8 @@ func test_run_is_smooth() -> String:
 	return wrong
 
 
-## An event may put a runner somewhere a little different as the flight begins: the picture goes on smoothly, and soon gets there.
-func test_a_take_off_does_not_jerk() -> String:
+## An event may put a runner somewhere a little different as another move begins: the picture goes on smoothly, and soon gets there.
+func test_a_new_move_does_not_jerk() -> String:
 	var tree := Engine.get_main_loop() as SceneTree
 	var one := make()
 	var was := Vector3()
@@ -132,7 +132,7 @@ func test_a_take_off_does_not_jerk() -> String:
 		else:      # 12 cm higher and 5 cm on in one step, and rising
 			up = t - 0.5
 			one.position = Vector3(0, 0.12 + 3.0 * up - 4.9 * up * up, -9.0 * t - 0.05)
-			one.pose(&"lj_flight", up, 0.0)
+			one.pose(&"hurdle", up, 9.0)
 		var at := one.to_global(one.rig.place("hips"))
 		if i > 40:
 			var speed := (at - was) * 120.0

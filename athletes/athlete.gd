@@ -17,6 +17,8 @@ const LEAP_M := 0.8             ## further than this it has been put somewhere e
 const LEAP_TURN := 1.0
 
 const PACE_S := 0.2            ## a tap changes the speed at once; the stride follows this slowly, as a body does
+## In these the event itself leads the body on from the run, and reads the hips back from here, so nothing is added.
+const LED := [&"lj_flight", &"lj_land", &"hj_flight", &"hj_land", &"pv_plant", &"pv_swing", &"pv_clear", &"pv_land"]
 const DRIFT_S := 0.035          ## a limb keeps moving this long as a new move takes over
 const RUNS := [&"run", &"tired_run", &"pv_run", &"javelin_run", &"javelin_draw"]
 const OVER_RUN := [&"dip", &"stumble"]
@@ -43,7 +45,8 @@ var _before := PackedFloat32Array()
 var _now := PackedFloat32Array()
 var _frame := -1
 var _was := PackedFloat32Array()
-var _changed_ms := -100000
+var _changed_ms := -100000     ## when the move began, on the simulation's clock, and on the wall's
+var _changed_wall_ms := -100000
 var _drift := PackedFloat32Array()      ## how fast each angle was turning when the last move ended
 var _angles := AthleteRig.empty()
 var _body_frame := -1000
@@ -56,6 +59,7 @@ var _off_going := Vector3()
 var _off_turn := Vector3()
 var _off_turning := Vector3()
 var _fresh := false
+var _step_before := []         ## all of these as the last step left them, because an event may pose twice in a step
 
 
 func _ready() -> void:
@@ -145,7 +149,8 @@ func pose(move: StringName, progress: float, speed: float) -> void:
 			_was[AthleteRig.GROUND] = 0.0
 			_clear_off(_was)
 			_drift = _speeds()
-			_changed_ms = now - roundi(1000.0 / Engine.physics_ticks_per_second)      # moving on at once, without a step of standing still
+			_changed_ms = _simulated_ms() - roundi(1000.0 / Engine.physics_ticks_per_second)      # moving on at once, without a step of standing still
+			_changed_wall_ms = Time.get_ticks_msec()
 		if move in RUNS:
 			_run_at = progress
 			if _move not in RUNS and _move not in OVER_RUN:
@@ -180,7 +185,7 @@ func pose(move: StringName, progress: float, speed: float) -> void:
 		_spot = global_position
 	_clear_off(_angles)
 	rig.solve(_angles)
-	var share := (now - _changed_ms) / 1000.0 / BLEND_S
+	var share := (now - (_changed_ms if Engine.is_in_physics_frame() else _changed_wall_ms)) / 1000.0 / BLEND_S
 	if share >= 0.0 and share < 1.0:
 		var mixed := rig.angles.duplicate()
 		mixed[AthleteRig.HIP_Y] = rig.hips_place.y / rig.stand_height
@@ -198,11 +203,11 @@ static func _clear_off(angles: PackedFloat32Array) -> void:
 		angles[i] = 0.0
 
 
-## Degrees a second of every angle over the last two steps.
+## Degrees a second of every angle over the last two steps. None if a whole event is played within one step, as tests do.
 func _speeds() -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	out.resize(AthleteRig.COUNT)
-	if _frame < 0 or not Engine.is_in_physics_frame() or Engine.get_physics_frames() - _frame > 1 or _before.size() != _now.size():
+	if _frame < 0 or not Engine.is_in_physics_frame() or Engine.get_physics_frames() - _frame != 1 or _before.size() != _now.size():
 		return out
 	for i in AthleteRig.OFF_X:
 		var gap := _now[i] - _before[i]
@@ -215,6 +220,19 @@ func _carry_on() -> void:
 	var frame := Engine.get_physics_frames() if Engine.is_in_physics_frame() and is_inside_tree() else -1000
 	var here := global_transform.orthonormalized() if is_inside_tree() else Transform3D()
 	var path := here * Transform3D(rig.hips, rig.hips_place)
+	if frame >= 0 and frame == _body_frame and _step_before:
+		_body_frame = _step_before[0]
+		_path = _step_before[1]
+		_drawn = _step_before[2]
+		_going = _step_before[3]
+		_turning = _step_before[4]
+		_off = _step_before[5]
+		_off_going = _step_before[6]
+		_off_turn = _step_before[7]
+		_off_turning = _step_before[8]
+		_fresh = _step_before[9]
+	else:
+		_step_before = [_body_frame, _path, _drawn, _going, _turning, _off, _off_going, _off_turn, _off_turning, _fresh]
 	var steps := frame - _body_frame
 	if frame < 0 or steps < 0 or steps > 6:
 		_stop_carrying()
@@ -226,6 +244,8 @@ func _carry_on() -> void:
 			_off_going = _going - (path.origin - _path.origin) / dt
 			_off_turning = _turning - _turn_between(_path.basis, path.basis) / dt
 			_fresh = false
+		if _move in LED:
+			_stop_carrying()
 		var fade := exp(-CATCH_UP * dt)
 		var pull := _off_going + _off * CATCH_UP
 		_off = (_off + pull * dt) * fade
@@ -236,7 +256,7 @@ func _carry_on() -> void:
 		var jerk := (path.origin + _off - _drawn.origin) / dt - _going
 		var spin := _turn_between(_drawn.basis, _turned_by(_off_turn) * path.basis) / dt - _turning
 		var strike := _going.y < -1.2 and jerk.y > 0.0 and jerk.length() < 7.0      # sand, a mat or the ground stops a body at once
-		if (jerk.length() > JERK and not strike) or spin.length() > SPIN_JERK:
+		if _move not in LED and ((jerk.length() > JERK and not strike) or spin.length() > SPIN_JERK):
 			_off = _drawn.origin + _going * dt - path.origin
 			_off_turn = _turn_between(path.basis, _turned_by(_turning * dt) * _drawn.basis)
 			_fresh = true
@@ -313,17 +333,23 @@ func _between() -> AthleteRig:
 	return _shown
 
 
-## Time as the simulation counts it, so that a slow picture does not cut a move short. Never the wall's: a pose set
-## while the event loads would then melt a second time, in the middle of the start.
+## Time as the simulation counts it, so that a slow picture does not cut a move short; outside the simulation, the wall's. The two must never
+## be compared: a pose set while the event loads would then melt a second time, in the middle of the start.
 static func _clock_ms() -> int:
+	return _simulated_ms() if Engine.is_in_physics_frame() else Time.get_ticks_msec()
+
+
+static func _simulated_ms() -> int:
 	return roundi(Engine.get_physics_frames() * 1000.0 / Engine.physics_ticks_per_second)
 
 
 ## Finishes any melting between moves at once, for tests and stills.
 func settle() -> void:
 	_changed_ms = -100000
+	_changed_wall_ms = -100000
 	_stop_carrying()
 	_body_frame = -1000
+	_step_before = []
 
 
 func _run(progress: float, speed: float, move: StringName) -> void:
