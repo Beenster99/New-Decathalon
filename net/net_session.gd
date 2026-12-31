@@ -369,7 +369,7 @@ func set_profile(profile: Dictionary) -> void:
 
 
 func _own_profile() -> Dictionary:
-	return _checked_profile(_profile.merged({"country": str(_setting("multiplayer/country", "")), "level": str(_setting("gameplay/level", Contest.LEVEL))}, true))
+	return _checked_profile(_profile.merged({"country": str(_setting("multiplayer/country", "")), "level": str(_setting("gameplay/level", Levels.DEFAULT))}, true))
 
 
 ## A country is always there, if only as "", and a level too. What decides who a player is can't be set this way.

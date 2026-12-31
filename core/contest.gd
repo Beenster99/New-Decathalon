@@ -3,8 +3,8 @@ extends RefCounted
 ## A whole competition: who takes part, which event is next, and the points so far. Plain data goes in and out, so that
 ## the host can save it after every event and send it to a player who comes back.
 
-const LEVELS := ["beginner", "easy", "normal", "hard"]   ## how hard the game is, for each player by themselves
-const LEVEL := "normal"            ## for a player without one, as in older saves
+const LEVELS := Levels.ALL         ## how hard the game is, for each player by themselves
+const LEVEL := Levels.UNSAID       ## for a player without one, as in older saves
 
 var players: Array = []            ## [{id, name, kind: "local" | "remote", country, level, look, away}]. away: has left, but keeps a line
 var rivals: Array = []             ## rows of rivals.json

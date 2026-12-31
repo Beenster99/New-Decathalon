@@ -225,7 +225,7 @@ def test_code_only(s):
     r = h.until(lambda r: len(r["roster"]) == 3)
     assert sorted(x["id"] for x in r["roster"]) == [1, 2, 3] and len({x["lane"] for x in r["roster"]}) == 3, r["roster"]
     a.call("set_ready", True); a.order(do="setting", key="multiplayer/country", value="NOR"); a.call("set_profile", {"look": "tall", "id": 9}); h.call("set_options", {"rivals": 5})
-    b.until(lambda r: seat(r, "Bob")["ready"] and seat(r, "Bob")["country"] == "NOR" and seat(r, "Bob")["profile"] == {"country": "NOR", "level": "normal", "look": "tall"} and r["options"].get("rivals") == 5)
+    b.until(lambda r: seat(r, "Bob")["ready"] and seat(r, "Bob")["country"] == "NOR" and seat(r, "Bob")["profile"] == {"country": "NOR", "level": "beginner", "look": "tall"} and r["options"].get("rivals") == 5)
     h.call("start_contest", {"rivals": 1, "seed": 3})
     b.until(lambda r: r["contest"] and next(p for p in r["contest"]["players"] if p["name"] == "Bob")["country"] == "NOR")
     b.call("leave_session"); h.until(lambda r: len(r["roster"]) == 2)
@@ -303,7 +303,11 @@ def test_real_events(s):
     events = [e for e in order if (ROOT / game.split(f'"{e}": "res://')[1].split('"')[0]).exists()]
     if os.environ.get("EVENTS"): events = os.environ["EVENTS"].split(",")   # to share them between several runs
     players = gather(s, 3, delay=0.05, jitter=0.04, loss=0.05)
-    for p in players: p.order(do="play", fake=False)
+    # LEVELS=beginner,easy,hard: played as well as can be, so that the host's checks meet the best marks of each level.
+    levels = os.environ.get("LEVELS", "").split(",") if os.environ.get("LEVELS") else []
+    for p in players: p.order(do="play", fake=False, **({"skill": 1.0} if levels else {}))
+    for p, level in zip(players, levels): p.order(do="setting", key="gameplay/level", value=level)
+    if levels: players[0].until(lambda r: [x["level"] for x in r["roster"]] == levels)
     players[0].call("start_contest", {"rivals": 5, "seed": 3, "events": events})
     wrong = []
     for e in events:
@@ -448,13 +452,13 @@ def test_levels(s):
     """Everybody has a level of their own. A change during an event counts from the next one, and the save keeps it."""
     players = gather(s, 3, delay=0.02); h, a, b = players
     level = lambda p, to: p.order(do="setting", key="gameplay/level", value=to)
-    h.call("set_options", {"note": 1}); level(a, "beginner"); level(b, "wizard")
-    for p in players: p.until(lambda r: [x["level"] for x in r["roster"]] == ["normal", "beginner", "normal"])
+    h.call("set_options", {"note": 1}); level(a, "hard"); level(b, "wizard")
+    for p in players: p.until(lambda r: [x["level"] for x in r["roster"]] == ["beginner", "hard", "normal"])
     marks = begin(players)
-    for p in players: assert p.report()["levels"] == ["normal", "beginner", "normal"], p.report()["levels"]
+    for p in players: assert p.report()["levels"] == ["beginner", "hard", "normal"], p.report()["levels"]
     level(a, "easy"); level(h, "hard")
     b.until(lambda r: [x["level"] for x in r["roster"]] == ["hard", "easy", "normal"])
-    for p in players: assert p.report()["levels"] == ["normal", "beginner", "normal"], "changed during the event"
+    for p in players: assert p.report()["levels"] == ["beginner", "hard", "normal"], "changed during the event"
     same_results(players, marks)
     marks = [p.mark() for p in players]; h.call("start_event")
     for p, m in zip(players, marks): p.state("in_event", 20, m); assert p.report()["levels"] == ["hard", "easy", "normal"], p.report()["levels"]
