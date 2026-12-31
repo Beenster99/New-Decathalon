@@ -855,7 +855,7 @@ func _friends() -> Array:
 
 ## When several leave in one moment, the links of those not yet announced as gone are closed already, and sending to them is an error.
 func _link_is_open(peer_id: int) -> bool:
-	return peer_id in multiplayer.get_peers() and _peer.get_peer(peer_id).get_state() == ENetPacketPeer.STATE_CONNECTED
+	return _peer != null and peer_id in multiplayer.get_peers() and _peer.get_peer(peer_id).get_state() == ENetPacketPeer.STATE_CONNECTED
 
 
 func _push_roster() -> void:
@@ -1347,6 +1347,9 @@ func _on_auth(id: int, data: PackedByteArray) -> void:
 	elif message.has("s") and message.s is PackedByteArray and _client_nonce.is_empty():
 		_client_nonce = Crypto.new().generate_random_bytes(16)
 		var who := {"v": PROTOCOL, "ver": _version(), "id": player_id, "name": _player_name(), "c": _client_nonce, "open": _code == null}
+		var mine := _own_profile()   # the rest of it follows, but these have to be there if an event starts at once
+		who["country"] = mine.country
+		who["level"] = mine.level
 		who["proof"] = RoomCode.hmac(_key(), "join".to_utf8_buffer() + message.s + _client_nonce + player_id.to_utf8_buffer())
 		_auth_reply["s"] = message.s
 		(multiplayer as SceneMultiplayer).send_auth(1, var_to_bytes(who))
@@ -1430,7 +1433,7 @@ func _seat_with_key(key: String) -> Dictionary:
 
 
 func _let_in(id: int, who: Dictionary, key: PackedByteArray, challenge: PackedByteArray) -> void:
-	_challenges[-id] = {"id": who.id, "name": clean_name(who.name)}
+	_challenges[-id] = {"id": who.id, "name": clean_name(who.name), "profile": _checked_profile({"country": who.get("country", ""), "level": who.get("level")})}
 	var api := multiplayer as SceneMultiplayer
 	api.send_auth(id, var_to_bytes({"proof": RoomCode.hmac(key, "host".to_utf8_buffer() + who.c + challenge)}))
 	api.complete_auth(id)
@@ -1512,6 +1515,7 @@ func _on_peer_connected(id: int) -> void:
 	else:
 		back = _known.has(who.id)
 		seat = _add_seat(id, who.id, who.name)
+	seat.profile = seat.profile.merged(who.profile, true)
 	seat.heard = Time.get_ticks_msec()
 	seat.ready = false
 	seat.live = false
