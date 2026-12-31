@@ -131,3 +131,10 @@ The stadium also has `set_ground(event_id)`, which follows `Net.event_starting` 
 ## Flow
 
 `Net.host_session` or `join_session`; host calls `Net.start_contest(options)` and `Net.start_event()`; every computer gets `event_starting`, loads, and calls `Net.report_loaded()`; `event_clock_set` starts the clock everywhere; each sends `send_result`; the host's list arrives as `result_received`.
+
+## Levels, buttons and motion
+
+- `core/levels.gd` holds all numbers of the four levels. A player's own level is `"level"` in their entrant, beside `"country"`; without it they count as normal. It changes only their own task: marks and points count the same for all. `options.difficulty` is the rivals' strength. Ask `Levels.of(entrant)`, never the settings, so that every computer agrees. `core/tests/test_balance.gd` guards each level.
+- Hints name actions (`{step_left}`, `{step_right}`, `{action}`, `{menu}`), never buttons, because players can change those.
+- Places are drawn between physics steps (120 a second). After moving something at once to a new place, call `reset_physics_interpolation()`. What moves once a picture instead, such as a replay, turns `physics_interpolation_mode` off. Judge motion at `--fixed-fps 75` and `144` as well: 60 hides faults.
+- Sounds of steps follow `Athlete.foot_down(side)`, 0 left and 1 right.
