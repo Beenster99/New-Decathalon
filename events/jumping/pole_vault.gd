@@ -170,7 +170,7 @@ func flight_drawn(j: Jumper, t: float) -> void:
 	var up := 0.2 * smoothstep(0.0, 0.5, t - f.off)   # out of the box
 	var long: float = lerpf(hand.length(), f.length, smoothstep(0.0, 0.3, t - f.off))
 	var angle := maxf(atan2(hand.y, hand.z) - 0.9 * pow(t - f.off, 2.0), 0.06)
-	_pole.draw(FOOT + Vector3(0, up, 0), FOOT + Vector3(0, up + sin(angle) * long, cos(angle) * long), 1.0)
+	_pole.draw(FOOT + Vector3(0, up, 0), FOOT + Vector3(hand.x * (1.0 - smoothstep(0.0, 0.5, t - f.off)), up + sin(angle) * long, cos(angle) * long), long * lerpf(maxf(f.length / hand.length(), 1.0), 1.0, smoothstep(0.0, 0.2, t - f.off)))   # it springs straight
 
 
 func rival_run(j: Jumper) -> void:
