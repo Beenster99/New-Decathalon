@@ -13,7 +13,9 @@ func _initialize() -> void:
 	var stadium: Node = load("res://stadium/stadium.tscn").instantiate()
 	root.add_child(stadium)
 	stadium.set_ground(args[0])
-	var event: JumpEvent = load("res://events/jumping/%s.gd" % args[0]).new()
+	# No class that draws prompts is named here, or it would be compiled before Settings and Net exist.
+	var phases: Dictionary = load("res://events/jumping/jumper.gd").Phase
+	var event: Variant = load("res://events/jumping/%s.gd" % args[0]).new()
 	root.add_child(event)
 	var entrants := [{"id": 1, "name": "Player", "lane": 1, "kind": "local", "level": OS.get_environment("LEVEL")}]
 	for rival: Dictionary in Rivals.pick(int(args[3]), 3):
@@ -24,13 +26,13 @@ func _initialize() -> void:
 	root.add_child(hud)
 	for index in range(4, args.size()):
 		var bits := args[index].split("/")
-		var phase: int = Jumper.Phase[bits[1]]
-		var limit := event.clock_s + 120.0
+		var phase: int = phases[bits[1]]
+		var limit: float = event.clock_s + 120.0
 		var last := ""
-		var asked_at := event.clock_s
+		var asked_at: float = event.clock_s
 		while event.clock_s < limit and event.results().is_empty():
-			var j := event.shown
-			var fallen: bool = bits[0] == "x" and (event as BarJump).bar.is_down()
+			var j: Variant = event.shown
+			var fallen: bool = bits[0] == "x" and event.bar.is_down()
 			var right: bool = fallen if bits[0] == "x" else j != event.focus if bits[0] == "0" else j == event.focus and j.attempt == int(bits[0])
 			if right and j.phase == phase and event.clock_s - j.phase_at >= float(bits[2]):
 				break
@@ -40,16 +42,16 @@ func _initialize() -> void:
 			event.autoplay(1, float(args[2]))
 			event.advance(1.0 / 120.0)
 			# Loose things need the engine's own steps; everything else can hurry.
-			if j.phase in [Jumper.Phase.AIR, Jumper.Phase.DOWN]:
+			if j.phase in [phases.AIR, phases.DOWN]:
 				event.autoplay(1, float(args[2]))
 				event.advance(1.0 / 120.0)
 				RenderingServer.render_loop_enabled = false   # needs --fixed-fps
 				await process_frame
 		RenderingServer.render_loop_enabled = true
-		for j: Jumper in event.jumpers.values():
+		for j: Variant in event.jumpers.values():
 			j.figure.settle()
 		event._place(event.shown)
-		var wanted := event.view()
+		var wanted: Dictionary = event.view()
 		if OS.has_environment("CLOSE"):   # a nearer look at the body
 			wanted = {"look_at": event.shown.pivot.global_transform * Vector3(0, 0.95, 0), "width": float(OS.get_environment("CLOSE")), "anchor": Vector2(0.5, 0.5)}
 		view.aim(wanted, 1.0)

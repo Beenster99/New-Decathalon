@@ -10,6 +10,8 @@ extends SportEvent
 const HELP_OFF := 0.16         ## how far from perfect the second press is that a level makes for the player
 const CUE_S := 0.22            ## a prompt comes this long before its moment, because hands need time
 const ACTION_FROM_M := 5.0     ## a press further than this from the spot does nothing
+const EARLY_MOST_M := 0.3       ## the most that a press which waits for the spot can cost
+const CARRY_S := 0.3
 const START_LIMIT_S := 30.0
 const RUN_LIMIT_S := 25.0
 const RESULT_S := 2.2
@@ -221,7 +223,7 @@ func _action_on_run(j: Jumper, at_s: float) -> void:
 	if not in_reach(j):
 		return
 	var before := ideal_toe(j) - j.drive.distance
-	var counts: float = before * j.ease.pull if before < j.ease.early * maxf(j.drive.speed, 1.0) else j.eased_m(before)
+	var counts: float = minf(before * j.ease.pull, EARLY_MOST_M) if before < j.ease.early * maxf(j.drive.speed, 1.0) else j.eased_m(before)
 	if before > 0.0 and counts < before - 0.01:
 		j.waits = true
 		j.toe_d = ideal_toe(j) - counts
@@ -243,7 +245,6 @@ func _plant(j: Jumper, at_s: float) -> void:
 	# The key went down between two steps, so the foot is a little further on than the figure.
 	var toe := j.drive.distance + j.drive.speed * clampf(at_s - clock_s, -0.05, 0.05)
 	j.toe_d = _eased_toe(j, toe)
-	j.nudge = toe - j.toe_d
 	j.waits = false
 	j.plant_speed = j.drive.speed
 	j.plant_at = at_s
@@ -582,9 +583,14 @@ func _place(j: Jumper) -> void:
 		var now := body(j.flight, minf(t, j.flight.end))
 		if t > j.flight.end:
 			now = landed(j.flight, (t - j.flight.end) / j.ease.pace, now)
-		now.hips.z -= j.nudge * (1.0 - smoothstep(0.0, 0.35, clock_s - j.plant_at))
-		JumpInk.put(j.pivot, hips_transform(j, now.basis, now.hips))
+		now.hips = _carried(j, now.hips)
+		var at := hips_transform(j, now.basis, now.hips)
 		j.figure.pose(now.move, now.progress, 0.0)
+		if j.phase != Jumper.Phase.DOWN:
+			# While the run melts into the flight, the figure's hips are not yet where the flight has them.
+			at.origin += (now.hips - at * j.figure.rig.hips_place) * (1.0 - smoothstep(0.14, 0.34, clock_s - j.plant_at))
+		JumpInk.put(j.pivot, at)
+		_remember(j, now.hips)
 		j.figure.set("ground", ground_under(now.hips))   # where the shadow falls
 		flight_drawn(j, t)
 		return
@@ -595,7 +601,36 @@ func _place(j: Jumper) -> void:
 		j.figure.pose(run_move(), j.drive.distance, j.drive.speed)
 	else:
 		j.figure.pose(&"stand", 0.0, 0.0)
+	_remember(j, j.pivot.transform * j.figure.rig.hips_place)
 	flight_drawn(j, -1.0)
+
+
+## The hips go on from where they were seen last, and join the new path within CARRY_S. Without this the body would snap
+## at the take-off, and whenever a press in the air changes the path.
+func _carried(j: Jumper, hips: Vector3) -> Vector3:
+	var was: Dictionary = j.seen if j.seen.at < clock_s else j.seen_before   # one step may be drawn twice
+	var since: float = clock_s - was.at
+	var airborne := j.phase in [Jumper.Phase.PLANT, Jumper.Phase.AIR]
+	if airborne and since > 0.0 and since < 0.06 and (not was.flying or j.second != was.second):
+		j.carry = was.hips + was.speed * since - hips
+		# The way up is the jump itself, but forwards and sideways nobody changes speed in an instant.
+		var t := _flight_time(j, clock_s)
+		var goes: Vector3 = (body(j.flight, t + 0.01).hips - body(j.flight, t).hips) * 100.0 * j.ease.pace
+		j.carry_speed = (was.speed - goes) * Vector3(1, 0, 1)
+		j.carry_at = clock_s
+	elif since > 0.06 or since < 0.0:
+		j.carry = Vector3.ZERO
+		j.carry_speed = Vector3.ZERO
+	var s := clampf((clock_s - j.carry_at) / CARRY_S, 0.0, 1.0)
+	return hips + j.carry * (1.0 - smoothstep(0.0, 1.0, s)) + j.carry_speed * CARRY_S * s * (1.0 - s) * (1.0 - s)
+
+
+func _remember(j: Jumper, hips: Vector3) -> void:
+	if j.seen.at < clock_s:
+		j.seen_before = j.seen
+	var since: float = clock_s - j.seen_before.at
+	j.seen = {"at": clock_s, "hips": hips, "speed": (hips - j.seen_before.hips) / since if since < 0.06 else Vector3.ZERO,
+		"second": j.second, "flying": j.phase in [Jumper.Phase.PLANT, Jumper.Phase.AIR, Jumper.Phase.DOWN]}
 
 
 ## The body after landing, s seconds on. last is where the flight ended.
@@ -723,7 +758,7 @@ func hud(entrant_id: int) -> Dictionary:
 	if not j.told.is_empty():
 		out.merge(j.told)
 		return out
-	var speed := {"id": "speed", "value": clampf(j.drive.speed / top_speed(), 0.0, 1.0)}
+	var speed := {"id": "speed", "value": clampf(j.drive.speed / j.drive.top_speed, 0.0, 1.0)}
 	match j.phase:
 		Jumper.Phase.RUN:
 			out.meters = [speed] + run_meters(j)

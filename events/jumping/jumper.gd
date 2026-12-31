@@ -37,7 +37,13 @@ var ease: Dictionary = JumpEase.LEVELS[Levels.UNSAID]   ## what the level change
 var held := false                ## the action key is down
 var waits := false               ## pressed a little early: the foot goes down when it gets to the spot
 var slept := false               ## nobody has pressed yet, and the level made up for it
-var nudge := 0.0                 ## metres that the level moved the foot; the picture catches up smoothly
+## The hips as last drawn {at, hips, speed, second, flying}, and before that; and the gap that the picture still has to close.
+## See JumpEvent._carried().
+var seen := {"at": -INF}
+var seen_before := {"at": -INF}
+var carry := Vector3.ZERO
+var carry_speed := Vector3.ZERO
+var carry_at := 0.0
 
 
 func enter(next: Phase, at_s: float) -> void:
@@ -60,7 +66,8 @@ func reset_run(top_speed: float, kindness := 1.0) -> void:
 	held = false
 	waits = false
 	slept = false
-	nudge = 0.0
+	carry = Vector3.ZERO
+	carry_speed = Vector3.ZERO
 
 
 func set_level(to: String) -> void:
