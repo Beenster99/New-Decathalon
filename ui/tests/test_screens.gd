@@ -269,6 +269,35 @@ func test_old_settings() -> String:
 	return ""
 
 
+## Alone, one choice is the player's level and the rivals', and every page shows it. Records are kept for each level.
+func test_levels() -> String:
+	var before := [Settings.get_value("gameplay/level"), Settings.get_value("contest/difficulty"), Records._best]
+	Records._best = {}
+	Settings.set_value("gameplay/level", "beginner")
+	var screens := await _screens()
+	screens.solo = true
+	var fault := ""
+	screens.show_page("setup")
+	await screens.get_tree().process_frame
+	var row: ChoiceRow = screens.find_children("*", "ChoiceRow", true, false).filter(func(r: ChoiceRow) -> bool: return r.title == "Level")[0]
+	row.pick(row.index + 1)
+	if Settings.get_value("gameplay/level") != "easy" or screens.plan.difficulty != "easy":
+		fault = "Easy was chosen, and it is %s with rivals at %s" % [Settings.get_value("gameplay/level"), screens.plan.difficulty]
+	Net.contest = Contest.new()
+	screens.set_level("hard")
+	if Net.contest.difficulty != "hard":
+		fault = "The rivals stay at %s in the middle of a contest" % Net.contest.difficulty
+	Net.contest = null
+	Records.offer("100m", 10.5, "beginner")
+	if not Records.best("100m", "hard").is_empty() or Records.best("100m", "beginner").get("mark") != 10.5:
+		fault = "A beginner's record counts at another level"
+	screens.free()
+	Settings.set_value("gameplay/level", before[0])
+	Settings.set_value("contest/difficulty", before[1])
+	Records._best = before[2]
+	return fault
+
+
 func test_buttons_can_change() -> String:
 	var before: Dictionary = Settings.get_value("controls/pad").duplicate(true)
 	Settings.set_value("controls/pad", Settings.PAD.duplicate(true))
