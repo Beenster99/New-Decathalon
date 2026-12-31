@@ -31,14 +31,14 @@ func draw(foot: Vector3, hand: Vector3, length: float) -> void:
 		var next := foot + along * share * chord + out * bow * sin(share * PI)
 		if i == PIECES:
 			next += (next - last).normalized() * PAST_HAND
-		_joints[i].position = next
+		JumpInk.put(_joints[i], Transform3D(Basis(), next))
 		last = next
 
 
 func _paint(on: Flat) -> void:
 	var points := PackedVector2Array()
 	for joint in _joints:
-		points.append(on.at(joint.position))
+		points.append(on.at(JumpInk.smooth(joint).origin))
 	JumpInk.rod(on, points, BROAD, FlatStyle.SUN)
 	# Tape where the hands go, and a rubber foot.
 	JumpInk.rod(on, points.slice(PIECES - 3), BROAD, FlatStyle.INK.lerp(FlatStyle.TEAL, 0.25))

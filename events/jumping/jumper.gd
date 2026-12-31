@@ -32,6 +32,12 @@ var ran_through := false
 var judged := false
 var told := {}                   ## the last result, for the screen: {title, hint}
 var auto := {}
+var level := Levels.UNSAID
+var ease: Dictionary = JumpEase.LEVELS[Levels.UNSAID]   ## what the level changes here
+var held := false                ## the action key is down
+var waits := false               ## pressed a little early: the foot goes down when it gets to the spot
+var slept := false               ## nobody has pressed yet, and the level made up for it
+var nudge := 0.0                 ## metres that the level moved the foot; the picture catches up smoothly
 
 
 func enter(next: Phase, at_s: float) -> void:
@@ -41,7 +47,8 @@ func enter(next: Phase, at_s: float) -> void:
 
 func reset_run(top_speed: float, kindness := 1.0) -> void:
 	drive = RunDrive.new()
-	drive.kindness = kindness
+	drive.kindness = kindness * ease.kind
+	drive.set_level(level)
 	drive.top_speed = top_speed
 	flight = {}
 	hold = 0.0
@@ -50,6 +57,26 @@ func reset_run(top_speed: float, kindness := 1.0) -> void:
 	ran_through = false
 	judged = false
 	auto = {}
+	held = false
+	waits = false
+	slept = false
+	nudge = 0.0
+
+
+func set_level(to: String) -> void:
+	level = to
+	ease = JumpEase.LEVELS[to]
+
+
+## An error in flight time, as this player's level counts it.
+func eased(error: float) -> float:
+	return Levels.eased(level, error / ease.pace) * ease.pace
+
+
+## The same for metres of the run-up.
+func eased_m(error: float) -> float:
+	var speed := maxf(drive.speed, 1.0)
+	return Levels.eased(level, error / speed) * speed
 
 
 func best() -> float:

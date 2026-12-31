@@ -19,6 +19,7 @@ func _init() -> void:
 func start(at: Vector3) -> void:
 	position = at
 	_age.position.x = 0.0
+	reset_physics_interpolation()
 	visible = true
 
 

@@ -5,9 +5,11 @@ extends SportEvent
 ## press it once more in the air. Each event supplies its own geometry and flight.
 ##
 ## A flight is a pure function of a small dictionary and a time, so every computer draws the same jump. Time in the air
-## runs at PACE, a little slower than life, which gives the player time to act and the jump time to be seen.
+## runs at the pace of the player's level, a little slower than life, which gives the player time to act and the jump time to be seen.
 
-const PACE := 0.7
+const HELP_OFF := 0.16         ## how far from perfect the second press is that a level makes for the player
+const CUE_S := 0.22            ## a prompt comes this long before its moment, because hands need time
+const ACTION_FROM_M := 5.0     ## a press further than this from the spot does nothing
 const START_LIMIT_S := 30.0
 const RUN_LIMIT_S := 25.0
 const RESULT_S := 2.2
@@ -20,6 +22,8 @@ var focus: Jumper               ## the local player, or null
 var shown: Jumper               ## whoever has the runway on this screen
 var contest_seed := 1
 var difficulty := "normal"
+var _cue: JumpCue
+var _zone: Node3D        ## where the action key is due, on the ground
 var _begun := false
 var _watch_at := 0.0
 var _watched := {}
@@ -43,6 +47,11 @@ func run_spot(j: Jumper) -> Dictionary: return {"pos": Vector3(0, 0, run_length(
 func run_move() -> StringName: return &"run"
 ## Past this the chance to jump has gone.
 func too_late(j: Jumper) -> bool: return j.drive.distance > run_length()
+## Near enough to the spot for a press to count.
+func in_reach(j: Jumper) -> bool: return ideal_toe(j) - j.drive.distance < ACTION_FROM_M
+## Metres before and after the best spot that are drawn as good.
+func expected_turn() -> float: return -1.0
+func good_zone() -> Vector2: return Vector2(0.35, 0.35)
 func hold_ideal() -> float: return 0.2
 func hold_most() -> float: return 0.4
 ## The flight that follows from j.toe_d, j.plant_speed, j.hold and j.second.
@@ -52,6 +61,8 @@ func body(_flight: Dictionary, _t: float) -> Dictionary: return {}
 func second_moment() -> StringName: return &""
 ## The best flight time for the second press.
 func second_ideal(_j: Jumper) -> float: return 0.5
+## And the last at which one is of any use.
+func second_last(j: Jumper) -> float: return second_ideal(j) + 0.13
 ## Called through the flight: decide what can be decided by now.
 func judge(_j: Jumper, _t: float) -> void: pass
 ## A rival's next attempt, ready to run: sets toe_d, plant_speed, turn_d and flight. False if there is none to see.
@@ -71,6 +82,11 @@ func setup(for_entrants: Array, options := {}) -> void:
 	_rng.seed = hash("%d/%s" % [contest_seed, event_id()])
 	transform = venue_transform()
 	build_venue()
+	_cue = JumpCue.new()
+	_zone = Node3D.new()
+	add_child(_cue)
+	add_child(_zone)
+	Flat.of(_zone, _paint_zone, -62)
 	var known := {}
 	for rival: Dictionary in Rivals.all():
 		known[rival.id] = rival
@@ -87,6 +103,8 @@ func setup(for_entrants: Array, options := {}) -> void:
 		j.kind = entrant.get("kind", "local")
 		if j.kind == "rival":
 			j.rival = entrant.get("rival", known.get(j.id, {}))
+		else:
+			j.set_level(Levels.of(entrant))
 		j.figure = load("res://athletes/athlete.tscn").instantiate()
 		var look := _look(entrant if j.rival.is_empty() else j.rival)
 		j.pivot.add_child(j.figure)
@@ -119,6 +137,8 @@ func press(entrant_id: int, action: StringName, at_s: float) -> void:
 	var j: Jumper = jumpers.get(entrant_id)
 	if j == null or j.kind != "local" or not _begun:
 		return
+	if action == &"action":
+		j.held = true
 	match j.phase:
 		Jumper.Phase.REST:
 			if action == &"action" and shown != j and clock_s - _watch_at > 0.6:
@@ -133,16 +153,22 @@ func press(entrant_id: int, action: StringName, at_s: float) -> void:
 				if j.phase == Jumper.Phase.READY:
 					j.enter(Jumper.Phase.RUN, at_s)
 				j.drive.step(action, at_s)
+		Jumper.Phase.PLANT:
+			if action == &"action":
+				j.slept = false
 		Jumper.Phase.AIR:
 			if action == &"action" and j.second < 0.0 and not j.judged and not j.ran_through:
-				j.second = _flight_time(j, at_s)
+				var ideal := second_ideal(j)
+				j.second = maxf(0.0, ideal + j.eased(_flight_time(j, at_s) - ideal))
 				j.flight = launch(j)
 				moment.emit(second_moment(), {"id": j.id})
 
 
 func release(entrant_id: int, action: StringName, at_s: float) -> void:
 	var j: Jumper = jumpers.get(entrant_id)
-	if j != null and action == &"action" and j.phase == Jumper.Phase.PLANT:
+	if j != null and action == &"action":
+		j.held = false
+	if j != null and action == &"action" and j.phase == Jumper.Phase.PLANT and not j.slept:
 		_lift_off(j, _flight_time(j, at_s))
 
 
@@ -165,6 +191,7 @@ func advance(delta: float) -> void:
 	_keep_watching()
 	if shown != null:
 		_place(shown)
+		_cue.tell(cue(shown) if shown == focus else "", shown.pivot.position + Vector3(0, 2.0, 0))
 
 
 ## Bar events let the player pick a height. Others never enter that phase.
@@ -189,13 +216,35 @@ func _next(j: Jumper) -> void:
 	record(j.id, mark, OK if mark > 0.0 else FOUL)
 
 
+## A press near the spot. Too early by no more than the level allows, it waits for the spot.
 func _action_on_run(j: Jumper, at_s: float) -> void:
-	_plant(j, at_s)
+	if not in_reach(j):
+		return
+	var before := ideal_toe(j) - j.drive.distance
+	var counts: float = before * j.ease.pull if before < j.ease.early * maxf(j.drive.speed, 1.0) else j.eased_m(before)
+	if before > 0.0 and counts < before - 0.01:
+		j.waits = true
+		j.toe_d = ideal_toe(j) - counts
+	else:
+		_plant(j, at_s)
+
+
+## Where a late foot counts from.
+func _eased_toe(j: Jumper, toe: float) -> float:
+	var after := toe - ideal_toe(j)
+	if after <= 0.0:
+		return toe
+	if j.ease.late > 0.0 and after <= j.ease.late * j.drive.speed + 0.3:
+		return ideal_toe(j) - after * j.ease.pull
+	return ideal_toe(j) + j.eased_m(after)
 
 
 func _plant(j: Jumper, at_s: float) -> void:
 	# The key went down between two steps, so the foot is a little further on than the figure.
-	j.toe_d = j.drive.distance + j.drive.speed * clampf(at_s - clock_s, -0.05, 0.05)
+	var toe := j.drive.distance + j.drive.speed * clampf(at_s - clock_s, -0.05, 0.05)
+	j.toe_d = _eased_toe(j, toe)
+	j.nudge = toe - j.toe_d
+	j.waits = false
 	j.plant_speed = j.drive.speed
 	j.plant_at = at_s
 	j.hold = 0.0
@@ -205,14 +254,14 @@ func _plant(j: Jumper, at_s: float) -> void:
 
 
 func _lift_off(j: Jumper, held: float) -> void:
-	j.hold = clampf(held, 0.0, hold_most())
+	j.hold = 0.0 if j.slept else clampf(hold_ideal() + j.eased(held - hold_ideal()), 0.0, hold_most())
 	j.flight = launch(j)
 	j.enter(Jumper.Phase.AIR, clock_s)
 	moment.emit(&"take_off", {"id": j.id})
 
 
 func _flight_time(j: Jumper, at_s: float) -> float:
-	return maxf(0.0, (at_s - j.plant_at) * PACE)
+	return maxf(0.0, (at_s - j.plant_at) * j.ease.pace)
 
 
 func _advance_jumper(j: Jumper, delta: float) -> void:
@@ -232,19 +281,31 @@ func _advance_jumper(j: Jumper, delta: float) -> void:
 			run_step(j)
 			if j.phase != Jumper.Phase.RUN:
 				return
-			if too_late(j):
+			if j.held and not j.waits and j.ease.early > 1.0 and j.drive.distance < ideal_toe(j):
+				_action_on_run(j, clock_s)   # held since long before
+			if j.waits and j.drive.distance >= j.toe_d:
+				_plant(j, clock_s)
+				if not j.held:
+					_lift_off(j, 0.0)
+			elif Levels.helps(j.level) and not j.waits and j.drive.distance > ideal_toe(j) + 0.3:
+				j.slept = true
+				_plant(j, clock_s)
+			elif too_late(j):
 				missed_take_off(j)
 			elif here > RUN_LIMIT_S:
 				end_attempt(j, j.height, FOUL, "time", "Out of time", "Keep running once you have started")
 		Jumper.Phase.PLANT:
 			var t := _flight_time(j, clock_s)
-			if t >= hold_most():
+			if t >= hold_most() or j.slept and t > j.ease.late * j.ease.pace:
 				_lift_off(j, hold_most())
 			else:
 				j.hold = t
 				j.flight = launch(j)
 		Jumper.Phase.AIR:
 			var t := _flight_time(j, clock_s)
+			if j.kind == "local" and Levels.helps(j.level) and j.second < 0.0 and not j.judged and t >= second_last(j):
+				j.second = second_ideal(j) + HELP_OFF   # never pressed: done for the player, but not as well
+				j.flight = launch(j)
 			judge(j, t)
 			if t >= j.flight.end and j.phase == Jumper.Phase.AIR:
 				touch_down(j)
@@ -506,7 +567,7 @@ func ground_under(_at: Vector3) -> float:
 func _sit(j: Jumper) -> void:
 	j.pivot.visible = j.seated
 	j.figure.set("ground", 0.0)
-	j.pivot.transform = Transform3D(Basis(Vector3.UP, -PI / 2.0), j.seat)
+	JumpInk.put(j.pivot, Transform3D(Basis(Vector3.UP, -PI / 2.0), j.seat))
 	j.figure.pose(&"stand", 0.0, 0.0)
 
 
@@ -520,15 +581,16 @@ func _place(j: Jumper) -> void:
 		var t := _flight_time(j, clock_s)
 		var now := body(j.flight, minf(t, j.flight.end))
 		if t > j.flight.end:
-			now = landed(j.flight, (t - j.flight.end) / PACE, now)
-		j.pivot.transform = hips_transform(j, now.basis, now.hips)
+			now = landed(j.flight, (t - j.flight.end) / j.ease.pace, now)
+		now.hips.z -= j.nudge * (1.0 - smoothstep(0.0, 0.35, clock_s - j.plant_at))
+		JumpInk.put(j.pivot, hips_transform(j, now.basis, now.hips))
 		j.figure.pose(now.move, now.progress, 0.0)
 		j.figure.set("ground", ground_under(now.hips))   # where the shadow falls
 		flight_drawn(j, t)
 		return
 	j.figure.set("ground", 0.0)
 	var spot := run_spot(j)
-	j.pivot.transform = Transform3D(Basis(Vector3.UP, spot.yaw) * Basis(Vector3.BACK, spot.lean), spot.pos)
+	JumpInk.put(j.pivot, Transform3D(Basis(Vector3.UP, spot.yaw) * Basis(Vector3.BACK, spot.lean), spot.pos))
 	if j.drive.speed > 0.05:
 		j.figure.pose(run_move(), j.drive.distance, j.drive.speed)
 	else:
@@ -580,6 +642,67 @@ func auto_run(j: Jumper) -> void:
 		press(j.id, &"action", clock_s)
 
 
+# --- What to press ---
+
+## A few words for this very moment, or "". They begin with "!" when the moment has come.
+func cue(j: Jumper) -> String:
+	var lead: float = CUE_S * j.ease.pace
+	match j.phase:
+		Jumper.Phase.READY:
+			return "{step_left} {step_right} {step_left} {step_right}"
+		Jumper.Phase.RUN:
+			return run_cue(j)
+		Jumper.Phase.PLANT:
+			if j.slept:
+				return "!Hold {action}"
+			return "!Let go" if j.hold > hold_ideal() - lead else "Keep holding"
+		Jumper.Phase.AIR:
+			if j.second >= 0.0 or j.judged or j.flight.is_empty():
+				return ""
+			var left := second_ideal(j) - _flight_time(j, clock_s)
+			return "" if left < -0.15 else "!{action} now" if left < lead else "Wait for it"
+	return ""
+
+
+func run_cue(j: Jumper) -> String:
+	if j.waits:
+		return "Keep holding"
+	return spot_cue(j, ideal_toe(j), "Hold {action}")
+
+
+func spot_cue(j: Jumper, spot: float, what: String) -> String:
+	var left := (spot - j.drive.distance) / maxf(j.drive.speed, 1.0)
+	if left < CUE_S:
+		return "!" + what
+	return "Soon: " + what if left < 1.3 else "{step_left} {step_right}"
+
+
+## Where to press, painted on the ground.
+func _paint_zone(on: Flat) -> void:
+	var j := focus
+	if j == null or shown != j or not j.phase in [Jumper.Phase.READY, Jumper.Phase.RUN]:
+		return
+	var good := good_zone()
+	var turned := j.turn_d
+	if j.turn_d < 0.0:
+		j.turn_d = expected_turn()
+	var from := ideal_toe(j) - good.x - (0.5 if Levels.helps(j.level) else 0.0)
+	var to := ideal_toe(j) + good.y
+	var near := PackedVector2Array()
+	var far := PackedVector2Array()
+	var was := j.drive.distance
+	for i in 7:
+		j.drive.distance = lerpf(from, to, i / 6.0)
+		var spot := run_spot(j)
+		var across := Basis(Vector3.UP, spot.yaw) * Vector3(0.36, 0, 0)
+		near.append(on.at(spot.pos + across))
+		far.append(on.at(spot.pos - across))
+	j.drive.distance = was
+	j.turn_d = turned
+	far.reverse()
+	JumpInk.shape(on, near + far, FlatStyle.SUN)
+
+
 # --- Screen ---
 
 func hud(entrant_id: int) -> Dictionary:
@@ -606,14 +729,16 @@ func hud(entrant_id: int) -> Dictionary:
 			out.meters = [speed] + run_meters(j)
 		Jumper.Phase.PLANT:
 			var span := hold_most()
-			out.meters = [{"id": "lift", "value": j.hold / span, "good_from": (hold_ideal() - 0.05) / span,
-				"good_to": (hold_ideal() + 0.05) / span, "text": hold_text(j)}]
+			var good: float = 0.05 + Levels.PLAYER[j.level].free_s * j.ease.pace
+			out.meters = [{"id": "lift", "value": j.hold / span, "good_from": maxf(hold_ideal() - good, 0.0) / span,
+				"good_to": (hold_ideal() + good) / span, "text": hold_text(j)}]
 		Jumper.Phase.AIR:
 			if not j.flight.is_empty() and not j.judged:
 				var ideal := second_ideal(j)
 				var span: float = ideal + 0.25
+				var good: float = 0.06 + Levels.PLAYER[j.level].free_s * j.ease.pace
 				out.meters = [{"id": str(second_moment()), "value": clampf(_flight_time(j, clock_s) / span, 0.0, 1.0),
-					"good_from": (ideal - 0.06) / span, "good_to": (ideal + 0.06) / span, "text": ""}]
+					"good_from": maxf(ideal - good, 0.0) / span, "good_to": (ideal + good) / span, "text": ""}]
 	return out
 
 
