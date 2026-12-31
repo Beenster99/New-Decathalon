@@ -148,7 +148,7 @@ def warp(dc,dg):      # phase in the capture for a phase in the game: contact to
     h=np.where(p<dg,dg,1-dg);a=np.where(p<dg,0,dc);b=np.where(p<dg,dc,1)
     return (2*q**3-3*q**2+1)*a+(q**3-2*q**2+q)*h*m+(-2*q**3+3*q**2)*b+(q**3-q**2)*h*m
 CH=['f','y','foot','bounce','pitch','yaw','roll','back','twist','side','head','look','arm','wide','aroll','elbow']
-def make(name,dg,thigh=1.,knee=1.,arm=1.,arm_c=0.,elbow=1.,src=None,flat=21.,land=0.,bounce=1.):
+def make(name,dg,thigh=1.,knee=1.,arm=1.,arm_c=0.,elbow=1.,src=None,flat=21.,land=0.,bounce=1.,lift=0.,fold=0.):
     m,c=G[name];dc=m[2];w=warp(dc,dg);sh=p+(dc-dg)/2;o={}
     c=dict(c);
     if src:
@@ -157,6 +157,8 @@ def make(name,dg,thigh=1.,knee=1.,arm=1.,arm_c=0.,elbow=1.,src=None,flat=21.,lan
         q=warp(m2[2],dg);th=0.5*at(c['thigh'],w)*1.05+0.5*at(c2['thigh'],q)
     else: th=at(c['thigh'],w)
     th=th*thigh;kn=np.maximum(at(c['knee'],w)*knee,3)
+    bump=lambda at_,wide: np.exp(-((p-at_)/wide)**2)      # sprinters lift the knee higher and fold the heel up under the hip
+    th=th+lift*bump(.70,.13);kn=kn+lift*.9*bump(.70,.12)+fold*bump(.50,.13)
     a,b=.492,.508;t=np.radians(th);s=np.radians(th-kn)
     o['f']=harm(a*np.sin(t)+b*np.sin(s),10);o['y']=harm(-(a*np.cos(t)+b*np.cos(s)),10)
     ft=at(c['foot'],w)+flat
@@ -174,7 +176,7 @@ def make(name,dg,thigh=1.,knee=1.,arm=1.,arm_c=0.,elbow=1.,src=None,flat=21.,lan
 T=[('WALK',make('walk',.66,flat=17,land=-8,bounce=1)),
    ('JOG',make('jog',.37,flat=24,arm=1.1,arm_c=4)),
    ('RUN',make('run',.30,flat=21,thigh=1.08,arm=1.15,arm_c=2)),
-   ('SPRINT',make('run',.21,flat=20,thigh=1.3,knee=1.18,src='hard',arm=1.1,arm_c=8,land=-12,bounce=.62)),
+   ('SPRINT',make('run',.21,flat=20,thigh=1.3,knee=1.18,src='hard',arm=1.42,arm_c=11,land=-12,bounce=.62,lift=15,fold=8)),
    ('DRIVE',make('hard',.36,flat=20,land=-10,arm=1.1,arm_c=8,bounce=.6))]
 SC=[1000,1000,10,1000]+[10]*12
 with open(OUT_FILE,'w') as f:
@@ -184,7 +186,7 @@ extends RefCounted
 ## The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 ## Walk: 88 strides of subject 35. Jog: 24 of subject 35. Run: 22 of subject 09. Drive: subject 127 leaning into a hard start.
 ## Sprint: nobody there sprints flat out, so it is the run of subject 09 with the arms of 127, stretched to what is measured on sprinters
-## (thigh about 60 degrees up, knee bent about 130).
+## (thigh within 20 degrees of level, knee bent about 135, elbow well behind the back).
 ##
 ## ROWS moments of a stride, which begins as the left foot lands; the right side is half a stride later. In each row, whole numbers:
 ## the ankle ahead of the hip joint and above it (thousandths of the leg), the foot's pitch (tenths of a degree), rise of the hips
