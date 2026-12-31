@@ -40,6 +40,7 @@ const LEAD_IN_S := 4.0
 const ONLINE_LEAD_S := 0.3        ## more warning when the news of the start has to travel
 const STATE_INTERVAL := 0.05
 
+const GOODBYE_MS := 3000
 const REJOIN_LIMIT_S := 1200.0    ## long enough for the host to start the computer again
 const STILL_THERE_MS := 3500
 const QUICK_TRIES := 2           ## calls to the same address before looking for the host anew
@@ -83,6 +84,7 @@ var _my_id := 1
 var _profile := {}
 var _pings := {}
 var _peer: ENetMultiplayerPeer
+var _parting: Array = []               # closed sessions whose last words are still on their way
 var _port := 0
 var _banned := {}
 var _challenges := {}
@@ -591,6 +593,8 @@ func _open_session(epoch: int) -> void:
 		_code = RoomCode.generate()
 	_add_seat(1, player_id, _player_name())
 	await get_tree().process_frame
+	for old: ENetMultiplayerPeer in _parting.duplicate():
+		_end_goodbye(old)   # it still holds the port
 	_port = _free_port()
 	_way = {"outside": {}, "router": {"state": ""}, "firewall": "", "introduced": true}
 	_way_age = 0.0
@@ -851,7 +855,7 @@ func _friends() -> Array:
 
 ## When several leave in one moment, the links of those not yet announced as gone are closed already, and sending to them is an error.
 func _link_is_open(peer_id: int) -> bool:
-	return peer_id in multiplayer.get_peers() and _peer.get_peer(peer_id).get_state() == ENetPacketPeer.STATE_CONNECTED
+	return _peer != null and peer_id in multiplayer.get_peers() and _peer.get_peer(peer_id).get_state() == ENetPacketPeer.STATE_CONNECTED
 
 
 func _push_roster() -> void:
@@ -1343,6 +1347,9 @@ func _on_auth(id: int, data: PackedByteArray) -> void:
 	elif message.has("s") and message.s is PackedByteArray and _client_nonce.is_empty():
 		_client_nonce = Crypto.new().generate_random_bytes(16)
 		var who := {"v": PROTOCOL, "ver": _version(), "id": player_id, "name": _player_name(), "c": _client_nonce, "open": _code == null}
+		var mine := _own_profile()   # the rest of it follows, but these have to be there if an event starts at once
+		who["country"] = mine.country
+		who["level"] = mine.level
 		who["proof"] = RoomCode.hmac(_key(), "join".to_utf8_buffer() + message.s + _client_nonce + player_id.to_utf8_buffer())
 		_auth_reply["s"] = message.s
 		(multiplayer as SceneMultiplayer).send_auth(1, var_to_bytes(who))
@@ -1426,7 +1433,7 @@ func _seat_with_key(key: String) -> Dictionary:
 
 
 func _let_in(id: int, who: Dictionary, key: PackedByteArray, challenge: PackedByteArray) -> void:
-	_challenges[-id] = {"id": who.id, "name": clean_name(who.name)}
+	_challenges[-id] = {"id": who.id, "name": clean_name(who.name), "profile": _checked_profile({"country": who.get("country", ""), "level": who.get("level")})}
 	var api := multiplayer as SceneMultiplayer
 	api.send_auth(id, var_to_bytes({"proof": RoomCode.hmac(key, "host".to_utf8_buffer() + who.c + challenge)}))
 	api.complete_auth(id)
@@ -1508,6 +1515,7 @@ func _on_peer_connected(id: int) -> void:
 	else:
 		back = _known.has(who.id)
 		seat = _add_seat(id, who.id, who.name)
+	seat.profile = seat.profile.merged(who.profile, true)
 	seat.heard = Time.get_ticks_msec()
 	seat.ready = false
 	seat.live = false
@@ -1939,12 +1947,35 @@ func _shut_peer(gently: bool) -> void:
 		multiplayer.poll()
 		for link in peer.host.get_peers():
 			link.peer_disconnect_later()
-		# Give the last words a moment to leave, without holding up the game.
-		for i in 3:
-			peer.host.service()
-			OS.delay_msec(15)
+		peer.host.refuse_new_connections(true)
+		peer.host.service()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
-	peer.close()
+	if gently:
+		_parting.append(peer)
+		_say_goodbye(peer)
+	else:
+		peer.close()
+
+
+## Goes on sending the last words until the others have them, since over a poor link the first try may be lost. Nobody waits for it.
+func _say_goodbye(peer: ENetMultiplayerPeer) -> void:
+	var until := Time.get_ticks_msec() + GOODBYE_MS
+	while peer in _parting and _still_listens(peer) and Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+	_end_goodbye(peer)
+
+
+func _still_listens(peer: ENetMultiplayerPeer) -> bool:
+	if peer.host == null:
+		return false
+	peer.host.service()
+	return peer.host.get_peers().any(func(link: ENetPacketPeer) -> bool: return link.get_state() != ENetPacketPeer.STATE_DISCONNECTED)
+
+
+func _end_goodbye(peer: ENetMultiplayerPeer) -> void:
+	if peer in _parting:
+		_parting.erase(peer)
+		peer.close()
 
 
 func _notification(what: int) -> void:
@@ -1952,6 +1983,13 @@ func _notification(what: int) -> void:
 		if _hosting:
 			_closing.rpc(_farewell())
 		_shut_peer(true)
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		for peer: ENetMultiplayerPeer in _parting.duplicate():
+			for i in 25:   # the window is closing, so this has to be short
+				if not _still_listens(peer):
+					break
+				OS.delay_msec(15)
+			_end_goodbye(peer)
 
 
 func _setting(key: String, fallback: Variant) -> Variant:

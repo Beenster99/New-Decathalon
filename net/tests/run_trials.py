@@ -9,6 +9,7 @@ import run_online
 from run_online import Player, Relay, Session, seat
 
 EVENTS = ["100m", "long_jump", "shot_put", "high_jump", "400m", "110m_hurdles", "discus", "pole_vault", "javelin", "1500m"]
+LEVELS = {"Ann": "normal", "Bob": "beginner", "Cat": "easy", "Dan": "hard", "Eve": "beginner", "Fay": "easy", "Gus": "normal", "Hal": "hard"}
 FRIENDS = ["Bob", "Cat", "Dan", "Eve", "Fay", "Gus", "Hal"]
 NOWHERE = "http://127.0.0.1:9"
 
@@ -17,7 +18,7 @@ class Trial:
     def __init__(self, extra=(), events=EVENTS, **bad):
         self.s, self.extra, self.events, self.bad = Session(), ["--whole-game", "--as-played"] + list(extra), events, bad
         self.p, self.relays, self.bad_lines, self.counts, self.start = {}, {}, [], collections.defaultdict(list), time.time()
-        self.playing = ""
+        self.playing, self.levels = "", dict(LEVELS)
 
     def say(self, text): print(f"[{time.time() - self.start:5.0f} s] {text}", flush=True)
 
@@ -25,6 +26,7 @@ class Trial:
     def open(self, name):
         p = self.p[name] = Player(self.s, name, self.extra)
         p.order(do="play", skill=0.45 + 0.07 * (len(name) + ord(name[0]) * 7 % 8))
+        p.order(do="setting", key="gameplay/level", value=self.levels[name])
         self.page(p, "title"); return p
     def ui(self, p, on, call, *args, **more): p.order(do="ui", on=on, call=call, args=list(args), **more)
     def page(self, p, *names, limit=90): return p.until(lambda r: r["page"] in names, limit)
@@ -73,6 +75,9 @@ class Trial:
         marks = {n: p.mark() for n, p in self.p.items()}
         self.ui(h, "screens", "next_event" if r["contest"] else "start_contest")
         for n, p in self.p.items(): p.state("in_event", 60, marks[n])
+        for n, p in self.p.items():
+            levels = {x["name"]: x["level"] for x in p.report()["contest"]["players"] if x["name"] in self.p}
+            if levels != {x: self.levels[x] for x in self.p}: self.bad_lines.append(f"{self.playing}: {n} has the levels {levels}")
     def finish(self, event, limit=900):
         """Waits for the results on every computer and compares everything in them."""
         end = time.time() + limit
@@ -141,6 +146,9 @@ class Trial:
         """Somebody has gone to make tea. The host stops waiting."""
         h = self.p["Ann"]; self.p[who].order(do="play", plays=False); self.clock(h, 17)
         self.ui(h, "screens", "show_page", "pause"); self.ui(h, "page", "_do", "end_waiting"); time.sleep(2); self.p[who].order(do="play", plays=True)
+    def other_level(self, who, at, level):
+        """Counts from the next event."""
+        self.clock(self.p[who], at); self.levels[who] = level; self.p[who].order(do="setting", key="gameplay/level", value=level)
     def late(self, who, at): self.clock(self.p["Ann"], at); self.open(who); self.join(who); self.p[who].until(lambda r: r["state"] == "lobby" and r["contest"])
 
     def close(self):
@@ -188,7 +196,7 @@ def two(events):
 
 def three(events):
     return online(["Bob", "Cat"], {"rivals": 12}, {"100m": [("late", "Dan", 1)], "long_jump": [("crash_friend", "Bob", 6)], "shot_put": [("outage", "Cat", 5, 15)], "high_jump": [("freeze", "Cat", 10, 6000)],
-        "400m": [("outage", "Bob", 15, 6), ("menus", 20)], "110m_hurdles": [("host_dies", 4)], "discus": [("call_off", 5)], "pole_vault": [("menus",), ("leave_friend", "Cat", 25)],
+        "400m": [("outage", "Bob", 15, 6), ("menus", 20), ("other_level", "Bob", 25, "easy")], "110m_hurdles": [("host_dies", 4)], "discus": [("call_off", 5)], "pole_vault": [("menus",), ("leave_friend", "Cat", 25)],
         "javelin": [("host_leaves", 5)], "1500m": [("crash_friend", "Dan", 40), ("menus", 60)]}, {"delay": .1, "jitter": .06, "loss": .04}, events)
 
 

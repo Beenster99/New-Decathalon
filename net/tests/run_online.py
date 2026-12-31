@@ -452,6 +452,11 @@ def test_levels(s):
     """Everybody has a level of their own. A change during an event counts from the next one, and the save keeps it."""
     players = gather(s, 3, delay=0.02); h, a, b = players
     level = lambda p, to: p.order(do="setting", key="gameplay/level", value=to)
+    # Known from the first moment, because the host may start at once.
+    s.relay.delay = 0.6; d = s.player("Dan"); level(d, "hard"); d.call("join_session", f"{s.code}@127.0.0.1:{s.relay.port}")
+    assert seat(h.until(lambda r: seat(r, "Dan")), "Dan")["level"] == "hard"
+    s.relay.delay = 0.02; d.state("lobby")
+    d.call("leave_session"); h.until(lambda r: len(r["roster"]) == 3)
     h.call("set_options", {"note": 1}); level(a, "hard"); level(b, "wizard")
     for p in players: p.until(lambda r: [x["level"] for x in r["roster"]] == ["beginner", "hard", "normal"])
     marks = begin(players)
@@ -466,6 +471,20 @@ def test_levels(s):
     a.until(lambda r: r["levels"] == ["hard", "easy", "normal"])
     same_results([h, a, b], [marks[0], 0, marks[2]])
     assert [p["level"] for p in b.report()["contest"]["players"]] == ["hard", "easy", "normal"]
+
+
+def test_goodbye(s):
+    """Over a link that loses a third of everything, and without the introduction service, all still hear that the host has left."""
+    players = gather(s, 4, delay=0.05, jitter=0.03); h = players[0]
+    for p in players[1:]: p.order(do="mailbox", url="http://127.0.0.1:9")
+    for again in range(3):
+        marks = begin(players); players[1].until(lambda r: r["event_clock"] > 1)
+        m = [p.mark() for p in players]; s.relay.loss = 0.33; h.call("leave_session")
+        for p, x in zip(players[1:], m[1:]): assert "closed the game" in p.wait(lambda m: "failed" in m, 8, x)["failed"]
+        s.relay.loss = 0.0; m = h.mark(); h.call("host_session", {}); s.code = h.wait(lambda m: m.get("state") == "lobby", 40, m)["code"]
+        s.port = h.report()["port"]; s.relay.target = ("127.0.0.1", s.port)   # the same one, unless another test runs beside this
+        for p in players[1:]: x = p.mark(); p.call("join_session", f"{s.code}@127.0.0.1:{s.relay.port}"); p.state("lobby", 40, x)
+        h.until(lambda r: len(r["roster"]) == 4)
 
 
 def test_gone_for_good(s):
